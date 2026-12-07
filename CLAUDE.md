@@ -1,0 +1,34 @@
+# CLAUDE.md — VarLab
+
+VarLab is a **fresh project for constructing race/runner variables from scratch**, to feed probability models. The
+design is open: what variables to build, how, and how to judge them is decided in discussion in this project's chats.
+
+## Isolation (hard rules)
+
+This project is deliberately independent of every earlier piece of work on this machine. Never read, write, list,
+import or copy from:
+
+- `E:\Claude\Migrate\` (an unrelated migration project), `E:\Claude\VariableFilter\`, `C:\Github\csrm\`;
+- `E:\woofwoof\` / `\\BANACHTEN\Storage\` and `J:\woofwoof\` (production and legacy data);
+- `E:\Claude\Creds\`, or any MySQL / other database;
+- the `newcalc` package, or any legacy code, pickles or pre-calculated variable frames.
+
+If a task seems to need any of these, stop and ask the human instead. These rules are also enforced by deny rules in
+`.claude/settings.json`.
+
+## Data
+
+- **Source of truth: local files only**, in a data folder the human names when work starts:
+  `DATA_ROOT = <TO BE DECIDED>`. Read-only: never modify, move or delete source files.
+- Derived outputs go to `outputs/` inside this repo folder (not in git).
+- No network data sources unless the human asks.
+
+## Working rules
+
+- Discuss before building: agree the approach for each kind of variable before writing code for it.
+- Record decisions in `docs/DECISIONS.md` (dated, one line each) and the current state in `docs/STATUS.md`, so a new
+  chat can pick up without the conversation history.
+- Code in `src/`, tests in `tests/`. Pure, vectorised functions where possible; I/O behind small adapters.
+- Python 3.12+, current library versions; the project's own `.venv` (created when libraries are first chosen).
+- Never print secrets. Never write outside this folder.
+- Git: commit when a piece of work is agreed; push only when the human asks.
