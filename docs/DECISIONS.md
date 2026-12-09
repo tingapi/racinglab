@@ -10,3 +10,6 @@ One dated line per decision, newest last. Component decisions live in each compo
   L2 (extract and adapt). Exact golden parity is no longer a goal, because the source changed.
 - 2026-12-09: P0 implemented: VarLab moved from the repo root into `VarLab/` with `git mv` (history kept); each
   component folder has its own `.claude/settings.json` with the full isolation deny rules.
+- 2026-12-09: One repo. The root is renamed RacingLab (`E:\Claude\RacingLab`, `tingapi/racinglab`), with DBLab,
+  VarLab and ModelLab as sibling folders. DBLab's working copy moves from `E:\Claude\DBLab` into the repo; a junction
+  at the old path keeps the scheduled task and VarLab working until they are re-pointed (`docs/ROADMAP.md`).

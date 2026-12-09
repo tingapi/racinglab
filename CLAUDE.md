@@ -31,12 +31,18 @@ DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
 
-## DBLab working copy (open question, see `docs/ROADMAP.md`)
+## DBLab is (temporarily) a junction
 
-The **working** DBLab is `E:\Claude\DBLab` (outside git). It holds `data/`, and the 06:00 scheduled task
-"GBGB daily update" runs from it. The `DBLab/` folder in this repo is an **older snapshot** of its code (commit
-`a0e7325`). Until the human decides how to merge them, never edit `DBLab/` here and never write to `E:\Claude\DBLab`
-from a chat in this repo.
+**Until P0 is finished** (runbook in `docs/ROADMAP.md`: rename to RacingLab, then move DBLab in), `DBLab/` in this
+repo is a **junction** to `E:\Claude\DBLab`, the one working copy. It holds `data/`, and the 06:00
+scheduled task "GBGB daily update" runs from it. Git (2.36) follows the junction and tracks the real files.
+
+- **Never** run `git clean`, `git checkout -- .`, `git reset --hard` or `git stash` across the repo or `DBLab/`.
+  They act on the live DBLab files, and `git clean -x` would delete its database.
+- Git does not work from inside `E:\Claude\DBLab`; DBLab chats use `git -C E:\Claude\VarLab ... -- DBLab`.
+- A fresh clone has `DBLab/` as an ordinary folder: on another machine, either use it as is or recreate the junction.
+- After upgrading Git for Windows, check that `git status` still lists DBLab's files (not one `DBLab` symlink).
+- Other components never write to `DBLab/`.
 
 ## Isolation (hard rules, every component)
 

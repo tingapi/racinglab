@@ -4,7 +4,7 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 
 | Phase | Where | What | Status |
 |---|---|---|---|
-| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | **done, at gate** (2026-12-09); DBLab copy question open |
+| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | layout done; **finishing**: rename to RacingLab + move DBLab in (runbook below) |
 | P1 | VarLab | canonical schema + `dblab_gbgb` adapter + synthetic second source -> feature engine + store + contract -> families 1–5 | not started |
 | L1 | migration chat | legacy input coverage study -> gate | not started |
 | P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
@@ -16,20 +16,50 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 
 ## Status per component
 
-- **DBLab:** working copy `E:\Claude\DBLab` (outside git, holds `data/`, runs the 06:00 job, Betfair work in
-  progress). `DBLab/` in this repo is an older snapshot (`a0e7325`): it lacks `load_betfair.py`,
-  `ref/bf_track_map.csv`, `tests/test_betfair.py` and the contract 1.1 changes.
+- **DBLab:** working copy `E:\Claude\DBLab` (holds `data/`, runs the 06:00 job, Betfair work in progress), seen in
+  the repo through a temporary junction. Its Betfair work (`load_betfair.py`, contract 1.1 …) is not committed yet.
 - **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness). See `VarLab/docs/STATUS.md`.
 - **LegacyCalc:** not created; waits for gate L1.
 - **ModelLab:** folder skeleton only (rules, docs, settings); no code until P2.
 
-## Open question at the P0 gate
+## Finishing P0: rename to RacingLab, move DBLab in (runbook)
 
-**Which DBLab copy is the one working copy?** The two have diverged. The options are:
+Decided 2026-12-09 (see `docs/DECISIONS.md`): one repo, renamed RacingLab, with DBLab, VarLab and ModelLab as sibling
+folders. **Current state:** `DBLab/` in the repo is a temporary junction to `E:\Claude\DBLab` (the working copy). The
+root folder is still `E:\Claude\VarLab` and the GitHub repo is still `tingapi/varlab`.
 
-1. Make the repo copy the working copy: sync `E:\Claude\DBLab`'s code into `DBLab/`, move `data/` and `.venv`
-   there, re-point the scheduled task and VarLab's `SRC_DB` / `DATA_NOTES` paths, then retire `E:\Claude\DBLab`.
-2. Keep `E:\Claude\DBLab` as the working copy and make it the git working tree for `DBLab/` (e.g. a sparse checkout
-   or a junction), so there is still only one copy.
+**Part A, the human, any time:** on GitHub, rename `tingapi/varlab` to `tingapi/racinglab` (Settings -> Repository
+name). The deploy key stays attached; GitHub redirects the old name.
 
-Do this only when no DBLab chat or job is running (not during the 06:00 update or a Betfair load).
+**Part B, the human, when DBLab is idle:**
+1. No DBLab chat working, no Betfair load running, and not between 05:45 and 06:30 (the daily job).
+2. Close VS Code. In Explorer, rename `E:\Claude\VarLab` to `E:\Claude\RacingLab`.
+3. Reopen VS Code at `E:\Claude\RacingLab`. Start a new chat there and ask it to "finish P0 per docs/ROADMAP.md".
+
+**Part C, Claude, in the new root chat.** Check each step before going on; stop and report on any surprise.
+1. **Idle check:** DBLab's database can be opened read-only; no python process runs from DBLab; not near 06:00.
+2. **Remote:** `git remote set-url origin git@github-varlab:tingapi/racinglab.git`, then `git ls-remote origin`.
+3. **Move DBLab in:**
+   - remove the junction `RacingLab\DBLab` with `rmdir` (this leaves its target untouched);
+   - move `E:\Claude\DBLab` to `E:\Claude\RacingLab\DBLab` (same drive: a rename, including `data/` and `.venv`);
+   - create the junction `E:\Claude\DBLab` -> `E:\Claude\RacingLab\DBLab`. This is temporary, so the scheduled task,
+     DBLab's `.venv` and VarLab's `SRC_DB` path keep working unchanged.
+4. **Check:** `git status` lists DBLab's pending files, plain `git` works from inside `DBLab/`, and `data/` and
+   `.venv` are ignored.
+5. **VarLab:** re-run `pip install -e .[test]` in `VarLab/` (the editable install holds the old path), then
+   `pytest -q`: expect 17 passed.
+6. **Docs:**
+   - replace `E:\Claude\VarLab` / `tingapi/varlab` with the new names in `CLAUDE.md`, `VarLab/CLAUDE.md` and this file;
+   - add `DBLab/CLAUDE.md` (component rules, pointer to the root file);
+   - move Claude Code's memory folder for this project to the new path.
+7. **Commit:** commit the layout and docs. DBLab's own work in progress (the Betfair loader, contract 1.1) is
+   committed separately, once the human or the DBLab chat agrees it. Push, then check `origin/main`.
+
+**Part D, Claude, after C works for a day (one 06:00 run):** finish the move by re-pointing everything to the new path.
+1. Point the scheduled task "GBGB daily update" at `E:\Claude\RacingLab\DBLab` (both the command and "Start in").
+2. Change VarLab's default `SRC_DB` and `DATA_NOTES` paths in `config.py`, and in `CLAUDE.md`.
+3. Recreate DBLab's `.venv` in place from a `pip freeze` of the old one (its launchers hold absolute paths).
+4. Remove the junction `E:\Claude\DBLab`.
+5. Check the next 06:00 run succeeds.
+
+From then on: one chat per folder, at `E:\Claude\RacingLab\DBLab`, `...\VarLab` and `...\ModelLab`.
