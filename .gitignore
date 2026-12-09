@@ -1,6 +1,6 @@
-# Local data and outputs (source data lives outside the repo; derived outputs are regenerable)
-/data/
-/outputs/
+# Local data and outputs, in every component folder (source data stays out of git; derived outputs are regenerable)
+data/
+outputs/
 
 # Python / tooling
 .venv/
@@ -14,7 +14,7 @@ dist/
 *.prof
 
 # Personal Claude Code settings (the shared .claude/settings.json IS versioned)
-/.claude/settings.local.json
+**/.claude/settings.local.json
 
 # Secrets: never commit
 .env

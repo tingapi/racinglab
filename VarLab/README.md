@@ -2,6 +2,8 @@
 
 Constructs as-at race/runner variables for probability models. The source is DBLab's GBGB results database, attached read only. See `CLAUDE.md` for the rules, `docs/VARIABLE_NOTES.md` for conventions, and `docs/DECISIONS.md` / `docs/STATUS.md` for decisions and state.
 
+VarLab is the `VarLab/` folder of the monorepo; run everything below from this folder. Outputs go to `VarLab/outputs/`.
+
 ## Setup
 ```
 python -m venv .venv

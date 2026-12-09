@@ -1,0 +1,22 @@
+# CLAUDE.md — ModelLab
+
+ModelLab turns features into assessed predictors, fitted models and backtests: targets, feature cards, win and
+finishing-order models, staking backtests. The repo-root `CLAUDE.md` (component map, isolation, contracts) applies
+too.
+
+## Inputs: contracts only
+
+- VarLab's feature store and catalog (`varlab.*`, later `legacy.*`), once VarLab publishes its contract (P1).
+- Targets (finish order, win, placed 2nd/3rd, dead heats) from VarLab's canonical results.
+- Market: SP now; Betfair after P4, through DBLab's `model.market_*` contract.
+- Never read another component's internals or databases directly; check the contract version first.
+
+## Rules
+
+- **Status:** skeleton only. No code, `pyproject.toml` or `.venv` until P2 is approved (see `docs/ROADMAP.md` at the
+  repo root). P2 starts once VarLab feature family 1 exists.
+- Time splits are walk-forward only: no fold ever trains on dates at or after its test fold.
+- SP-only backtests are labelled as not executable.
+- Reports go to `ModelLab/reports/`; derived data to `ModelLab/outputs/` (not in git).
+- Record decisions in `docs/DECISIONS.md` and state in `docs/STATUS.md`.
+- Never write outside this folder.

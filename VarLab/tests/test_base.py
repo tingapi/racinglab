@@ -44,8 +44,12 @@ def test_live_base_matches_model_run():
         pytest.skip("build-base not run yet")
     try:
         con = duckdb.connect(str(config.VARLAB_DB), read_only=True)
+    except duckdb.Error as e:
+        pytest.skip(str(e))
+    try:
         con.execute(f"ATTACH '{config.SRC_DB.as_posix()}' AS src (READ_ONLY)")
     except duckdb.Error as e:
+        con.close()  # a leaked read-only handle makes later read-write connects in this process fail
         pytest.skip(str(e))
     try:
         built_from = con.execute("SELECT max(src_build_id) FROM base.event").fetchone()[0]

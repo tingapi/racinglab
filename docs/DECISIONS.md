@@ -1,13 +1,12 @@
-# Decisions
+# Decisions (cross-cutting)
 
-One dated line per decision, newest last.
+One dated line per decision, newest last. Component decisions live in each component's `docs/DECISIONS.md`.
 
-- 2026-12-07: Project created, independent of all earlier work on this machine. Source of truth: local files only
-  (location to be decided). No database, no `newcalc`, no legacy frames.
-- 2026-12-09: Source of truth is DBLab's DuckDB (`E:\Claude\DBLab\data\gbgb.duckdb`), attached read-only; no
-  copies of the data. This replaces "local files only / no database" for that one database. Read `model.*` only and
-  check `model.contract` (version 1.x supported).
-- 2026-12-09: Every variable is as-at the off: only races that went off before the race in question (ordered by
-  `off_datetime_utc`, `race_id`; trials first on their day; earlier races at the same meeting count).
-- 2026-12-09: Stage 1 = interface + attach + `base.event` + as-at test harness only. Gate: no variable work until the
-  human approves the next stage.
+- 2026-12-09: The repo `tingapi/varlab` is a monorepo of component folders: DBLab, VarLab, ModelLab, and LegacyCalc
+  if gate L1 passes. Dependency direction is DBLab -> VarLab -> (LegacyCalc) -> ModelLab, through published contracts
+  only (`docs/PLAN_2026-12-09.md` §1).
+- 2026-12-09: Betfair history goes into DBLab, behind its model contract.
+- 2026-12-09: Legacy variables: evaluate extracting `newcalc` into `LegacyCalc/` behind gates L1 (coverage study) and
+  L2 (extract and adapt). Exact golden parity is no longer a goal, because the source changed.
+- 2026-12-09: P0 implemented: VarLab moved from the repo root into `VarLab/` with `git mv` (history kept); each
+  component folder has its own `.claude/settings.json` with the full isolation deny rules.
