@@ -16,9 +16,14 @@ def test_synthetic_source_passes(tmp_path):
 
 
 def test_unsupported_major_version_fails(tmp_path):
-    con = _con(tmp_path, version="2.0")
+    con = _con(tmp_path, version="3.0")
     with pytest.raises(contract.ContractError, match="not supported"):
         contract.check(con, log=lambda *a: None)
+
+
+def test_major_2_is_accepted(tmp_path):
+    con = _con(tmp_path, version="2.0")
+    contract.check(con, log=lambda *a: None)
 
 
 def test_minor_version_is_accepted(tmp_path):

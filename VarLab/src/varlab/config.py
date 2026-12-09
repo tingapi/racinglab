@@ -13,7 +13,8 @@ OUT_DIR = PROJECT_DIR / "outputs"
 VARLAB_DB = Path(os.environ.get("VARLAB_DB", OUT_DIR / "varlab.duckdb"))
 
 # model.contract major version(s) this code understands (DBLab: DATA_NOTES "Interface for downstream projects")
-SUPPORTED_CONTRACT_MAJOR = {1}
+# 2.0 (2026-12-09) changed only the Betfair views (model.race_bf / bf_price), which VarLab does not read.
+SUPPORTED_CONTRACT_MAJOR = {1, 2}
 
 # When DBLab holds the write lock (its 06:00 update), retry this many times, this many seconds apart
 ATTACH_RETRIES = 3

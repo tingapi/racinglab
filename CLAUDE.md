@@ -27,7 +27,7 @@ DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
 
 | Contract | Owner | Where | Current |
 |---|---|---|---|
-| `model.contract` | DBLab | `E:\Claude\DBLab\data\gbgb.duckdb`; rules in `E:\Claude\DBLab\docs\DATA_NOTES.md` | 1.x (VarLab supports major 1) |
+| `model.contract` | DBLab | `E:\Claude\DBLab\data\gbgb.duckdb`; rules in `E:\Claude\DBLab\docs\DATA_NOTES.md` | 2.x (VarLab supports majors 1 and 2) |
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
 

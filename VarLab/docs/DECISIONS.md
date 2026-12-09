@@ -11,3 +11,5 @@ One dated line per decision, newest last.
   `off_datetime_utc`, `race_id`; trials first on their day; earlier races at the same meeting count).
 - 2026-12-09: Stage 1 = interface + attach + `base.event` + as-at test harness only. Gate: no variable work until the
   human approves the next stage.
+- 2026-12-09: Support DBLab `model.contract` major 2 as well as 1. DBLab 2.0 replaced its Betfair views (LiveData
+  source: `model.race_bf`, `model.bf_price`, new `model.bf_market` / `model.bf_exacta`); VarLab reads none of them.
