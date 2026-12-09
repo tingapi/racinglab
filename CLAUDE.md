@@ -10,7 +10,7 @@ import or copy from:
 
 - `E:\Claude\Migrate\` (an unrelated migration project), `E:\Claude\VariableFilter\`, `C:\Github\csrm\`;
 - `E:\woofwoof\` / `\\BANACHTEN\Storage\` and `J:\woofwoof\` (production and legacy data);
-- `E:\Claude\Creds\`, or any MySQL / other database;
+- `E:\Claude\Creds\`, or any MySQL / other database, **except** DBLab's DuckDB file (read only, see Data);
 - the `newcalc` package, or any legacy code, pickles or pre-calculated variable frames.
 
 If a task seems to need any of these, stop and ask the human instead. These rules are also enforced by deny rules in
@@ -18,9 +18,13 @@ If a task seems to need any of these, stop and ask the human instead. These rule
 
 ## Data
 
-- **Source of truth: local files only**, in a data folder the human names when work starts:
-  `DATA_ROOT = <TO BE DECIDED>`. Read-only: never modify, move or delete source files.
-- Derived outputs go to `outputs/` inside this repo folder (not in git).
+- **Source of truth: DBLab's DuckDB database**, `E:\Claude\DBLab\data\gbgb.duckdb` (GBGB results, cleaned).
+  - Attach it **read-only** (`ATTACH ... (READ_ONLY)`), never open it writable, and never copy it.
+  - Read only its `model.*` views, never `core.*`, `raw.*`, `res.*` or `ref.*`.
+  - Check `model.contract` first (`contract_version` major must be supported).
+  - Its data quirks and rules are in `E:\Claude\DBLab\docs\DATA_NOTES.md`; refer to entries by ID (D3, S6 …).
+  - DBLab's daily update runs at 06:00 and holds the write lock while it runs: don't run VarLab builds then.
+- Derived outputs go to `outputs/` inside this repo folder (not in git): `outputs/varlab.duckdb`.
 - No network data sources unless the human asks.
 
 ## Working rules
@@ -30,5 +34,5 @@ If a task seems to need any of these, stop and ask the human instead. These rule
   chat can pick up without the conversation history.
 - Code in `src/`, tests in `tests/`. Pure, vectorised functions where possible; I/O behind small adapters.
 - Python 3.12+, current library versions; the project's own `.venv` (created when libraries are first chosen).
-- Never print secrets. Never write outside this folder.
+- Never print secrets. Never write outside this folder (DBLab is read only from here).
 - Git: commit when a piece of work is agreed; push only when the human asks.
