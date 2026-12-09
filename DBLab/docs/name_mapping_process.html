@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBGB name mapping: trainers, owners, sires and dams</title>
+<style>
+  :root { --ink:#1d2330; --muted:#5b6475; --line:#dde2ea; --bg:#ffffff; --panel:#f5f7fa; --accent:#2f5d9e; --warn:#9a5b00; --warnbg:#fff6e6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6e9ef; --muted:#a3abb9; --line:#343b48; --bg:#16191f; --panel:#1f242c; --accent:#7fa8e0; --warn:#f0b75a; --warnbg:#2c2416; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 36px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 20px 0 6px; }
+  p, li { color: var(--ink); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 4px; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .flow { display: grid; gap: 8px; margin: 14px 0; }
+  .step { background: var(--panel); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 4px; }
+  .step b { display: block; }
+  .note { background: var(--warnbg); border-left: 3px solid var(--warn); padding: 12px 14px; border-radius: 4px; margin: 14px 0; }
+  .note b { color: var(--warn); }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>How names are mapped: trainers, owners, sires and dams</h1>
+<p class="sub">GBGB results store (DuckDB) · process as of 8 December 2026</p>
+
+<p>Dogs carry a GBGB <code>dogId</code>, so they never need matching by name. Trainers, owners, sires and dams have no ID in the source, only a text name. The store gives each name a stable ID of its own. The rules are:</p>
+<ul>
+  <li><b>Automatic merges:</b> two names are joined automatically only when they are identical after normalising.</li>
+  <li><b>Similar names:</b> these are never joined automatically. They are scored with evidence from dog history and listed for a person to decide.</li>
+  <li><b>Recording:</b> every decision is recorded in one CSV and can be reversed.</li>
+</ul>
+
+<h2>1. How a new entry is checked</h2>
+<p>Steps 1–3 run for every run row, both in a full build and in a daily <code>update</code>. Step 4 runs at the end of each <code>update</code>.</p>
+<div class="flow">
+  <div class="step"><b>1 · Clean and key the name</b>
+    <code>clean_name</code> applies NFKC, trims the name and reduces internal spaces to one, keeping the case. <code>name_key</code> makes it upper case, removes accents and keeps letters and digits only.
+    <ul>
+      <li><code>Ballymac Best</code>, <code>BallymacBest</code> and <code>BALLYMAC BEST</code> all give <code>BALLYMACBEST</code>.</li>
+      <li>Owner strings are also split on commas into individual people, with the title case fixed (<code>mr</code> → <code>Mr</code>).</li>
+    </ul></div>
+  <div class="step"><b>2 · Apply approved merges</b>
+    The key is looked up in <code>ref/alias_decisions.csv</code>. Spellings linked by <code>same</code> decisions form one group. The whole group maps to the member with the most entries.</div>
+  <div class="step"><b>3 · Look up or create the ID</b>
+    The resulting key is looked up in <code>res.entity</code>. A key already seen gets its existing ID. A new key gets the next ID, which is permanent and never reused.</div>
+</div>
+<div class="step"><b>4 · New-name check (on every <code>update</code>)</b>
+    A name that gets a new ID in step 3 is compared with every existing name of the same kind, using the similarity search and evidence in sections 2 and 3. Similar pairs go to <code>review/candidates_new.csv</code>. The file keeps pending pairs between updates and drops pairs once they are decided. QA shows a warning while any pair is pending. A new typo still gets its own ID until a person accepts the merge and the store is rebuilt.</div>
+
+<h2>2. Finding similar names</h2>
+<p><code>resolve-candidates</code> finds pairs in two ways, then scores each pair with evidence. Pairs that already have a decision are skipped.</p>
+<table>
+  <tr><th></th><th>String similarity (rapidfuzz ratio on the key)</th><th>Found through dog history</th></tr>
+  <tr><td>Trainers</td><td>≥ 85, compared within the same surname</td><td rowspan="3">A dog's consecutive runs change between two names that score ≥ 80. This catches typos the string cut-off misses, such as Mr J Bownes / Mr J Bowens.</td></tr>
+  <tr><td>Sires / dams</td><td>≥ 88, compared within the same role and the first two letters</td></tr>
+  <tr><td>Owners</td><td>≥ 92, compared within the first three letters</td></tr>
+</table>
+
+<h2>3. Evidence and suggested verdicts</h2>
+
+<h3>Sires and dams</h3>
+<table>
+  <tr><th>Evidence</th><th>Suggests</th></tr>
+  <tr><td><b>Littermates</b> are listed under both names: same other parent, same birth month.</td><td>likely same</td></tr>
+  <tr><td><b>One dog</b> is listed under both names in different runs while its other parent stays the same.</td><td>likely same</td></tr>
+  <tr><td>A dam has litters by different sires under the two names <b>less than 150 days apart</b>, which is impossible for one dam.</td><td>likely different</td></tr>
+  <tr><td>A <b>rare spelling</b> scoring 95 or more, with its offspring born within the main name's breeding years.</td><td>consistent</td></tr>
+  <tr><td>Only a <b>shared mate</b>: popular sires have many mates.</td><td>unclear</td></tr>
+  <tr><td>Names that don't look alike (score below 80) but are linked by a dog. This is usually a pedigree correction; such dogs are listed in <code>review/dog_pedigree_changes.csv</code>.</td><td>unclear</td></tr>
+</table>
+
+<h3>Trainers</h3>
+<table>
+  <tr><th>Evidence</th><th>Suggests</th></tr>
+  <tr><td><b>Dogs switch back and forth</b> (A → B → A) at least as often as they move one way.</td><td>likely same</td></tr>
+  <tr><td>Dogs move <b>one way</b> and the <b>initials differ</b>, e.g. K Blackbird → D Blackbird. Usually a kennel handed on within a family.</td><td>likely different</td></tr>
+  <tr><td>Both names are <b>active at the same time with separate dogs</b>, or at different home tracks.</td><td>likely different</td></tr>
+  <tr><td>One-way moves where the names are compatible, e.g. K Billingham → K Billingham-hine. This may be the same person renamed.</td><td>unclear</td></tr>
+</table>
+
+<h3>Owners</h3>
+<p>Owner strings are compared <b>person by person</b>:</p>
+<ul>
+  <li><b>Treated as spelling variants:</b> an initial added or dropped (J ↔ J P), a surname typo, Miss ↔ Mrs, Mrs ↔ Ms, or formatting.</li>
+  <li><b>Treated as a different person:</b> Mr ↔ Mrs, different initials, or a member added or removed.</li>
+</ul>
+<table>
+  <tr><th>Evidence</th><th>Suggests</th></tr>
+  <tr><td>A <b>dog switches back and forth</b> between the two strings.</td><td>likely same</td></tr>
+  <tr><td>A spelling variant, <b>plus shared dogs or littermates</b>.</td><td>likely same</td></tr>
+  <tr><td>A spelling variant with only a <b>shared trainer</b>: a trainer has many owners.</td><td>unclear</td></tr>
+  <tr><td>A person differs and a dog moved once. This may be a real change of owner.</td><td>unclear</td></tr>
+</table>
+
+<h2>4. Review and apply</h2>
+<ol>
+  <li>Write <code>same</code> or <code>different</code> in the <code>decision</code> column of <code>review/candidates_*.csv</code>.</li>
+  <li>Run <code>resolve-apply</code>. It copies the decisions into <code>ref/alias_decisions.csv</code> together with each name's entry count. A changed decision overwrites the old one and keeps it in the notes.</li>
+  <li>Run <code>build-core --mode full</code> to rebuild with the merges. If a pair marked <code>different</code> ends up joined through other <code>same</code> decisions, the build prints a warning.</li>
+</ol>
+<p>To undo a merge, change <code>same</code> to <code>different</code> on its row and rebuild.</p>
+
+<h2>5. Lessons from the first review</h2>
+<ul>
+  <li><b>A dog moving between similar names is not proof of a typo.</b> For trainers it is mostly a family handover. For owners it can be a sale or a change in a syndicate. Switching back and forth is the reliable sign of a typo.</li>
+  <li><b>Merges change the evidence.</b> Merging sire typos turned six apparent "dam litter clashes" into shared litters. Pairs marked <code>different</code> should be re-checked after each round of merges.</li>
+  <li><b>Groups, not pairs.</b> One spelling can pair with several others. Each group resolves to a single name: the member with the most entries.</li>
+</ul>
+
+<h2>6. Current state</h2>
+<table>
+  <tr><th></th><th class="n">same</th><th class="n">different</th><th class="n">still unclear</th></tr>
+  <tr><td>Sires / dams</td><td class="n">1,124</td><td class="n">159</td><td class="n">814</td></tr>
+  <tr><td>Trainers</td><td class="n">1</td><td class="n">201</td><td class="n">91 <span style="color:var(--muted)">(+29 likely different)</span></td></tr>
+  <tr><td>Owner groups</td><td class="n">184</td><td class="n">9</td><td class="n">879</td></tr>
+</table>
+<p style="color:var(--muted);font-size:0.9rem">The decisions come from <code>ref/alias_decisions.csv</code>, and the unclear counts from the latest <code>review/candidates_*.csv</code>. The code is in <code>gbgb/normalize.py</code>, <code>gbgb/build_core.py</code> (the Registry) and <code>gbgb/resolve.py</code>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+source_name,track_id,appears_in,json_first_meeting,json_last_meeting,json_meetings,file_meetings,name_status,notes
+BELLE VUE,1,JSON+File,2014-01-08,2020-06-09,1914,1914,Former,Track closed.
+SITTINGBOURNE,2,JSON+File,2014-01-09,2016-06-26,608,608,Former,"Renamed Central Park, Jun 2016."
+CENTRAL PARK,2,JSON+File,2016-06-25,2026-12-05,4966,4966,Current,
+COVENTRY,3,JSON+File,2014-01-07,2014-02-22,20,20,Former,Track closed.
+CRAYFORD,4,JSON+File,2014-01-07,2025-01-19,5841,5841,Former,Track closed.
+DONCASTER,5,JSON+File,2014-01-10,2026-12-06,4146,4146,Current,
+DUNSTALL PARK,6,JSON+File,2025-08-27,2026-12-05,497,497,Current,Successor to Perry Barr (a different track).
+HALL GREEN,7,JSON+File,2014-01-06,2017-07-29,1209,1209,Former,Track closed.
+HARLOW,8,JSON+File,2014-01-10,2026-12-04,5694,5694,Current,
+HENLOW,9,JSON+File,2014-01-09,2024-01-21,3372,3372,Former,Track closed.
+HOVE,10,JSON+File,2014-01-08,2026-12-06,5970,5969,Current,JSON count includes the one meeting filed as BRIGHTON & HOVE.
+BRIGHTON & HOVE,10,File only,,,0,1,Variant,"File name only, one meeting on 2024-07-25. JSON trackName = Hove."
+KINSLEY,11,JSON+File,2014-01-07,2026-12-06,4713,4713,Current,
+MONMORE,12,JSON+File,2014-01-06,2026-12-05,6910,6910,Current,
+NEWCASTLE,13,JSON+File,2014-01-07,2026-12-05,5808,5808,Current,
+NOTTINGHAM,14,JSON+File,2014-01-06,2026-12-04,4966,4966,Current,
+OXFORD,15,JSON+File,2022-08-16,2026-04-03,1620,1620,Current,"Track not racing since Apr 2026, but the name is unchanged."
+PERRY BARR,16,JSON+File,2014-01-07,2025-08-23,4399,4399,Former,Track closed. Operation moved to Dunstall Park (TrackId 6).
+PETERBOROUGH,17,JSON+File,2014-01-08,2020-03-21,1412,1412,Former,Track closed.
+POOLE,18,JSON+File,2014-01-11,2020-03-22,2002,2002,Former,Track closed.
+ROMFORD,19,JSON+File,2014-01-06,2026-12-05,5387,5387,Current,
+SHAWFIELD,20,JSON+File,2014-01-10,2020-03-14,1092,1092,Former,Track closed.
+SHEFFIELD,21,JSON+File,2014-01-06,2026-12-06,5940,5940,Current,
+PELAW GRANGE,22,JSON+File,2014-01-10,2024-12-15,2083,2608,Former,"JSON name until 15 Dec 2024. File names keep using it through 2026: 2,608 files = 2,083 Pelaw Grange + 525 Star Pelaw meetings."
+STAR PELAW,22,JSON+File,2024-12-14,2026-12-05,527,2,Current,Only the first two meetings (14-15 Dec 2024) have STAR PELAW in the file name.
+MILDENHALL,23,JSON+File,2014-01-07,2018-01-12,378,378,Former,"Same stadium as Suffolk Downs. 4-year gap and redevelopment, so check times are comparable."
+SUFFOLK DOWNS,23,JSON+File,2022-01-12,2026-04-02,948,948,Current,Track not racing since Apr 2026.
+SUNDERLAND,24,JSON+File,2014-01-07,2026-12-06,5694,5694,Current,
+SWINDON,25,JSON+File,2014-01-06,2025-12-27,4371,4371,Former,Track closed.
+TOWCESTER,26,JSON+File,2014-12-06,2026-12-06,4267,4267,Current,No meetings Aug 2018 - May 2020.
+THE VALLEY,27,JSON+File,2023-08-22,2023-11-03,7,7,Former,Pre-licence trials only.
+VALLEY,27,JSON+File,2023-11-03,2026-12-06,958,958,Current,
+WIMBLEDON,28,JSON+File,2014-01-10,2017-03-25,560,560,Former,Track closed.
+YARMOUTH,29,JSON+File,2014-01-06,2026-12-06,4277,4277,Current,

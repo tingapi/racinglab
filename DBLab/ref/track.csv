@@ -1,0 +1,30 @@
+track_id,track_name,town,status,first_meeting_in_data,last_meeting_in_data,predecessor_track_id,successor_track_id,notes
+1,Belle Vue,Manchester,Closed,2014-01-08,2020-06-09,,,Last public race 6 Jun 2020 (data has 9 Jun). ARC confirmed closure Aug 2020 after COVID.
+2,Central Park,Sittingbourne,Open,2014-01-09,2026-12-05,,,"Known as Sittingbourne in GBGB data until 26 Jun 2016, then Central Park from 25 Jun 2016 (one-day overlap)."
+3,Coventry,Coventry,Closed,2014-01-07,2014-02-22,,,"Brandon Stadium. Racing stopped suddenly when the owner pulled out, Feb 2014."
+4,Crayford,Crayford,Closed,2014-01-07,2025-01-19,,,Entain closed it. Final meeting Sun 19 Jan 2025.
+5,Doncaster,Doncaster,Open,2014-01-10,2026-12-06,,,
+6,Dunstall Park,Wolverhampton,Open,2025-08-27,2026-12-05,16,,"New track inside Wolverhampton Racecourse that replaced Perry Barr. Data starts with trials 27 Aug 2025. First race 8 Sep 2025 behind closed doors, first public meeting 19 Sep 2025."
+7,Hall Green,Birmingham,Closed,2014-01-06,2017-07-29,,,Closed Jul 2017.
+8,Harlow,Harlow,Open,2014-01-10,2026-12-04,,,
+9,Henlow,Henlow,Closed,2014-01-09,2024-01-21,,,"Lease not renewed, site going to housing. Last meeting Sun 21 Jan 2024."
+10,Hove,Brighton & Hove,Open,2014-01-08,2026-12-06,,,One file named BRIGHTON & HOVE (2024-07-25). Its JSON trackName is Hove.
+11,Kinsley,Kinsley,Open,2014-01-07,2026-12-06,,,
+12,Monmore,Wolverhampton,Open,2014-01-06,2026-12-05,,,Monmore Green. Not the same track as Dunstall Park.
+13,Newcastle,Newcastle upon Tyne,Open,2014-01-07,2026-12-05,,,
+14,Nottingham,Nottingham,Open,2014-01-06,2026-12-04,,,
+15,Oxford,Oxford,Closed,2022-08-16,2026-04-03,,,"Reopened Aug 2022 (closed 2012). Stopped racing Apr 2026 when SIS cancelled its media contract. No meetings 4 Apr - 6 Dec 2026. Reports of a restart are unconfirmed, so re-check."
+16,Perry Barr,Birmingham,Closed,2014-01-07,2025-08-23,,6,Final meeting Sat 23 Aug 2025. ARC moved the operation to Dunstall Park.
+17,Peterborough,Peterborough,Closed,2014-01-08,2020-03-21,,,Did not reopen after the COVID shutdown. Permanent closure announced 20 May 2020.
+18,Poole,Poole,Closed,2014-01-11,2020-03-22,,,No racing after the COVID shutdown. Greyhound closure announced 22 Sep 2020.
+19,Romford,Romford,Open,2014-01-06,2026-12-05,,,
+20,Shawfield,Glasgow,Closed,2014-01-10,2020-03-14,,,"Did not return after the COVID shutdown, Mar 2020."
+21,Sheffield,Sheffield,Open,2014-01-06,2026-12-06,,,
+22,Star Pelaw,Chester-le-Street,Open,2014-01-10,2026-12-05,,,Pelaw Grange until 15 Dec 2024. Bought by Star Sports and renamed Star Pelaw from 14 Dec 2024. File names still say PELAW GRANGE.
+23,Suffolk Downs,Mildenhall,Closed,2014-01-07,2026-04-02,,,"Was Mildenhall until it closed 12 Jan 2018. Reopened as Suffolk Downs (data from 12 Jan 2022, first meeting 8 Feb 2022). No racing Jul 2024 - late 2025 after a fire. Stopped Apr 2026 when SIS cancelled its contract."
+24,Sunderland,Sunderland,Open,2014-01-07,2026-12-06,,,
+25,Swindon,Swindon,Closed,2014-01-06,2025-12-27,,,"Abbey Stadium. Last public meeting 23 Dec 2025, final behind-closed-doors meeting 27 Dec 2025."
+26,Towcester,Towcester,Open,2014-12-06,2026-12-06,,,"Opened 6 Dec 2014. Went into administration Aug 2018, no racing until it reopened 22 May 2020."
+27,Valley,Ystrad Mynach,Open,2023-08-22,2026-12-06,,,"Formerly an independent track. Pre-licence trials ran as THE VALLEY (7 meetings, 22 Aug - 3 Nov 2023). GBGB racing from 3 Nov 2023. The only track in Wales."
+28,Wimbledon,London,Closed,2014-01-10,2017-03-25,,,Closed Mar 2017.
+29,Yarmouth,Great Yarmouth,Open,2014-01-06,2026-12-06,,,

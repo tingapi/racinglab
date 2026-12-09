@@ -1,0 +1,157 @@
+-- Model layer: the views modellers should query. Rebuilt at the end of every core build.
+-- Rules (see docs/DATA_NOTES.md for the reasons and the full list of data quirks):
+--   * dog_id is the MAIN dogId (core.run.dog_uid). GBGB sometimes re-issues a dog a new
+--     dogId; the id GBGB used on the day is kept as source_dog_id.
+--   * sire_id / dam_id / sex / colour / born come from the dog (core.dog: latest pedigree),
+--     not from the race-day record, which can be wrong or missing. Race-day values are
+--     kept with a _race_day suffix for audit only.
+--   * entries marked duplicate_entry (the same dog listed twice in a race) are removed.
+--   * trials are included and flagged (race_kind = 'trial'); model.run_race has races only.
+--   * dog name, trainer, owner and season are as FIRST published (GBGB later overwrites them
+--     with current values, DATA_NOTES S6). connections_lag_days = days from the race to the
+--     first scrape: before Jun 2019 it is large (values as at 30 May 2019, not race day).
+--   * trainer_id / trainer_name_raw are the RACE-DAY trainer: where GBGB's copy was scraped
+--     more than 8 days after the race, the trainer from thedogs.co.uk (saved the day after
+--     the race) is used when available. trainer_source says which; GBGB's value is kept
+--     in trainer_id_gbgb / trainer_name_gbgb.
+CREATE SCHEMA IF NOT EXISTS model;
+
+CREATE OR REPLACE VIEW model.run AS
+SELECT r.race_id, r.meeting_id, r.race_date, r.track_id, r.race_kind, r.trap, r.trap_handicap,
+       r.dog_uid AS dog_id,
+       r.dog_id AS source_dog_id,
+       r.dog_name_raw, r.dog_name_clean, r.dog_name_key,
+       CASE WHEN use_td THEN td.td_trainer_id ELSE r.trainer_id END AS trainer_id,
+       CASE WHEN use_td THEN td.td_trainer_raw ELSE r.trainer_name_raw END AS trainer_name_raw,
+       CASE WHEN use_td THEN 'thedogs'
+            WHEN late THEN 'gbgb_late' ELSE 'gbgb' END AS trainer_source,
+       r.trainer_id AS trainer_id_gbgb, r.trainer_name_raw AS trainer_name_gbgb,
+       td.td_trainer_raw AS trainer_name_thedogs,
+       r.owner_group_id, r.owner_name_raw,
+       d.sire_id, d.dam_id,
+       d.sex AS dog_sex, d.colour AS dog_colour, d.born_month AS dog_born_month, d.origin AS dog_origin,
+       r.status, r.position, r.dead_heat,
+       r.sp_raw, r.sp_num, r.sp_den, r.sp_decimal, r.sp_flag, r.is_fav, r.market_pos, r.market_cnt,
+       r.btn_raw, r.btn_lengths, r.btn_code, r.cum_btn_lengths,
+       r.run_time, r.adj_time, r.sectional, r.weight_kg,
+       r.comment_raw,
+       r.season_raw, r.season_status, r.season_date, r.season_month_only,
+       r.prize_won,
+       r.sire_id AS sire_id_race_day, r.dam_id AS dam_id_race_day,
+       r.sire_name_raw AS sire_name_race_day, r.dam_name_raw AS dam_name_race_day,
+       r.dog_born_raw AS dog_born_race_day, r.dog_sex AS dog_sex_race_day, r.dog_colour AS dog_colour_race_day,
+       (r.sire_id IS NOT NULL AND r.sire_id IS DISTINCT FROM d.sire_id)
+         OR (r.dam_id IS NOT NULL AND r.dam_id IS DISTINCT FROM d.dam_id) AS pedigree_differs_race_day,
+       r.dog_name_latest, r.trainer_name_latest, r.owner_name_latest, r.season_raw_latest,
+       r.connections_from_file_id IS NOT NULL AS connections_rewritten_later,
+       lag_days AS connections_lag_days,
+       r.file_id
+FROM (
+    SELECT r.*, date_diff('day', r.race_date, fs.first_scraped::DATE) AS lag_days,
+           coalesce(date_diff('day', r.race_date, fs.first_scraped::DATE) > 8, false) AS late
+    FROM core.run r
+    LEFT JOIN (SELECT TRY_CAST(m.meetingId AS BIGINT) AS meeting_id, min(f.mtime) AS first_scraped
+               FROM raw.meeting m JOIN raw.source_file f USING (file_id)
+               WHERE f.parse_error IS NULL GROUP BY 1) fs ON fs.meeting_id = r.meeting_id
+    WHERE r.status <> 'duplicate_entry') r
+JOIN core.dog d ON d.dog_id = r.dog_uid
+LEFT JOIN core.run_thedogs td ON td.race_id = r.race_id AND td.dog_id = r.dog_id
+CROSS JOIN LATERAL (SELECT r.late AND td.td_trainer_id IS NOT NULL AS use_td) u;
+
+CREATE OR REPLACE VIEW model.run_race AS
+SELECT * FROM model.run WHERE race_kind = 'race';
+
+-- Off times: GBGB publishes UK local time (GMT in winter, BST in summer). Betfair uses UTC.
+-- off_datetime_utc / racetime_number_utc convert with the Europe/London rules (clock-change days included).
+CREATE OR REPLACE VIEW model.race AS
+WITH t AS (
+    SELECT r.*, (r.race_date + r.off_time)::TIMESTAMP AS off_datetime_local,
+           timezone('UTC', timezone('Europe/London', (r.race_date + r.off_time)::TIMESTAMP)) AS off_datetime_utc
+    FROM core.race r)
+SELECT *,
+       hour(off_datetime_utc) * 60 + minute(off_datetime_utc) AS racetime_number_utc,
+       date_diff('minute', off_datetime_utc, off_datetime_local) = 60 AS is_bst,
+       -- Forecast / tricast split into finishing traps (P1 = trap of the winner, P2 = second, P3 = third)
+       -- and the dividend in pounds. Taken from the FIRST declared combination; dead heats can declare
+       -- more (see *_n_combos and model.race_bet). A published 0.00 means no dividend was declared
+       -- (usually too few runners), so *_dividend is NULL for it.
+       try_cast(string_split(forecast_combos[1], '-')[1] AS INTEGER) AS forecast_p1,
+       try_cast(string_split(forecast_combos[1], '-')[2] AS INTEGER) AS forecast_p2,
+       nullif(forecast_dividends[1], 0) AS forecast_dividend,
+       len(list_distinct(forecast_combos)) AS forecast_n_combos,
+       try_cast(string_split(tricast_combos[1], '-')[1] AS INTEGER) AS tricast_p1,
+       try_cast(string_split(tricast_combos[1], '-')[2] AS INTEGER) AS tricast_p2,
+       try_cast(string_split(tricast_combos[1], '-')[3] AS INTEGER) AS tricast_p3,
+       nullif(tricast_dividends[1], 0) AS tricast_dividend,
+       len(list_distinct(tricast_combos)) AS tricast_n_combos
+FROM t;
+
+-- One row per declared forecast / tricast combination (exact repeats in the source removed).
+CREATE OR REPLACE VIEW model.race_bet AS
+WITH u AS (
+    SELECT race_id, meeting_id, race_date, track_id, 'forecast' AS bet_type,
+           unnest(forecast_combos) AS combo, unnest(forecast_dividends) AS dividend_published,
+           unnest(generate_series(1, len(forecast_combos))) AS pos
+    FROM core.race WHERE len(forecast_combos) > 0
+    UNION ALL
+    SELECT race_id, meeting_id, race_date, track_id, 'tricast',
+           unnest(tricast_combos), unnest(tricast_dividends), unnest(generate_series(1, len(tricast_combos)))
+    FROM core.race WHERE len(tricast_combos) > 0),
+d AS (
+    SELECT race_id, meeting_id, race_date, track_id, bet_type, combo, dividend_published, min(pos) AS pos
+    FROM u GROUP BY ALL)
+SELECT race_id, meeting_id, race_date, track_id, bet_type,
+       row_number() OVER (PARTITION BY race_id, bet_type ORDER BY pos) AS combo_no,
+       try_cast(string_split(combo, '-')[1] AS INTEGER) AS p1,
+       try_cast(string_split(combo, '-')[2] AS INTEGER) AS p2,
+       try_cast(string_split(combo, '-')[3] AS INTEGER) AS p3,
+       nullif(dividend_published, 0) AS dividend,
+       dividend_published,
+       dividend_published = 0 AS no_dividend_declared
+FROM d;
+CREATE OR REPLACE VIEW model.meeting AS SELECT * FROM core.meeting;
+CREATE OR REPLACE VIEW model.dog     AS SELECT * FROM core.dog;
+CREATE OR REPLACE VIEW model.trainer AS SELECT * FROM core.trainer;
+CREATE OR REPLACE VIEW model.owner_group AS SELECT * FROM core.owner_group;
+CREATE OR REPLACE VIEW model.parent_dog  AS SELECT * FROM core.parent_dog;
+CREATE OR REPLACE VIEW model.track   AS SELECT * FROM ref.track;
+
+COMMENT ON VIEW model.run IS 'One row per dog entry (duplicate entries removed). dog_id = main dogId; sire/dam/sex/colour/born from the dog, not race day. Trials included (race_kind). See docs/DATA_NOTES.md.';
+COMMENT ON VIEW model.run_race IS 'model.run without trials.';
+COMMENT ON VIEW model.dog IS 'One row per dog (main dogId). Pedigree = latest non-null values; source_dog_ids lists every GBGB dogId merged into it. See docs/DATA_NOTES.md.';
+COMMENT ON VIEW model.race IS 'One row per race or trial. Check status (resulted/void/no_result) and prize_check before using prizes. See docs/DATA_NOTES.md.';
+COMMENT ON COLUMN model.run.dog_id IS 'Main dogId (core.run.dog_uid). Use this for all dog form; GBGB occasionally re-issues a dogId.';
+COMMENT ON COLUMN model.run.source_dog_id IS 'dogId exactly as GBGB published it for this run. For joining back to source only.';
+COMMENT ON COLUMN model.run.dog_name_key IS 'Name the dog raced under on the day (upper case, letters/digits). Dogs get renamed and names are reused: never use as a dog key.';
+COMMENT ON COLUMN model.run.sire_id IS 'Sire from the dog record (latest pedigree). Use for all sire statistics.';
+COMMENT ON COLUMN model.run.dam_id IS 'Dam from the dog record (latest pedigree). Use for all dam statistics.';
+COMMENT ON COLUMN model.run.sire_id_race_day IS 'Sire as shown on the race-day result. Can be missing (often trials) or wrong (later corrected). Audit only.';
+COMMENT ON COLUMN model.run.dam_id_race_day IS 'Dam as shown on the race-day result. Can be missing or wrong. Audit only.';
+COMMENT ON COLUMN model.run.pedigree_differs_race_day IS 'True when the race-day sire or dam differs from the dog record (corrections, mix-ups, typos).';
+COMMENT ON COLUMN model.run.race_kind IS 'race or trial. Trials have no SP, prizes or off time.';
+COMMENT ON COLUMN model.run.status IS 'ran / non_runner / no_race / disqualified / dnf. Only ran (and disqualified, dnf) took part.';
+COMMENT ON COLUMN model.run.btn_lengths IS 'Lengths behind the dog immediately in front (incremental, as published).';
+COMMENT ON COLUMN model.run.cum_btn_lengths IS 'Lengths behind the winner (sum of btn_lengths).';
+COMMENT ON COLUMN model.run.comment_raw IS 'Race comment exactly as published (commas, case and symbols kept).';
+COMMENT ON COLUMN model.run.prize_won IS 'Prize allocated to this dog. Only trustworthy when the race prize_check is ok_declared or ok_ran.';
+COMMENT ON COLUMN model.race.racetime_number IS 'Off time in minutes after midnight, UK local time as published by GBGB (10:15 = 615).';
+COMMENT ON COLUMN model.race.off_datetime_local IS 'Race date + off time, UK local time (GMT/BST) as published.';
+COMMENT ON COLUMN model.race.off_datetime_utc IS 'Off time converted to UTC with Europe/London rules. Use this to join Betfair (Betfair times are UTC).';
+COMMENT ON COLUMN model.race.racetime_number_utc IS 'Off time in minutes after midnight UTC (BST races are 60 less than racetime_number).';
+COMMENT ON COLUMN model.race.is_bst IS 'True when the off time falls in British Summer Time.';
+COMMENT ON VIEW model.race_bet IS 'One row per declared forecast/tricast combination. p1/p2/p3 = traps finishing 1st/2nd/3rd; dividend in pounds (NULL when 0.00 was published = no dividend declared). Dead heats give more than one row. See docs/DATA_NOTES.md P2.';
+COMMENT ON COLUMN model.race.forecast_p1 IS 'Forecast: trap of the winner (first declared combination).';
+COMMENT ON COLUMN model.race.forecast_p2 IS 'Forecast: trap finishing second (first declared combination).';
+COMMENT ON COLUMN model.race.forecast_dividend IS 'Forecast dividend in pounds for the first combination; NULL if 0.00 (no dividend declared).';
+COMMENT ON COLUMN model.race.forecast_n_combos IS 'Number of distinct forecast combinations declared (more than 1 after dead heats): see model.race_bet.';
+COMMENT ON COLUMN model.race.tricast_p1 IS 'Tricast: trap of the winner (first declared combination).';
+COMMENT ON COLUMN model.race.tricast_p2 IS 'Tricast: trap finishing second.';
+COMMENT ON COLUMN model.race.tricast_p3 IS 'Tricast: trap finishing third.';
+COMMENT ON COLUMN model.race.tricast_dividend IS 'Tricast dividend in pounds for the first combination; NULL if 0.00 (no dividend declared, usually fewer than 6 runners).';
+COMMENT ON COLUMN model.race.tricast_n_combos IS 'Number of distinct tricast combinations declared: see model.race_bet.';
+
+COMMENT ON COLUMN model.run.trainer_name_raw IS 'Race-day trainer: from thedogs.co.uk where GBGB''s copy was scraped more than 8 days after the race (before Apr 2019), else as first published by GBGB. See trainer_source and DATA_NOTES S6.';
+COMMENT ON COLUMN model.run.trainer_source IS 'gbgb = GBGB copy scraped within 8 days of the race; thedogs = race-day trainer from thedogs.co.uk; gbgb_late = only GBGB''s late copy (trainer as at that scrape, e.g. 30 May 2019), use with care.';
+COMMENT ON COLUMN model.run.trainer_id_gbgb IS 'Trainer shown by GBGB (first published copy). Before Apr 2019 this is the trainer as at 30 May 2019.';
+COMMENT ON COLUMN model.run.connections_rewritten_later IS 'True when a later copy of this result shows a different name, trainer, owner or season (GBGB rewrote it with current values).';
+COMMENT ON COLUMN model.run.connections_lag_days IS 'Days between the race and the first scrape of its meeting. Name/trainer/owner/season are as at that scrape: about 7 from Apr 2019, up to ~1,950 for 2014 (values as at 30 May 2019). Filter <= 8 for race-day connections.';

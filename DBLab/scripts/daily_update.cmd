@@ -1,0 +1,11 @@
+@echo off
+rem Daily GBGB update, run by the Windows scheduled task "GBGB daily update".
+rem Fetches the last 7 complete days (up to yesterday) from the GBGB API into
+rem E:\NeoModelData\UKGH\gbgb.org.uk Files, then loads, builds, runs the name/dog checks and QA.
+rem Each run writes its own log to data\logs\update_<date>_<time>.log
+setlocal
+cd /d "%~dp0.."
+if not exist "data\logs" mkdir "data\logs"
+for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmm"') do set TS=%%i
+".venv\Scripts\python.exe" -m gbgb.cli update --fetch-days 7 > "data\logs\update_%TS%.log" 2>&1
+exit /b %ERRORLEVEL%
