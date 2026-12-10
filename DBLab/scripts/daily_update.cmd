@@ -1,8 +1,8 @@
 @echo off
 rem Daily GBGB update, run by the Windows scheduled task "GBGB daily update".
 rem Fetches the last 7 complete days (up to yesterday) from the GBGB API into
-rem E:\NeoModelData\UKGH\gbgb.org.uk Files, then loads results and the last 60 days of Betfair/Betdaq
-rem prices (tracker LiveData, read only), builds, runs the name/dog checks and QA.
+rem E:\NeoModelData\UKGH\gbgb.org.uk Files, then loads results and the last 7 days of Betfair/Betdaq
+rem prices (tracker LiveData, read only; only days not yet loaded), builds, runs the name/dog checks and QA.
 rem Mode lite: clear new-name pairs are decided automatically (verify them in review-ui).
 rem Each run writes its own log to data\logs\update_<date>_<time>.log
 setlocal

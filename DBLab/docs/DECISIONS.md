@@ -13,6 +13,8 @@ Component decisions, newest first. Cross-cutting decisions are in the repo root 
     changed: LiveData days loaded since the last build, plus the dates of rebuilt meetings. A link only joins races
     on the same date, so this gives the same tables as a full relink (tested). A change to `ref/ld_track_map.csv`
     falls back to a full relink.
+  - In lite, LiveData looks back 7 days (the GBGB fetch window) and lists only days not yet loaded. The tracker
+    only writes today's folder, so loaded days don't change until archived. `--mode all` re-checks 60 days.
   - In lite, new-name pairs suggested likely same / likely different are decided automatically
     (`decided_by = auto` in `ref/alias_decisions.csv`). Unclear pairs wait for a person. An automatic merge is
     made only when it leaves every existing name where it is; otherwise the pair waits, because older meetings

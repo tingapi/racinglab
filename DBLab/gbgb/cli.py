@@ -112,9 +112,12 @@ def main(argv=None):
             with timed("raw load"):
                 load_raw.load(since=a.since, con=con)
             with timed("LiveData load"):
-                try:  # exchange prices from LiveData: new day folders / archives of the last 60 days
+                # exchange prices from LiveData: lite looks back 7 days (days not yet loaded only),
+                # all re-checks 60 days (picks up archived or re-copied days)
+                ld_days = 7 if a.mode == "lite" else 60
+                try:
                     from . import load_livedata
-                    load_livedata.load(start=(dt.date.today() - dt.timedelta(days=60)).isoformat(), con=con,
+                    load_livedata.load(start=(dt.date.today() - dt.timedelta(days=ld_days)).isoformat(), con=con,
                                        new_days_only=a.mode == "lite")
                 except Exception as e:  # noqa: BLE001 - never stops the results update
                     print(f"[WARN] LiveData load failed: {type(e).__name__}: {e}")
