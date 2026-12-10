@@ -65,7 +65,7 @@ RUN_KEYS = ["trapNumber", "trapHandicap", "dogId", "dogName", "dogSire", "dogDam
             "resultPriceDenominator", "resultBtnDistance", "resultSectionalTime", "resultComment",
             "resultRunTime", "resultDogWeight", "resultAdjustedTime"]
 
-# Version of the model.* interface that downstream projects (e.g. E:\Claude\VarLab) read.
+# Version of the model.* interface that downstream projects (e.g. VarLab, E:\Claude\RacingLab\VarLab) read.
 # Minor: a model.* column added. Major: a column renamed, removed or changed in meaning.
 # Update tests/model_contract_columns.csv in the same change (tests/test_model_contract.py).
 MODEL_CONTRACT_VERSION = "2.0"

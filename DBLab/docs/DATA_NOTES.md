@@ -443,7 +443,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 
 ## Interface for downstream projects
 
-Projects that compute variables or models from this data (e.g. `E:\Claude\VarLab`) follow these rules:
+Projects that compute variables or models from this data (e.g. VarLab, `E:\Claude\RacingLab\VarLab`) follow these rules:
 - **Read `model.*` only.** Never read `core.*`, `raw.*`, `res.*` or `ref.*`; those can change shape without notice. Every rule in this register that matters to a modeller is already applied in `model.*`, or is visible there as a column (e.g. `trainer_source`, `connections_lag_days`, `pedigree_differs_race_day`).
 - **Attach read-only:** `ATTACH 'e:/Claude/DBLab/data/gbgb.duckdb' AS src (READ_ONLY)`. DuckDB allows one writer, so run after the daily update (06:00 scheduled task). While an update is running the file is locked; retry later.
 - **Check `model.contract` first.** It has one row:

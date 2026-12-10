@@ -4,20 +4,20 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 
 | Phase | Where | What | Status |
 |---|---|---|---|
-| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | layout done; **finishing**: rename to RacingLab + move DBLab in (runbook below) |
+| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | parts A–C done 2026-12-10 (renamed, DBLab moved in); **part D** (re-point paths, drop junction) after one 06:00 run |
 | P1 | VarLab | canonical schema + `dblab_gbgb` adapter + synthetic second source -> feature engine + store + contract -> families 1–5 | not started |
 | L1 | migration chat | legacy input coverage study -> gate | not started |
 | P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
 | L2 | LegacyCalc (+ migration for the cross-check) | extract, map, cross-check, if L1 approves | not started |
-| P4 | DBLab, then ModelLab | Betfair history + market contract, then backtest v1 | Betfair loading under way in `E:\Claude\DBLab` (contract 1.1) |
+| P4 | DBLab, then ModelLab | Betfair history + market contract, then backtest v1 | exchange prices from tracker LiveData loaded in DBLab (contract 2.0); market contract next |
 | P5 | ModelLab | 2nd/3rd finishing models, place and forecast/tricast evaluation | not started |
 | P6 | DBLab + VarLab | first real second source (US GH or OZ trots), a new adapter only | not started |
 | P7 | later | production path: pre-race cards, live features | not started |
 
 ## Status per component
 
-- **DBLab:** working copy `E:\Claude\DBLab` (holds `data/`, runs the 06:00 job, Betfair work in progress), seen in
-  the repo through a temporary junction. Its Betfair work (`load_betfair.py`, contract 1.1 …) is not committed yet.
+- **DBLab:** working copy now `E:\Claude\RacingLab\DBLab` (holds `data/` and `.venv`, runs the 06:00 job). The old
+  path `E:\Claude\DBLab` is a temporary junction to it until part D. Contract 2.0 (exchange prices, B5–B8).
 - **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness). See `VarLab/docs/STATUS.md`.
 - **LegacyCalc:** not created; waits for gate L1.
 - **ModelLab:** folder skeleton only (rules, docs, settings); no code until P2.
@@ -25,8 +25,8 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 ## Finishing P0: rename to RacingLab, move DBLab in (runbook)
 
 Decided 2026-12-09 (see `docs/DECISIONS.md`): one repo, renamed RacingLab, with DBLab, VarLab and ModelLab as sibling
-folders. **Current state:** `DBLab/` in the repo is a temporary junction to `E:\Claude\DBLab` (the working copy). The
-root folder is still `E:\Claude\VarLab` and the GitHub repo is still `tingapi/varlab`.
+folders. **Current state (2026-12-10):** parts A–C are done. The repo is `tingapi/racinglab` at `E:\Claude\RacingLab`;
+DBLab's working copy is `E:\Claude\RacingLab\DBLab`, and `E:\Claude\DBLab` is a temporary junction to it. Part D is next.
 
 **Part A, the human, any time:** on GitHub, rename `tingapi/varlab` to `tingapi/racinglab` (Settings -> Repository
 name). The deploy key stays attached; GitHub redirects the old name.

@@ -3,7 +3,7 @@
 VarLab is a **fresh project for constructing race/runner variables from scratch**, to feed probability models. The
 design is open: what variables to build, how, and how to judge them is decided in discussion in this project's chats.
 
-VarLab is the `VarLab/` component folder of the monorepo `tingapi/varlab`. The repo-root `CLAUDE.md` (component map,
+VarLab is the `VarLab/` component folder of the monorepo `tingapi/racinglab` (`E:\Claude\RacingLab`). The repo-root `CLAUDE.md` (component map,
 dependency direction, contracts index) applies too. Open VarLab chats in this folder. VarLab reads DBLab's published
 contract only and publishes its own (canonical + features, from P1) for LegacyCalc and ModelLab.
 

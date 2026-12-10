@@ -1,6 +1,6 @@
 # CLAUDE.md — racing feature and model platform (repo root)
 
-This repo (`tingapi/varlab`, `E:\Claude\VarLab`) is a **monorepo of component folders**. Each component has its own
+This repo (`tingapi/racinglab`, `E:\Claude\RacingLab`) is a **monorepo of component folders**. Each component has its own
 `CLAUDE.md`, which is loaded together with this file. Open **one chat per component folder**. A chat opened at the
 repo root is for cross-cutting work only: layout, this file, `docs/ROADMAP.md` and `docs/DECISIONS.md`.
 
@@ -31,17 +31,17 @@ DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
 
-## DBLab is (temporarily) a junction
+## DBLab holds live data; old path is (temporarily) a junction
 
-**Until P0 is finished** (runbook in `docs/ROADMAP.md`: rename to RacingLab, then move DBLab in), `DBLab/` in this
-repo is a **junction** to `E:\Claude\DBLab`, the one working copy. It holds `data/`, and the 06:00
-scheduled task "GBGB daily update" runs from it. Git (2.36) follows the junction and tracks the real files.
+`DBLab/` is DBLab's one working copy. It holds `data/` (the DuckDB, not in git) and its own `.venv`, and the 06:00
+scheduled task "GBGB daily update" runs from it.
 
+- **Until P0 part D is done** (runbook in `docs/ROADMAP.md`), `E:\Claude\DBLab` is a **junction** to
+  `E:\Claude\RacingLab\DBLab`, so the scheduled task, DBLab's `.venv` launchers and VarLab's default `SRC_DB` path
+  keep working. Do not delete or move either path until part D.
 - **Never** run `git clean`, `git checkout -- .`, `git reset --hard` or `git stash` across the repo or `DBLab/`.
   They act on the live DBLab files, and `git clean -x` would delete its database.
-- Git does not work from inside `E:\Claude\DBLab`; DBLab chats use `git -C E:\Claude\VarLab ... -- DBLab`.
-- A fresh clone has `DBLab/` as an ordinary folder: on another machine, either use it as is or recreate the junction.
-- After upgrading Git for Windows, check that `git status` still lists DBLab's files (not one `DBLab` symlink).
+- Run git from inside the repo path (`E:\Claude\RacingLab\...`), not through the `E:\Claude\DBLab` junction.
 - Other components never write to `DBLab/`.
 
 ## Isolation (hard rules, every component)
@@ -65,4 +65,4 @@ dated entry in `docs/DECISIONS.md` first.
 - Python 3.12+, current library versions, each component's own `.venv`. Data and outputs stay out of git.
 - Never print secrets. Never write outside this repo folder.
 - Git: commit when a piece of work is agreed; push only when the human asks. Remote: `origin` =
-  `git@github-varlab:tingapi/varlab.git` (repo-scoped deploy key).
+  `git@github-varlab:tingapi/racinglab.git` (repo-scoped deploy key; the SSH host alias keeps its old name).
