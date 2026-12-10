@@ -80,17 +80,20 @@ def rows(name):
 
 
 def mark(name, items):
-    """items: [{a_key, b_key, decision ('same'|'different'|''), notes?}]"""
+    """items: [{entity_type?, a_key, b_key, decision ('same'|'different'|''), notes?}]"""
     p = _path(name)
     with _LOCK:
         fields, rs = _read(p)
-        idx = {(r["a_key"], r["b_key"]): r for r in rs}
+        # candidates_new.csv mixes entity types, so key on the type as well
+        idx = {(r["entity_type"], r["a_key"], r["b_key"]): r for r in rs}
+        types = {r["entity_type"] for r in rs}
         n = 0
         for it in items:
             d = (it.get("decision") or "").strip().lower()
             if d not in ("same", "different", ""):
                 raise ValueError(f"bad decision {d!r}")
-            r = idx.get((it["a_key"], it["b_key"]))
+            et = it.get("entity_type") or (next(iter(types)) if len(types) == 1 else None)
+            r = idx.get((et, it["a_key"], it["b_key"]))
             if r is None:
                 continue
             r["decision"] = d

@@ -34,6 +34,7 @@
   td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
   .nm { font-weight: 600; }
+  .kind { display: inline-block; font-size: 11px; color: #555; background: #eef; border-radius: 3px; padding: 0 4px; margin-right: 6px; }
   .ent { color: var(--muted); font-size: 12px; }
   .ev { color: var(--muted); font-size: 12px; max-width: 460px; }
   .tag { display: inline-block; border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
@@ -122,7 +123,7 @@ function visible() {
     if (df === "marked" && (!d || rec === d)) return false;
     if ((df === "same" || df === "different") && d !== df) return false;
     if (df === "recorded" && !rec) return false;
-    if (q && !(r.a_name + " " + r.b_name + " " + r.evidence + " " + r.notes).toLowerCase().includes(q)) return false;
+    if (q && !(r.entity_type + " " + r.a_name + " " + r.b_name + " " + r.evidence + " " + r.notes).toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -148,13 +149,16 @@ function render() {
   $("hA").textContent = td ? "thedogs name" : "Name A";
   $("hB").textContent = td ? "GBGB name" : "Name B";
   const unitA = td ? "thedogs runs" : "entries";
+  // the new-names file mixes trainers, owners and sires/dams: show the kind on each row
+  const mixed = file === "candidates_new.csv";
+  const kind = t => ({trainer: "trainer", owner_group: "owner", parent: "sire / dam"})[t] || t;
   const rows = visible();
   $("count").textContent = `${rows.length} shown`;
   $("empty").style.display = rows.length ? "none" : "block";
   $("tb").innerHTML = rows.map(r => {
     const g = group(r.suggested), why = reason(r.suggested);
     return `<tr data-i="${r._i}" class="${r._recorded ? "rec" : ""}">
-      <td><span class="nm">${esc(r.a_name)}</span><br><span class="ent">${esc(r.a_entries)} ${unitA}</span></td>
+      <td>${mixed ? `<span class="kind">${esc(kind(r.entity_type))}</span>` : ""}<span class="nm">${esc(r.a_name)}</span><br><span class="ent">${esc(r.a_entries)} ${unitA}</span></td>
       <td><span class="nm">${esc(r.b_name)}</span><br><span class="ent">${esc(r.b_entries)} entries</span></td>
       <td class="n">${esc(r.string_score)}</td>
       <td><span class="tag ${tagClass(g)}">${esc(g)}</span>${why ? `<span class="why">${esc(why)}</span>` : ""}</td>
@@ -173,8 +177,8 @@ function render() {
 }
 
 async function save(rs, decision, notes) {
-  const items = rs.map(r => notes === undefined ? {a_key: r.a_key, b_key: r.b_key, decision}
-                                                : {a_key: r.a_key, b_key: r.b_key, decision, notes});
+  const items = rs.map(r => notes === undefined ? {entity_type: r.entity_type, a_key: r.a_key, b_key: r.b_key, decision}
+                                                : {entity_type: r.entity_type, a_key: r.a_key, b_key: r.b_key, decision, notes});
   const res = await fetch("/api/mark", {method: "POST", headers: H, body: JSON.stringify({file, items})});
   if (!res.ok) { $("msg").textContent = "Save failed: " + (await res.text()); return; }
   rs.forEach(r => { r.decision = decision; if (notes !== undefined) r.notes = notes; });
