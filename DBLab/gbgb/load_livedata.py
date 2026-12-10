@@ -399,10 +399,10 @@ def _count_races(path):
         return -1
 
 
-def scan(start=None, end=None, root=None):
+def scan(start=None, end=None, root=None, skip_days=()):
     """(path, rel_path, day, size, mtime, kind) - one source per day. Days with two copies (an
     alternate "<day> (<day2>).rar", or a damaged primary) use the copy with more races. Today's
-    folder is skipped (still being written)."""
+    folder is skipped (still being written), and so are skip_days (not even listed)."""
     root = root or config.LIVEDATA_ROOT
     arch = os.path.join(root, "0. Archive")
     cands = {}
@@ -419,7 +419,8 @@ def scan(start=None, end=None, root=None):
         if not m:
             continue
         day = dt.datetime.strptime(m.group(1), "%Y%m%d").date()
-        if (start and day.isoformat() < start) or (end and day.isoformat() > end) or day >= today:
+        if (start and day.isoformat() < start) or (end and day.isoformat() > end) or day >= today \
+                or day in skip_days:
             continue
         if kind == "archive" and m.lastindex == 2 and m.group(2):
             kind = "alternate"
@@ -472,18 +473,22 @@ def _insert(con, table, rows):
     con.execute(f"INSERT INTO {table} ({', '.join(cols)}) SELECT * FROM t")
 
 
-def load(start=None, end=None, con=None, workers=None, batch=None, log=print):
+def load(start=None, end=None, con=None, workers=None, batch=None, log=print, new_days_only=False):
+    """Load new or changed LiveData days. new_days_only (update lite): days already loaded are not
+    scanned at all. The tracker only writes today's folder, so a loaded day only changes when it
+    is archived or re-copied; a full scan (the default) picks that up."""
     own = con is None
     con = con or db.connect()
     con.execute(SCHEMA)
-    files = scan(start, end)
     held_rows = con.execute("SELECT rel_path, size_bytes, mtime, file_day FROM raw.ld_file").fetchall()
+    files = scan(start, end, skip_days={r[3] for r in held_rows} if new_days_only else ())
     held = {r[0]: (r[1], r[2]) for r in held_rows}
     by_day = {}
     for r in held_rows:
         by_day.setdefault(r[3], []).append(r[0])
     todo = [f for f in files if held.get(f[1]) != (f[3], f[4])]
-    log(f"livedata: {len(files):,} days in range, {len(todo):,} new or changed")
+    log(f"livedata: {len(files):,} days {'not yet loaded' if new_days_only else 'in range'}, "
+        f"{len(todo):,} new or changed")
     meta = {f[1]: f for f in todo}
     workers = workers or max(1, min(12, (os.cpu_count() or 2) - 2))
     batch = batch or workers * 2

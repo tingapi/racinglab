@@ -47,6 +47,9 @@ def main(argv=None):
     sub.add_parser("resolve-apply", help="record filled-in review decisions in ref/alias_decisions.csv")
 
     up = sub.add_parser("update", help="load new/changed files, build core incrementally, run QA")
+    up.add_argument("--mode", choices=["lite", "all"], default="lite",
+                    help="lite (daily): incremental build, clear new-name pairs decided automatically; "
+                         "all (occasional): full build and all candidate lists, no automatic decisions")
     up.add_argument("--since", help="first day folder to scan, YYYY-MM-DD (default: all)")
     up.add_argument("--fetch-days", type=int, default=0,
                     help="first fetch this many complete days (up to yesterday) from the GBGB API (default 0: no fetch)")
@@ -101,19 +104,37 @@ def main(argv=None):
                 "SELECT dog_id FROM core.dog").fetchall()] if con.execute(
                 "SELECT count(*) FROM information_schema.tables WHERE table_schema='core' AND table_name='dog'"
             ).fetchone()[0] else []
+            timed = build_core.timed
             if a.fetch_days:
                 from . import fetch
-                fetch.fetch(days=a.fetch_days)
-            load_raw.load(since=a.since, con=con)
-            try:  # exchange prices from LiveData: new day folders / archives of the last 60 days
-                from . import load_livedata
-                load_livedata.load(start=(dt.date.today() - dt.timedelta(days=60)).isoformat(), con=con)
-            except Exception as e:  # noqa: BLE001 - never stops the results update
-                print(f"[WARN] LiveData load failed: {type(e).__name__}: {e}")
-            build_core.build(mode="incremental", con=con)
-            resolve.check_new_names(con, since=started)  # new spellings similar to existing names
-            resolve.check_new_dogs(con, known_dogs)  # new dogIds that look like an existing dog
-            qa.run(con=con)
+                with timed("fetch"):
+                    fetch.fetch(days=a.fetch_days)
+            with timed("raw load"):
+                load_raw.load(since=a.since, con=con)
+            with timed("LiveData load"):
+                try:  # exchange prices from LiveData: new day folders / archives of the last 60 days
+                    from . import load_livedata
+                    load_livedata.load(start=(dt.date.today() - dt.timedelta(days=60)).isoformat(), con=con,
+                                       new_days_only=a.mode == "lite")
+                except Exception as e:  # noqa: BLE001 - never stops the results update
+                    print(f"[WARN] LiveData load failed: {type(e).__name__}: {e}")
+            prev_fid = con.execute("SELECT coalesce(max(max_file_id), 0) FROM core.build_log").fetchone()[0] \
+                if con.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema='core' "
+                               "AND table_name='build_log'").fetchone()[0] else 0
+            with timed("core build"):
+                build_core.build(mode="incremental" if a.mode == "lite" else "full", con=con)
+            with timed("new-name check"):  # new spellings similar to existing names
+                n_merged = resolve.check_new_names(con, since=started, auto=a.mode == "lite")
+            if n_merged:  # automatic merges of new names: rebuild this run's meetings so they apply now
+                with timed("core build (automatic merges)"):
+                    build_core.build(mode="incremental", con=con, after_file_id=prev_fid)
+            if a.mode == "all":
+                with timed("candidate lists"):
+                    resolve.write_candidates(con=con)
+            with timed("dog check"):
+                resolve.check_new_dogs(con, known_dogs)  # new dogIds that look like an existing dog
+            with timed("QA"):
+                qa.run(con=con)
     finally:
         con.close()
     print(f"done in {time.time() - t0:,.1f}s")

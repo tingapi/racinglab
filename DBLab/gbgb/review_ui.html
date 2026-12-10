@@ -50,6 +50,8 @@
   .notes:hover, .notes:focus { border-color: var(--line); background: var(--bg); }
   tr.rec td { opacity: .55; }
   .rec-tag { font-size: 11px; color: var(--muted); display: block; margin-top: 3px; }
+  .auto-tag { font-size: 11px; color: #8a5a00; display: block; margin-top: 3px; }
+  .auto-tag button { font-size: 11px; margin-left: 6px; }
   #out { white-space: pre-wrap; font: 12px ui-monospace, Consolas, monospace; background: var(--panel); border-radius: 6px; padding: 8px 10px; margin: 8px 0 0; display: none; }
   .empty { color: var(--muted); padding: 30px 0; text-align: center; }
 </style>
@@ -63,6 +65,7 @@
     <span class="lbl">Show</span>
     <select id="decf">
       <option value="open">Not yet decided</option>
+      <option value="auto">Automatic, unverified</option>
       <option value="marked">Marked here (not recorded)</option>
       <option value="same">Marked same</option>
       <option value="different">Marked different</option>
@@ -101,7 +104,7 @@ const label = f => f.replace(/^candidates_/, "").replace(/\.csv$/, "").replace("
 async function loadFiles(keep) {
   const fs = await (await fetch("/api/files")).json();
   $("files").innerHTML = '<span class="lbl">List</span>' + fs.map(f =>
-    `<button class="chip ${f.file === file ? "on" : ""}" data-f="${esc(f.file)}">${esc(label(f.file))}<span class="c">${f.rows - f.recorded} open</span></button>`).join("");
+    `<button class="chip ${f.file === file ? "on" : ""}" data-f="${esc(f.file)}">${esc(label(f.file))}<span class="c">${f.rows - f.recorded} open${f.auto ? `, ${f.auto} auto` : ""}</span></button>`).join("");
   $("files").querySelectorAll(".chip").forEach(b => b.onclick = () => openFile(b.dataset.f));
   if (!file && fs.length) openFile(fs[0].file);
 }
@@ -118,9 +121,10 @@ function visible() {
   return data.filter(r => {
     if (statusSel && group(r.suggested) !== statusSel) return false;
     if (rs && reason(r.suggested) !== rs) return false;
-    const d = r.decision, rec = r._recorded;
+    const d = r.decision, rec = r._recorded, auto = r._recorded_by === "auto";
     if (df === "open" && (rec || d)) return false;
-    if (df === "marked" && (!d || rec === d)) return false;
+    if (df === "auto" && !auto) return false;
+    if (df === "marked" && (!d || (rec === d && !auto))) return false;
     if ((df === "same" || df === "different") && d !== df) return false;
     if (df === "recorded" && !rec) return false;
     if (q && !(r.entity_type + " " + r.a_name + " " + r.b_name + " " + r.evidence + " " + r.notes).toLowerCase().includes(q)) return false;
@@ -131,8 +135,9 @@ function visible() {
 function render() {
   // status chips, counted under the current Show filter
   const df = $("decf").value, base = data.filter(r => {
-    const d = r.decision, rec = r._recorded;
-    return df === "all" || (df === "open" && !rec && !d) || (df === "marked" && d && rec !== d) ||
+    const d = r.decision, rec = r._recorded, auto = r._recorded_by === "auto";
+    return df === "all" || (df === "open" && !rec && !d) || (df === "auto" && auto) ||
+           (df === "marked" && d && (rec !== d || auto)) ||
            (df === d) || (df === "recorded" && rec);
   });
   const counts = {}; base.forEach(r => counts[group(r.suggested)] = (counts[group(r.suggested)] || 0) + 1);
@@ -157,7 +162,7 @@ function render() {
   $("empty").style.display = rows.length ? "none" : "block";
   $("tb").innerHTML = rows.map(r => {
     const g = group(r.suggested), why = reason(r.suggested);
-    return `<tr data-i="${r._i}" class="${r._recorded ? "rec" : ""}">
+    return `<tr data-i="${r._i}" class="${r._recorded && r._recorded_by !== "auto" ? "rec" : ""}">
       <td>${mixed ? `<span class="kind">${esc(kind(r.entity_type))}</span>` : ""}<span class="nm">${esc(r.a_name)}</span><br><span class="ent">${esc(r.a_entries)} ${unitA}</span></td>
       <td><span class="nm">${esc(r.b_name)}</span><br><span class="ent">${esc(r.b_entries)} entries</span></td>
       <td class="n">${esc(r.string_score)}</td>
@@ -165,11 +170,15 @@ function render() {
       <td class="ev">${esc(r.evidence)}</td>
       <td><div class="dec"><button class="s ${r.decision === "same" ? "on" : ""}" data-d="same">Same</button><button class="d ${r.decision === "different" ? "on" : ""}" data-d="different">Different</button><button data-d="">Clear</button></div>
         <input class="notes" placeholder="notes" value="${esc(r.notes)}">
-        ${r._recorded ? `<span class="rec-tag">recorded: ${esc(r._recorded)}</span>` : ""}</td></tr>`;
+        ${r._recorded_by === "auto"
+          ? `<span class="auto-tag">automatic: ${esc(r._recorded)}${r.decision ? "" : `<button class="confirm">Confirm</button>`}</span>`
+          : r._recorded ? `<span class="rec-tag">recorded: ${esc(r._recorded)}</span>` : ""}</td></tr>`;
   }).join("");
   $("tb").querySelectorAll("tr").forEach(tr => {
     const r = data.find(x => x._i == tr.dataset.i);
     tr.querySelectorAll(".dec button").forEach(b => b.onclick = () => save([r], b.dataset.d));
+    const c = tr.querySelector(".confirm");  // accept the automatic decision as it is
+    if (c) c.onclick = () => save([r], r._recorded);
     const n = tr.querySelector(".notes");
     n.onchange = () => save([r], r.decision, n.value);
   });

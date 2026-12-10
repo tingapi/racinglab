@@ -120,8 +120,13 @@ CHECKS = [
      "WARN",
      "SELECT extra_json, count(*) FROM raw.run WHERE extra_json IS NOT NULL GROUP BY 1 LIMIT 10"),
     ("new names similar to an existing name, pending review (review/candidates_new.csv)",
-     "SELECT count(*) FROM core.name_review_pending", "WARN",
-     "SELECT entity_type, a_name, b_name, suggested FROM core.name_review_pending ORDER BY entity_type LIMIT 10"),
+     "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NULL", "WARN",
+     "SELECT entity_type, a_name, b_name, suggested FROM core.name_review_pending WHERE auto_decision IS NULL "
+     "ORDER BY entity_type LIMIT 10"),
+    ("automatic name decisions not yet verified (review UI: Automatic, unverified)",
+     "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NOT NULL", "WARN",
+     "SELECT entity_type, a_name, b_name, auto_decision FROM core.name_review_pending WHERE auto_decision IS NOT NULL "
+     "ORDER BY entity_type LIMIT 10"),
     ("dogIds that look like one dog, pending review (review/dog_duplicates.csv)",
      "SELECT count(DISTINCT grp) FROM core.dog_review_pending", "WARN",
      "SELECT grp, list(dog_id), any_value(dog_name), any_value(suggested) FROM core.dog_review_pending GROUP BY 1 LIMIT 10"),
@@ -198,7 +203,9 @@ def run(con=None, log=print, reload_date_pages=True):
     con.execute("CREATE TABLE IF NOT EXISTS core.dog_review_pending (grp INTEGER, dog_id BIGINT, dog_name VARCHAR, "
                 "suggested VARCHAR, main_dog_id BIGINT)")
     con.execute("CREATE TABLE IF NOT EXISTS core.name_review_pending (entity_type VARCHAR, a_name VARCHAR, "
-                "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP)")
+                "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP, "
+                "auto_decision VARCHAR)")
+    con.execute("ALTER TABLE core.name_review_pending ADD COLUMN IF NOT EXISTS auto_decision VARCHAR")
     for name, sql, level, detail_sql in CHECKS:
         n = con.execute(sql).fetchone()[0]
         status = "PASS" if n == 0 else level

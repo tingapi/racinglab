@@ -55,7 +55,8 @@ def _recorded():
     if path.exists():
         with open(path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                out[(r["entity_type"], *sorted((r["from_name_key"], r["to_name_key"])))] = r["decision"]
+                out[(r["entity_type"], *sorted((r["from_name_key"], r["to_name_key"])))] = (
+                    r["decision"], (r.get("decided_by") or "").strip() or "human")
     return out
 
 
@@ -66,7 +67,9 @@ def files():
         _, rows = _read(p)
         out.append({"file": p.name, "rows": len(rows),
                     "marked": sum(1 for r in rows if r.get("decision")),
-                    "recorded": sum(1 for r in rows if (r["entity_type"], *sorted((r["a_key"], r["b_key"]))) in rec)})
+                    "recorded": sum(1 for r in rows if (r["entity_type"], *sorted((r["a_key"], r["b_key"]))) in rec),
+                    "auto": sum(1 for r in rows if rec.get((r["entity_type"], *sorted((r["a_key"], r["b_key"]))),
+                                                           ("", ""))[1] == "auto")})
     return out
 
 
@@ -75,7 +78,7 @@ def rows(name):
     _, rs = _read(_path(name))
     for i, r in enumerate(rs):
         r["_i"] = i
-        r["_recorded"] = rec.get((r["entity_type"], *sorted((r["a_key"], r["b_key"]))), "")
+        r["_recorded"], r["_recorded_by"] = rec.get((r["entity_type"], *sorted((r["a_key"], r["b_key"]))), ("", ""))
     return rs
 
 

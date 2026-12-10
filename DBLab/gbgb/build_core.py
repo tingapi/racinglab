@@ -7,7 +7,9 @@ incremental: rebuild only meetings whose current raw file is newer than the last
 import csv
 import datetime as dt
 import json
+import time
 from collections import defaultdict
+from contextlib import contextmanager
 
 import pyarrow as pa
 
@@ -40,6 +42,46 @@ def load_ref(con):
                             'decided_on': 'VARCHAR', 'notes': 'VARCHAR'})""", [str(dogs)])
 
 
+def merge_map(rows, log=print):
+    """Merge decisions -> {(type, key): canonical key}.
+
+    rows: (entity_type, from_key, to_key, decision, from_entries, to_entries). 'same' pairs are
+    joined into groups (a spelling may be paired with several others). Each group maps to its
+    member with the most entries; ties go to the alphabetically first key, so the result does
+    not depend on row order.
+    """
+    parent, entries = {}, defaultdict(int)
+
+    def find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    rows = [(t, f, to, (d or "").strip().lower(), nf, nt) for t, f, to, d, nf, nt in rows]
+    for t, f, to, d, nf, nt in rows:
+        if d != "same":
+            continue
+        a, b = (t, f), (t, to)
+        # without counts, the 'to' side (the name with more entries when decided) is preferred
+        entries[a] = max(entries[a], int(nf) if nf not in (None, "") else 0)
+        entries[b] = max(entries[b], int(nt) if nt not in (None, "") else 1)
+        parent[find(a)] = find(b)
+    groups = defaultdict(list)
+    for x in list(parent):
+        groups[find(x)].append(x)
+    merge = {}
+    for members in groups.values():
+        canon = min(members, key=lambda m: (-entries[m], m[1]))
+        for m in members:
+            if m != canon:
+                merge[m] = canon[1]
+    for t, f, to, d, *_ in rows:  # a 'different' pair that ended up in one group needs a person
+        if d == "different" and (t, f) in parent and (t, to) in parent and find((t, f)) == find((t, to)):
+            log(f"WARNING: {t} {f} / {to} marked different but joined through other 'same' decisions")
+    return merge
+
+
 class Registry:
     """Stable IDs for names that have no GBGB id."""
 
@@ -66,47 +108,14 @@ class Registry:
 
     @staticmethod
     def _merge_map(con, log=print):
-        """Merges approved by a person: (type, key) -> canonical key.
-
-        'same' pairs are joined into groups (a spelling may be paired with several
-        others). Each group maps to its member with the most entries; ties go to
-        the alphabetically first key, so the result does not depend on row order.
-        """
+        """Merges approved by a person: (type, key) -> canonical key (see merge_map)."""
         cols = {r[0] for r in con.execute("DESCRIBE ref.alias_decision").fetchall()}
         has_n = {"from_entries", "to_entries"} <= cols
         rows = con.execute(
             "SELECT entity_type, from_name_key, to_name_key, lower(trim(decision)), "
             + ("from_entries, to_entries" if has_n else "NULL, NULL")
             + " FROM ref.alias_decision").fetchall()
-        parent, entries = {}, defaultdict(int)
-
-        def find(x):
-            while parent.setdefault(x, x) != x:
-                parent[x] = parent[parent[x]]
-                x = parent[x]
-            return x
-
-        for t, f, to, d, nf, nt in rows:
-            if d != "same":
-                continue
-            a, b = (t, f), (t, to)
-            # without counts, the 'to' side (the name with more entries when decided) is preferred
-            entries[a] = max(entries[a], int(nf) if nf not in (None, "") else 0)
-            entries[b] = max(entries[b], int(nt) if nt not in (None, "") else 1)
-            parent[find(a)] = find(b)
-        groups = defaultdict(list)
-        for x in list(parent):
-            groups[find(x)].append(x)
-        merge = {}
-        for members in groups.values():
-            canon = min(members, key=lambda m: (-entries[m], m[1]))
-            for m in members:
-                if m != canon:
-                    merge[m] = canon[1]
-        for t, f, to, d, *_ in rows:  # a 'different' pair that ended up in one group needs a person
-            if d == "different" and (t, f) in parent and (t, to) in parent and find((t, f)) == find((t, to)):
-                log(f"WARNING: {t} {f} / {to} marked different but joined through other 'same' decisions")
-        return merge
+        return merge_map(rows, log)
 
     def get(self, etype, raw, seen_date):
         key = name_key(raw)
@@ -431,7 +440,15 @@ _PRICE_COLS = ", ".join(f"p.{s}{lv}{v}" for s in ("back", "lay") for lv in (0, 1
 _EXACTA_COLS = ", ".join(f"e.{s}{lv}{v}" for s in ("back", "lay") for lv in (0, 1) for v in ("", "_vol"))
 
 
-def _attach_exchange(con, log=print):
+def _table_hash(con, table):
+    """Order-independent fingerprint of a table's rows (None if the table does not exist)."""
+    try:
+        return con.execute(f"SELECT count(*), coalesce(sum(hash(t)), 0) FROM {table} t").fetchone()
+    except Exception:  # noqa: BLE001 - missing table
+        return None
+
+
+def _attach_exchange(con, log=print, dates=None):
     """Link LiveData races (raw.ld_race) to GBGB races and build the exchange price tables
     (DATA_NOTES B5-B8): core.bf_race_link, core.bf_market, core.bf_price, core.bf_exacta and
     core.bf_race_cov (coverage flags).
@@ -441,20 +458,16 @@ def _attach_exchange(con, log=print):
     GBGB race claimed by two LiveData races goes to the nearer one (the other is unlinked).
     link_ok also needs every priced trap to be a declared GBGB trap. Runners are matched by
     trap; name_ok says whether the LiveData dog name agrees with GBGB (reserves can differ).
+
+    dates=None relinks all history. With a list of dates (incremental builds) only those dates
+    are relinked: a link only joins races on the same date, so the result is the same as a full
+    relink. Links whose LiveData race has gone are dropped too. A change to the track map, or a
+    missing table, falls back to a full relink.
     """
-    con.execute("""CREATE OR REPLACE TABLE core.bf_race_link (rel_path VARCHAR, race_dir VARCHAR, race_id BIGINT,
-        diff_s INTEGER, unlinked_reason VARCHAR, n_traps INTEGER, n_traps_not_declared INTEGER,
-        n_name_mismatch INTEGER, link_ok BOOLEAN)""")
-    con.execute("""CREATE OR REPLACE TABLE core.bf_market (race_id BIGINT, exchange VARCHAR, market VARCHAR,
-        point VARCHAR, offset_s INTEGER, loop_secs INTEGER, loop_utc TIMESTAMP, valid BOOLEAN, in_play BOOLEAN,
-        matched DOUBLE)""")
-    con.execute(f"""CREATE OR REPLACE TABLE core.bf_price (race_id BIGINT, dog_id BIGINT, trap INTEGER,
-        exchange VARCHAR, market VARCHAR, point VARCHAR, offset_s INTEGER, loop_secs INTEGER,
-        {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1, 2) for v in ("", "_vol"))},
-        name_ok BOOLEAN)""")
-    con.execute(f"""CREATE OR REPLACE TABLE core.bf_exacta (race_id BIGINT, exchange VARCHAR, point VARCHAR,
-        offset_s INTEGER, loop_secs INTEGER, trap1 INTEGER, trap2 INTEGER,
-        {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1) for v in ("", "_vol"))})""")
+    tables = ("bf_race_link", "bf_market", "bf_price", "bf_exacta", "bf_race_cov")
+    have = {r[0] for r in con.execute("""SELECT table_name FROM information_schema.tables
+                                         WHERE table_schema = 'core' AND table_name LIKE 'bf_%'""").fetchall()}
+    old_map = _table_hash(con, "ref.ld_track_map")
     map_path = config.REF_DIR / "ld_track_map.csv"
     if map_path.exists():
         con.execute("""CREATE OR REPLACE TABLE ref.ld_track_map AS SELECT * FROM read_csv(?, header=true,
@@ -463,17 +476,60 @@ def _attach_exchange(con, log=print):
     else:
         con.execute("""CREATE OR REPLACE TABLE ref.ld_track_map (ld_track_name VARCHAR, track_id INTEGER,
                        track_name VARCHAR, n_races INTEGER, share DOUBLE, notes VARCHAR)""")
+    if dates is not None:
+        if not set(tables) <= have:
+            log("  exchange prices: tables missing - full relink")
+            dates = None
+        elif _table_hash(con, "ref.ld_track_map") != old_map:
+            log("  exchange prices: track map changed - full relink")
+            dates = None
+    scoped = dates is not None
+    if scoped:
+        con.execute("CREATE OR REPLACE TEMP TABLE _bf_dates AS SELECT DISTINCT unnest(?::DATE[]) AS d", [list(dates)])
+        # clear: links of LiveData races on those dates, links to GBGB races on those dates, and
+        # links whose LiveData race is no longer loaded
+        con.execute("""CREATE OR REPLACE TEMP TABLE _bf_clear AS
+            SELECT k.rel_path, k.race_dir, k.race_id FROM core.bf_race_link k
+            LEFT JOIN raw.ld_race l USING (rel_path, race_dir)
+            WHERE l.rel_path IS NULL OR l.sched_local::DATE IN (SELECT d FROM _bf_dates)
+               OR k.race_id IN (SELECT race_id FROM core.race WHERE race_date IN (SELECT d FROM _bf_dates))""")
+        con.execute("""CREATE OR REPLACE TEMP TABLE _bf_clear_races AS
+            SELECT race_id FROM _bf_clear WHERE race_id IS NOT NULL
+            UNION SELECT race_id FROM core.race WHERE race_date IN (SELECT d FROM _bf_dates)""")
+        con.execute("BEGIN TRANSACTION")
+        con.execute("DELETE FROM core.bf_race_link WHERE (rel_path, race_dir) IN (SELECT rel_path, race_dir FROM _bf_clear)")
+        for t in tables[1:]:
+            con.execute(f"DELETE FROM core.{t} WHERE race_id IN (SELECT race_id FROM _bf_clear_races)")
+    else:
+        con.execute("""CREATE OR REPLACE TABLE core.bf_race_link (rel_path VARCHAR, race_dir VARCHAR, race_id BIGINT,
+            diff_s INTEGER, unlinked_reason VARCHAR, n_traps INTEGER, n_traps_not_declared INTEGER,
+            n_name_mismatch INTEGER, link_ok BOOLEAN)""")
+        con.execute("""CREATE OR REPLACE TABLE core.bf_market (race_id BIGINT, exchange VARCHAR, market VARCHAR,
+            point VARCHAR, offset_s INTEGER, loop_secs INTEGER, loop_utc TIMESTAMP, valid BOOLEAN, in_play BOOLEAN,
+            matched DOUBLE)""")
+        con.execute(f"""CREATE OR REPLACE TABLE core.bf_price (race_id BIGINT, dog_id BIGINT, trap INTEGER,
+            exchange VARCHAR, market VARCHAR, point VARCHAR, offset_s INTEGER, loop_secs INTEGER,
+            {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1, 2) for v in ("", "_vol"))},
+            name_ok BOOLEAN)""")
+        con.execute(f"""CREATE OR REPLACE TABLE core.bf_exacta (race_id BIGINT, exchange VARCHAR, point VARCHAR,
+            offset_s INTEGER, loop_secs INTEGER, trap1 INTEGER, trap2 INTEGER,
+            {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1) for v in ("", "_vol"))})""")
     has_raw = con.execute("""SELECT count(*) FROM information_schema.tables
                              WHERE table_schema = 'raw' AND table_name = 'ld_race'""").fetchone()[0]
     if has_raw:
         w = BF_LINK_WINDOW_S
+        ld = ("(SELECT * FROM raw.ld_race WHERE sched_local::DATE IN (SELECT d FROM _bf_dates))"
+              if scoped else "raw.ld_race")
+        gdate = "AND race_date IN (SELECT d FROM _bf_dates)" if scoped else ""
+        in_scope = "AND (rel_path, race_dir) IN (SELECT rel_path, race_dir FROM ld)" if scoped else ""
         con.execute(f"""
             INSERT INTO core.bf_race_link
-            WITH g AS (SELECT race_id, race_date, track_id, (race_date + off_time)::TIMESTAMP AS off_local
-                       FROM core.race WHERE race_kind = 'race' AND off_time IS NOT NULL),
+            WITH ld AS (SELECT * FROM {ld}),
+            g AS (SELECT race_id, race_date, track_id, (race_date + off_time)::TIMESTAMP AS off_local
+                       FROM core.race WHERE race_kind = 'race' AND off_time IS NOT NULL {gdate}),
             c AS (SELECT l.rel_path, l.race_dir, g.race_id,
                          date_diff('second', g.off_local, l.sched_local) AS diff_s
-                  FROM raw.ld_race l JOIN ref.ld_track_map m ON m.ld_track_name = l.track_name
+                  FROM ld l JOIN ref.ld_track_map m ON m.ld_track_name = l.track_name
                   JOIN g ON g.track_id = m.track_id AND g.race_date = l.sched_local::DATE
                   WHERE abs(date_diff('second', g.off_local, l.sched_local)) <= {w}),
             best AS (SELECT * FROM c
@@ -481,9 +537,9 @@ def _attach_exchange(con, log=print):
             uniq AS (SELECT *, row_number() OVER (PARTITION BY race_id ORDER BY abs(diff_s), rel_path, race_dir) AS claim_rank
                      FROM best),
             traps AS (SELECT rel_path, race_dir, list(DISTINCT trap) AS ld_traps FROM raw.ld_price
-                      WHERE exchange = 'BF' AND market = 'WIN' AND (back0 IS NOT NULL OR lay0 IS NOT NULL) GROUP BY ALL),
+                      WHERE exchange = 'BF' AND market = 'WIN' AND (back0 IS NOT NULL OR lay0 IS NOT NULL) {in_scope} GROUP BY ALL),
             ran AS (SELECT race_id, list(DISTINCT trap) AS gb_traps FROM core.run
-                    WHERE status <> 'duplicate_entry' GROUP BY ALL),
+                    WHERE status <> 'duplicate_entry' AND race_id IN (SELECT race_id FROM uniq) GROUP BY ALL),
             nm AS (SELECT u.rel_path, u.race_dir, count(*) AS n_mismatch
                    FROM uniq u JOIN raw.ld_runner lr USING (rel_path, race_dir)
                    JOIN core.run r ON r.race_id = u.race_id AND r.trap = lr.trap AND r.status <> 'duplicate_entry'
@@ -499,15 +555,18 @@ def _attach_exchange(con, log=print):
                    coalesce(nm.n_mismatch, 0),
                    coalesce(u.claim_rank = 1, false) AND t.ld_traps IS NOT NULL
                      AND len(list_filter(t.ld_traps, lambda x: NOT list_contains(coalesce(r.gb_traps, []), x))) = 0
-            FROM raw.ld_race l
+            FROM ld l
             LEFT JOIN uniq u USING (rel_path, race_dir)
             LEFT JOIN traps t USING (rel_path, race_dir)
             LEFT JOIN ran r ON r.race_id = u.race_id
             LEFT JOIN nm USING (rel_path, race_dir)""")
-        con.execute("""
+        # market / price / exacta rows only for the links written in this pass
+        new_links = (" AND k.race_id IN (SELECT race_id FROM core.race WHERE race_date IN (SELECT d FROM _bf_dates))"
+                     if scoped else "")
+        con.execute(f"""
             INSERT INTO core.bf_market
             SELECT k.race_id, m.exchange, m.market, m.point, m.offset_s, m.loop_secs, m.loop_utc, m.valid, m.in_play, m.matched
-            FROM raw.ld_market m JOIN core.bf_race_link k USING (rel_path, race_dir) WHERE k.link_ok""")
+            FROM raw.ld_market m JOIN core.bf_race_link k USING (rel_path, race_dir) WHERE k.link_ok{new_links}""")
         con.execute(f"""
             INSERT INTO core.bf_price
             SELECT k.race_id, r.dog_id, p.trap, p.exchange, p.market, p.point, m.offset_s, m.loop_secs, {_PRICE_COLS},
@@ -517,14 +576,14 @@ def _attach_exchange(con, log=print):
                  AND m.exchange = p.exchange AND m.market = p.market
             JOIN core.run r ON r.race_id = k.race_id AND r.trap = p.trap AND r.status IN ('ran', 'disqualified', 'dnf')
             LEFT JOIN raw.ld_runner lr ON lr.rel_path = p.rel_path AND lr.race_dir = p.race_dir AND lr.trap = p.trap
-            WHERE k.link_ok""")
+            WHERE k.link_ok{new_links}""")
         con.execute(f"""
             INSERT INTO core.bf_exacta
             SELECT k.race_id, e.exchange, e.point, m.offset_s, m.loop_secs, e.r1, e.r2, {_EXACTA_COLS}
             FROM raw.ld_exacta e JOIN core.bf_race_link k USING (rel_path, race_dir)
             JOIN raw.ld_market m ON m.rel_path = e.rel_path AND m.race_dir = e.race_dir AND m.point = e.point
                  AND m.exchange = e.exchange AND m.market = 'EXACTA'
-            WHERE k.link_ok""")
+            WHERE k.link_ok{new_links}""")
     # Coverage per exchange, market and point. WIN / PLACE: every runner that ran has a back price
     # (level 0) and, for Betfair, the market was valid (not suspended) at that loop. EXACTA: the
     # market was valid and at least one combination had a back price. "off" also needs the Betfair
@@ -537,18 +596,21 @@ def _attach_exchange(con, log=print):
                     + (" AND valid" if ex == "BF" else "")
                     + (" AND o.off_basis = 'suspended'" if pt == "off" else ""))
             flags.append(f"coalesce(bool_or({cond}), false) AS {prefix}_{pt}")
+    races = "race_id IN (SELECT race_id FROM core.race WHERE race_date IN (SELECT d FROM _bf_dates))"
+    cov = f"AND {races}" if scoped else ""
+    cov_k = f"AND k.{races}" if scoped else ""
     con.execute(f"""
-        CREATE OR REPLACE TABLE core.bf_race_cov AS
-        WITH ran AS (SELECT race_id, count(*) AS n_ran FROM core.run WHERE status IN ('ran', 'disqualified', 'dnf') GROUP BY ALL),
-        pr AS (SELECT race_id, exchange, market, point, count(back0) AS n_back FROM core.bf_price GROUP BY ALL),
-        ea AS (SELECT race_id, exchange, point, count(back0) AS n_exacta FROM core.bf_exacta GROUP BY ALL),
+        {"INSERT INTO core.bf_race_cov" if scoped else "CREATE OR REPLACE TABLE core.bf_race_cov AS"}
+        WITH ran AS (SELECT race_id, count(*) AS n_ran FROM core.run WHERE status IN ('ran', 'disqualified', 'dnf') {cov} GROUP BY ALL),
+        pr AS (SELECT race_id, exchange, market, point, count(back0) AS n_back FROM core.bf_price WHERE true {cov} GROUP BY ALL),
+        ea AS (SELECT race_id, exchange, point, count(back0) AS n_exacta FROM core.bf_exacta WHERE true {cov} GROUP BY ALL),
         mk AS (SELECT m.race_id, m.exchange AS ex, m.market AS mk, m.point, coalesce(m.valid, false) AS valid,
                       coalesce(pr.n_back, 0) AS n_back, coalesce(ea.n_exacta, 0) AS n_exacta
                FROM core.bf_market m
                LEFT JOIN pr ON pr.race_id = m.race_id AND pr.exchange = m.exchange AND pr.market = m.market AND pr.point = m.point
                LEFT JOIN ea ON ea.race_id = m.race_id AND ea.exchange = m.exchange AND m.market = 'EXACTA' AND ea.point = m.point),
         o AS (SELECT k.race_id, l.off_basis, l.off_secs, l.off_loop_utc, l.has_betdaq, k.diff_s, k.n_name_mismatch
-              FROM core.bf_race_link k JOIN raw.ld_race l USING (rel_path, race_dir) WHERE k.link_ok)
+              FROM core.bf_race_link k JOIN raw.ld_race l USING (rel_path, race_dir) WHERE k.link_ok {cov_k})
         SELECT o.race_id, o.diff_s AS bf_link_diff_s, o.off_basis AS bf_off_basis, o.off_secs AS bf_off_secs,
                o.off_loop_utc AS bf_off_utc, o.has_betdaq AS bf_has_betdaq, o.n_name_mismatch AS bf_n_name_mismatch,
                ran.n_ran AS bf_n_ran,
@@ -562,8 +624,11 @@ def _attach_exchange(con, log=print):
         "NULL::BOOLEAN AS bf_has_betdaq, NULL::INTEGER AS bf_n_name_mismatch, NULL::BIGINT AS bf_n_ran, "
         "0::BIGINT AS bf_win_off_n_priced, 0::BIGINT AS bf_place_off_n_priced, "
         + ", ".join(f"false AS {p}_{pt}" for p, _, _ in BF_FLAG_MARKETS for pt in BF_POINT_NAMES) + " WHERE false")
+    if scoped:
+        con.execute("COMMIT")
     n = con.execute("SELECT count(*), count(race_id), count(*) FILTER (WHERE link_ok) FROM core.bf_race_link").fetchone()
-    log(f"  exchange prices: {n[0]:,} LiveData races, {n[1]:,} linked to a GBGB race, {n[2]:,} link_ok")
+    scope = f"{len(dates)} dates relinked" if scoped else "all dates"
+    log(f"  exchange prices ({scope}): {n[0]:,} LiveData races, {n[1]:,} linked to a GBGB race, {n[2]:,} link_ok")
 
 
 def _attach_thedogs(con, reg, log=print):
@@ -769,9 +834,43 @@ def _rebuild_entities(con, owner_members):
 
 # ----------------------------------------------------------------------------- main entry
 
-def build(mode="full", con=None, batch_meetings=3000, log=print):
+@contextmanager
+def timed(step, log=print):
+    """Log how long a step took: `[time] <step>: N.Ns` (also on failure)."""
+    t0 = time.time()
+    try:
+        yield
+    finally:
+        log(f"[time] {step}: {time.time() - t0:,.1f}s")
+
+
+def _exchange_dates(con, meeting_ids, since):
+    """Dates to relink in an incremental build: dates of the meetings rebuilt now, and days with
+    LiveData loaded since the last build (None = no earlier build: relink all)."""
+    if since is None:
+        return None
+    dates = {r[0] for r in con.execute(
+        "SELECT DISTINCT meeting_date FROM core.meeting WHERE meeting_id IN (SELECT unnest(?))", [meeting_ids]).fetchall()}
+    if con.execute("""SELECT count(*) FROM information_schema.tables
+                      WHERE table_schema = 'raw' AND table_name = 'ld_file'""").fetchone()[0]:
+        dates |= {r[0] for r in con.execute("""SELECT DISTINCT r.sched_local::DATE FROM raw.ld_race r
+                                               JOIN raw.ld_file f USING (rel_path) WHERE f.loaded_at > ?""",
+                                            [since]).fetchall()}
+    return sorted(d for d in dates if d is not None)
+
+
+def build(mode="full", con=None, batch_meetings=3000, log=print, after_file_id=None):
+    """Build the core layer. incremental: meetings whose chosen file is newer than the last
+    build; after_file_id rebuilds from that file id instead (used after automatic merges)."""
     own = con is None
     con = con or db.connect()
+    lap = [time.time()]
+
+    def lapped(step):  # time since the previous lap
+        now = time.time()
+        log(f"[time] build {step}: {now - lap[0]:,.1f}s")
+        lap[0] = now
+
     db.ensure_schema(con)
     if mode == "full":  # recreate so schema changes take effect
         for t in CORE_TABLES_BY_MEETING + ["core.parse_issue"]:
@@ -805,7 +904,9 @@ def build(mode="full", con=None, batch_meetings=3000, log=print):
             con.execute(f"DELETE FROM {t}")
         con.execute("DROP TABLE IF EXISTS core.owner_group_member")
     else:
-        last = con.execute("SELECT coalesce(max(max_file_id), 0) FROM core.build_log").fetchone()[0]
+        last, last_built = con.execute("SELECT coalesce(max(max_file_id), 0), max(built_at) FROM core.build_log").fetchone()
+        if after_file_id is not None:
+            last = after_file_id
         files = con.execute("""SELECT DISTINCT s.file_id, f.folder_day FROM core.meeting_source s
                                JOIN raw.source_file f USING (file_id) WHERE s.chosen AND s.file_id > ?
                                ORDER BY f.folder_day, s.file_id""", [last]).fetchall()
@@ -815,7 +916,9 @@ def build(mode="full", con=None, batch_meetings=3000, log=print):
     reg = Registry(con)
     first_pub = _first_published(con)
     log(f"  first-published lookup: {len(first_pub):,} runs in meetings stored more than once")
+    lapped("prepare (ref, meeting sources, first-published)")
     owner_members = {}
+    rebuilt = []  # meeting ids rebuilt in an incremental build
     totals = [0, 0, 0, 0]
     for start in range(0, len(file_ids), batch_meetings):
         batch = file_ids[start:start + batch_meetings]
@@ -825,6 +928,7 @@ def build(mode="full", con=None, batch_meetings=3000, log=print):
         try:
             if mode != "full":
                 mids = [m[0] for m in meet_rows]
+                rebuilt += mids
                 for t in CORE_TABLES_BY_MEETING:
                     con.execute(f"DELETE FROM {t} WHERE meeting_id IN (SELECT unnest(?))", [mids])
                 con.execute("""DELETE FROM core.parse_issue WHERE file_id IN
@@ -847,15 +951,20 @@ def build(mode="full", con=None, batch_meetings=3000, log=print):
         log(f"  {min(start + batch_meetings, len(file_ids)):,}/{len(file_ids):,} files -> "
             f"{totals[1]:,} races, {totals[2]:,} runs, {totals[3]:,} parse issues")
 
+    lapped("meetings")
     _attach_thedogs(con, reg, log)
-    _attach_exchange(con, log)
+    lapped("thedogs match")
+    _attach_exchange(con, log, dates=None if mode == "full" else _exchange_dates(con, rebuilt, last_built))
+    lapped("exchange prices")
     _rebuild_entities(con, owner_members)
+    lapped("entities (dogs, trainers, owners, parents)")
     db.run_sql_file(con, "model_views.sql")  # model.* views: the layer modellers query
     max_fid = max(file_ids) if file_ids else con.execute(
         "SELECT coalesce(max(max_file_id),0) FROM core.build_log").fetchone()[0]
     con.execute("INSERT INTO core.build_log VALUES (?,?,?,?,?,?,?)",
                 [dt.datetime.now(), mode, *totals, max_fid])
     write_contract(con)
+    lapped("model views, build log, contract")
     if own:
         con.close()
     return totals

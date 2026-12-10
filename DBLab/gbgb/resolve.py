@@ -28,6 +28,88 @@ def _decided(con):
         return {(r["entity_type"], *sorted((r["from_name_key"], r["to_name_key"]))) for r in csv.DictReader(f)}
 
 
+def _decision_rows():
+    """ref/alias_decisions.csv rows, in file order; decided_by blank = a person."""
+    path = config.REF_DIR / "alias_decisions.csv"
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        r["decided_by"] = (r.get("decided_by") or "").strip() or "human"
+    return rows
+
+
+def _decisions():
+    """ref/alias_decisions.csv as {(type, key, key): row}."""
+    return {(r["entity_type"], *sorted((r["from_name_key"], r["to_name_key"]))): r for r in _decision_rows()}
+
+
+def _write_decisions(rows):
+    path = config.REF_DIR / "alias_decisions.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=DECISION_COLS, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            w.writerow({**r, "decided_by": (r.get("decided_by") or "").strip() or "human"})
+
+
+# suggestion (text before " (") -> automatic decision; "unclear" pairs always wait for a person
+AUTO_DECISION = {"likely same": "same", "likely different": "different"}
+
+
+def auto_decide(rows, new_keys, log=print):
+    """Record automatic decisions for new-name pairs whose suggestion is clear (update lite).
+
+    rows: candidate rows (REVIEW_COLS order) found in this update; new_keys: {(type, key)} of the
+    names first seen in it. A 'same' is only made when the merge leaves every existing name where
+    it is (the new spelling joins the existing one); otherwise older meetings would change, which
+    needs a full build, so the pair waits for a person. Returns the number of automatic merges.
+    """
+    from .build_core import merge_map
+    rows_out = _decision_rows()
+    dec = {(r["entity_type"], *sorted((r["from_name_key"], r["to_name_key"]))): r for r in rows_out}
+
+    def mrows():
+        return [(r["entity_type"], r["from_name_key"], r["to_name_key"], r["decision"],
+                 r.get("from_entries"), r.get("to_entries")) for r in rows_out]
+
+    today = dt.date.today().isoformat()
+    n_same = n_diff = n_held = 0
+    for r in rows:
+        key = (r[0], *sorted((r[3], r[7])))
+        d = AUTO_DECISION.get((r[10] or "").split(" (")[0])
+        if key in dec or d is None:
+            continue
+        n = {r[3]: int(r[4] or 0), r[7]: int(r[8] or 0)}
+        frm, to = (r[3], r[7]) if n[r[3]] < n[r[7]] else (r[7], r[3])
+        row = {"entity_type": r[0], "from_name_key": frm, "to_name_key": to, "decision": d,
+               "decided_on": today, "notes": f"auto: {r[10]}", "from_entries": n[frm], "to_entries": n[to],
+               "decided_by": "auto"}
+        if d == "same":
+            before = merge_map(mrows(), log=lambda *_: None)
+            rows_out.append(row)
+            after = merge_map(mrows(), log=lambda *_: None)
+            moved = [k for k in set(before) | set(after) | {(r[0], r[3]), (r[0], r[7])}
+                     if k not in new_keys and before.get(k, k[1]) != after.get(k, k[1])]
+            if moved:  # an existing name would move: leave it to a person
+                rows_out.pop()
+                n_held += 1
+                log(f"auto: {r[0]} {r[2]} / {r[6]} likely same, but merging would move an existing name "
+                    "- left for review")
+                continue
+            n_same += 1
+        else:
+            rows_out.append(row)
+            n_diff += 1
+        dec[key] = row
+        log(f"auto: {r[0]} {r[2]} / {r[6]} -> {d}")
+    if n_same or n_diff:
+        _write_decisions(rows_out)
+    log(f"auto decisions: {n_same} same, {n_diff} different, {n_held} left for review (need a full build)")
+    return n_same
+
+
 def _initials_surname(name):
     parts = name.replace(".", " ").split()
     return [p[0].upper() for p in parts[:-1]], (parts[-1].upper() if parts else "")
@@ -531,6 +613,14 @@ def write_candidates(con=None, kinds=("trainer", "parent", "owner_group"), log=p
         rows = fns[k](con)
         rows.sort(key=lambda r: (not r[10].startswith("likely same"), -r[9]))
         path = config.REVIEW_DIR / f"candidates_{k}.csv"
+        if path.exists():  # keep marks and notes not yet recorded
+            with open(path, encoding="utf-8-sig") as f:
+                marks = {(r["entity_type"], *sorted((r["a_key"], r["b_key"]))): (r.get("decision") or "", r.get("notes") or "")
+                         for r in csv.DictReader(f) if r.get("decision") or r.get("notes")}
+            for r in rows:
+                m = marks.get((r[0], *sorted((r[3], r[7]))))
+                if m:
+                    r[12], r[13] = m
         with open(path, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)
             w.writerow(REVIEW_COLS)
@@ -550,7 +640,7 @@ _NEW_KINDS = {"trainer": ("core.trainer", "trainer_id"), "parent": ("core.parent
               "owner_group": ("core.owner_group", "owner_group_id")}
 
 
-def check_new_names(con, since=None, new_ids=None, log=print):
+def check_new_names(con, since=None, new_ids=None, log=print, auto=False):
     """Compare names first seen since `since` with every existing name of the same kind.
 
     Run by `update` after the incremental build. A new name with an identical key or an
@@ -563,6 +653,9 @@ def check_new_names(con, since=None, new_ids=None, log=print):
 
     since: timestamp; names whose res.entity row was created at or after it are new.
     new_ids: alternatively {entity_type: set of ids} (used for testing).
+    auto: decide the clear pairs found now (auto_decide). Automatic decisions stay listed in
+    review/candidates_new.csv until a person confirms or changes them.
+    Returns the number of automatic merges (0 without auto).
     """
     if new_ids is None:
         new_ids = defaultdict(set)
@@ -570,7 +663,7 @@ def check_new_names(con, since=None, new_ids=None, log=print):
                                 [since]).fetchall():
             new_ids[t].add(i)
     fns = {"trainer": trainer_candidates, "parent": parent_candidates, "owner_group": owner_candidates}
-    found = []
+    found, new_keys = [], set()
     for kind, (tbl, idc) in _NEW_KINDS.items():
         ids = set(new_ids.get(kind, ()))
         if ids:  # ignore keys that were merged away (their res.entity row has no core row)
@@ -579,11 +672,14 @@ def check_new_names(con, since=None, new_ids=None, log=print):
         rows = fns[kind](con, only_ids=ids) if ids else []
         for r in rows:  # mark which side is the new name
             r[13] = "new: " + ", ".join(n for i, n in ((r[1], r[2]), (r[5], r[6])) if i in ids)
+            new_keys |= {(kind, k) for i, k in ((r[1], r[3]), (r[5], r[7])) if i in ids}
         found += rows
         log(f"new-name check: {kind}: {len(ids):,} new names, {len(rows):,} similar to an existing name")
 
+    n_auto = auto_decide(found, new_keys, log) if auto else 0
     path = config.REVIEW_DIR / NEW_NAMES_FILE
-    decided = _decided(con)
+    dec = _decisions()
+    decided = {k for k, v in dec.items() if v["decided_by"] != "auto"}  # auto ones stay listed
     keep = {}
     if path.exists():  # pairs still pending from earlier updates
         with open(path, encoding="utf-8-sig") as f:
@@ -602,17 +698,21 @@ def check_new_names(con, since=None, new_ids=None, log=print):
         w.writerow(REVIEW_COLS)
         w.writerows(rows)
     con.execute("CREATE OR REPLACE TABLE core.name_review_pending (entity_type VARCHAR, a_name VARCHAR, "
-                "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP)")
+                "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP, "
+                "auto_decision VARCHAR)")
     if rows:
         now = dt.datetime.now()
-        con.executemany("INSERT INTO core.name_review_pending VALUES (?,?,?,?,?,?,?)",
-                        [(r[0], r[2], r[6], float(r[9] or 0), r[10], r[13], now) for r in rows])
-    log(f"new-name check: {len(rows):,} pairs pending review -> {path}")
-    return rows
+        con.executemany("INSERT INTO core.name_review_pending VALUES (?,?,?,?,?,?,?,?)",
+                        [(r[0], r[2], r[6], float(r[9] or 0), r[10], r[13], now,
+                          (dec.get((r[0], *sorted((r[3], r[7])))) or {}).get("decision")) for r in rows])
+    n_wait = sum(1 for r in rows if (r[0], *sorted((r[3], r[7]))) not in dec)
+    log(f"new-name check: {n_wait:,} pairs pending review, {len(rows) - n_wait:,} automatic decisions "
+        f"to verify -> {path}")
+    return n_auto
 
 
 DECISION_COLS = ["entity_type", "from_name_key", "to_name_key", "decision", "decided_on", "notes",
-                 "from_entries", "to_entries"]
+                 "from_entries", "to_entries", "decided_by"]
 
 
 def apply_decisions(log=print):
@@ -622,6 +722,8 @@ def apply_decisions(log=print):
     spellings are linked through several pairs, the build merges the whole group into
     the member with the most entries (from_entries / to_entries are kept for that).
     decision 'different': recorded so the pair is not suggested again.
+    A decision marked on an automatic one confirms it (same value) or changes it; either way it
+    becomes decided_by 'human'. A person's decision is never replaced by an automatic one.
     """
     dec_path = config.REF_DIR / "alias_decisions.csv"
     existing = []
@@ -645,7 +747,11 @@ def apply_decisions(log=print):
                     if d in ("same", "different") and d != old["decision"].strip().lower():
                         log(f"changed: {r['entity_type']} {r['a_name']} / {r['b_name']}: {old['decision']} -> {d}")
                         old["notes"] = f"{(r.get('notes') or old['notes']).strip()} (was {old['decision']} on {old['decided_on']})"
-                        old["decision"], old["decided_on"] = d, today
+                        old["decision"], old["decided_on"], old["decided_by"] = d, today, "human"
+                        changed += 1
+                    elif d in ("same", "different") and (old.get("decided_by") or "").strip() == "auto":
+                        log(f"confirmed: {r['entity_type']} {r['a_name']} / {r['b_name']}: {d}")
+                        old["decided_by"], old["decided_on"] = "human", today
                         changed += 1
                     continue
                 if d not in ("same", "different"):
@@ -654,14 +760,11 @@ def apply_decisions(log=print):
                 row = {"entity_type": r["entity_type"], "from_name_key": frm, "to_name_key": to,
                        "decision": d, "decided_on": today,
                        "notes": (r.get("notes") or f"{r['a_name']} / {r['b_name']}").strip(),
-                       "from_entries": n[frm], "to_entries": n[to]}
+                       "from_entries": n[frm], "to_entries": n[to], "decided_by": "human"}
                 existing.append(row)
                 by_pair[key] = row
                 added += 1
-    with open(dec_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=DECISION_COLS, extrasaction="ignore")
-        w.writeheader()
-        w.writerows(existing)
+    _write_decisions(existing)
     log(f"{added} new and {changed} changed decisions recorded in {dec_path}. "
         "Run `build-core --mode full` to apply merges.")
     return added + changed + apply_dog_decisions(log)

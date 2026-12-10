@@ -77,7 +77,8 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - Only 2,857 are linked to the dog's own racing record (`linked_dog_id`), matched on name, sex and plausible age. Those links haven't been spot-checked.
 - **Handling:**
   - Names that are identical after normalising merge automatically.
-  - Similar names are never merged automatically. They are scored on evidence (littermates, the same dog listed under both names, dam litter clashes) and decided by a person. Decisions are in `ref/alias_decisions.csv`.
+  - Similar names are scored on evidence (littermates, the same dog listed under both names, dam litter clashes) and decided by a person. Decisions are in `ref/alias_decisions.csv`.
+  - Exception (since 2026-12-10): when the daily `update` (mode lite) finds a **new** spelling, a pair suggested "likely same" is merged and one suggested "likely different" is kept apart automatically (`decided_by = auto`). An automatic merge only folds the new spelling into an existing name, so no older ID changes. "Unclear" pairs always wait for a person. Automatic decisions stay listed in `review/candidates_new.csv` until a person confirms or reverses them, and QA warns while any are unverified. This applies to trainers (D5) and owners (D6) too.
   - The process is described in `docs/name_mapping_process.html`.
 - **Rule:**
   - `sire_id` and `dam_id` are as clean as the reviews so far make them. About 800 similar pairs are still unclear.
