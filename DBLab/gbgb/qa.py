@@ -155,6 +155,17 @@ INFO = [
      "SELECT race_kind, trainer_source, count(*) FROM model.run GROUP BY ALL ORDER BY 1, 2"),
     ("thedogs.co.uk runner rows matched to a run (DATA_NOTES S6)",
      "SELECT count(*), count(td_trainer_id) FROM core.run_thedogs"),
+    ("LiveData races by link result (DATA_NOTES B6)",
+     "SELECT coalesce(CASE WHEN link_ok THEN 'linked' END, unlinked_reason, 'traps_not_declared'), count(*) FROM core.bf_race_link GROUP BY ALL ORDER BY 2 DESC"),
+    ("exchange coverage by year: races linked, Betfair win off/m060, place off/m060, exacta off, Betdaq win off, races with dog-name mismatches (DATA_NOTES B7)",
+     """SELECT year(race_date), count(*) FILTER (WHERE has_bf), count(*) FILTER (WHERE bf_win_off),
+               count(*) FILTER (WHERE bf_win_m060), count(*) FILTER (WHERE bf_place_off), count(*) FILTER (WHERE bf_place_m060),
+               count(*) FILTER (WHERE bf_exacta_off), count(*) FILTER (WHERE bd_win_off), count(*) FILTER (WHERE bf_n_name_mismatch > 0)
+        FROM model.race_bf WHERE race_kind = 'race' GROUP BY 1 HAVING count(*) FILTER (WHERE has_bf) > 0 ORDER BY 1"""),
+    ("favourite agreement at the off: Betfair shortest win back price vs GBGB SP favourite (linked races)",
+     """WITH f AS (SELECT race_id, arg_min(dog_id, back0) AS bf_fav FROM core.bf_price
+                   WHERE exchange = 'BF' AND market = 'WIN' AND point = 'off' AND back0 IS NOT NULL GROUP BY ALL)
+        SELECT count(*), count(*) FILTER (WHERE r.is_fav) FROM f JOIN core.run r ON r.race_id = f.race_id AND r.dog_id = f.bf_fav"""),
     ("runs whose race-day sire/dam differs from the dog record (model.run uses the dog record)",
      "SELECT count(*) FILTER (WHERE pedigree_differs_race_day), count(DISTINCT dog_id) FILTER (WHERE pedigree_differs_race_day) FROM model.run"),
     ("meetings saved in more than one file (latest scrape used; see core.meeting_source_conflict)",

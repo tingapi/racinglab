@@ -1,0 +1,29 @@
+ld_track_name,track_id,track_name,n_races,share,notes
+BELLE VUE,1,Belle Vue,4585,1.0,derived 2026-12-10
+BRIGHTON & HOVE,10,Hove,29281,0.9991,derived 2026-12-10
+CENTRAL PARK,2,Central Park,24685,0.9953,derived 2026-12-10
+CRAYFORD,4,Crayford,25747,1.0,derived 2026-12-10
+DONCASTER,5,Doncaster,22825,0.9998,derived 2026-12-10
+DUNSTALL PARK,6,Dunstall Park,1885,1.0,derived 2026-12-10
+HALL GREEN,7,Hall Green,246,1.0,derived 2026-12-10
+HARLOW,8,Harlow,19123,1.0,derived 2026-12-10
+HENLOW,9,Henlow,13917,1.0,derived 2026-12-10
+KINSLEY,11,Kinsley,17685,1.0,derived 2026-12-10
+MONMORE GREEN,12,Monmore,35405,0.9935,derived 2026-12-10
+NEWCASTLE,13,Newcastle,22540,0.9972,derived 2026-12-10
+NOTTINGHAM,14,Nottingham,18796,0.9951,derived 2026-12-10
+OXFORD,15,Oxford,6424,1.0,derived 2026-12-10
+PELAW GRANGE,22,Star Pelaw,5784,1.0,derived 2026-12-10
+PERRY BARR,16,Perry Barr,18203,0.9995,derived 2026-12-10
+PETERBOROUGH,17,Peterborough,2211,1.0,derived 2026-12-10
+POOLE,18,Poole,3120,1.0,derived 2026-12-10
+ROMFORD,19,Romford,34725,1.0,derived 2026-12-10
+SHAWFIELD,20,Shawfield,85,0.9341,derived 2026-12-10 CHECK: share < 0.95
+SHEFFIELD,21,Sheffield,22103,0.9974,derived 2026-12-10
+SUFFOLK DOWNS,23,Suffolk Downs,1448,1.0,derived 2026-12-10
+SUNDERLAND,24,Sunderland,20335,0.9998,derived 2026-12-10
+SWINDON,25,Swindon,18000,0.9993,derived 2026-12-10
+TOWCESTER,26,Towcester,19478,0.9874,derived 2026-12-10
+VALLEY,27,Valley,5729,1.0,derived 2026-12-10
+WIMBLEDON,28,Wimbledon,9,0.5625,derived 2026-12-10 CHECK: share < 0.95
+YARMOUTH,29,Yarmouth,15290,0.9999,derived 2026-12-10

@@ -155,3 +155,53 @@ COMMENT ON COLUMN model.run.trainer_source IS 'gbgb = GBGB copy scraped within 8
 COMMENT ON COLUMN model.run.trainer_id_gbgb IS 'Trainer shown by GBGB (first published copy). Before Apr 2019 this is the trainer as at 30 May 2019.';
 COMMENT ON COLUMN model.run.connections_rewritten_later IS 'True when a later copy of this result shows a different name, trainer, owner or season (GBGB rewrote it with current values).';
 COMMENT ON COLUMN model.run.connections_lag_days IS 'Days between the race and the first scrape of its meeting. Name/trainer/owner/season are as at that scrape: about 7 from Apr 2019, up to ~1,950 for 2014 (values as at 30 May 2019). Filter <= 8 for race-day connections.';
+
+-- Exchange (Betfair and Betdaq) pre-off prices from the tracker's LiveData logs (DATA_NOTES B5-B8).
+-- model.race_bf: one row per race or trial; the <exchange>_<market>_<point> flags say which data exists.
+-- Filter on these flags, e.g. WHERE bf_win_m060 AND bf_place_off.
+CREATE OR REPLACE VIEW model.race_bf AS
+SELECT r.race_id, r.race_date, r.track_id, r.race_kind,
+       c.race_id IS NOT NULL AS has_bf,
+       c.bf_link_diff_s, c.bf_off_basis, c.bf_off_secs, c.bf_off_utc, coalesce(c.bf_has_betdaq, false) AS bf_has_betdaq,
+       c.bf_n_name_mismatch, c.bf_n_ran,
+       coalesce(c.bf_win_off_n_priced, 0) AS bf_win_off_n_priced,
+       coalesce(c.bf_place_off_n_priced, 0) AS bf_place_off_n_priced,
+       coalesce(COLUMNS(c.* EXCLUDE (race_id, bf_link_diff_s, bf_off_basis, bf_off_secs, bf_off_utc, bf_has_betdaq,
+                                     bf_n_name_mismatch, bf_n_ran, bf_win_off_n_priced, bf_place_off_n_priced)), false)
+FROM core.race r LEFT JOIN core.bf_race_cov c USING (race_id);
+
+-- model.bf_price: one row per runner, exchange, market (WIN/PLACE) and point (off, sched, m015 .. m120).
+CREATE OR REPLACE VIEW model.bf_price AS
+SELECT p.race_id, r.race_date, r.track_id, p.dog_id, p.trap, p.exchange, p.market, p.point, p.offset_s, p.loop_secs,
+       p.back0, p.back0_vol, p.back1, p.back1_vol, p.back2, p.back2_vol,
+       p.lay0, p.lay0_vol, p.lay1, p.lay1_vol, p.lay2, p.lay2_vol,
+       m.matched AS market_matched, m.valid AS market_valid, p.name_ok
+FROM core.bf_price p JOIN core.race r USING (race_id)
+LEFT JOIN core.bf_market m ON m.race_id = p.race_id AND m.exchange = p.exchange AND m.market = p.market AND m.point = p.point;
+
+-- model.bf_market: one row per race, exchange, market (WIN/PLACE/EXACTA) and point.
+CREATE OR REPLACE VIEW model.bf_market AS
+SELECT m.race_id, r.race_date, r.track_id, m.exchange, m.market, m.point, m.offset_s, m.loop_secs, m.loop_utc,
+       m.valid, m.in_play, m.matched
+FROM core.bf_market m JOIN core.race r USING (race_id);
+
+-- model.bf_exacta: Betfair exacta (forecast) prices, one row per race, point and ordered trap pair.
+CREATE OR REPLACE VIEW model.bf_exacta AS
+SELECT e.race_id, r.race_date, r.track_id, e.exchange, e.point, e.offset_s, e.loop_secs, e.trap1, e.trap2,
+       e.back0, e.back0_vol, e.back1, e.back1_vol, e.lay0, e.lay0_vol, e.lay1, e.lay1_vol
+FROM core.bf_exacta e JOIN core.race r USING (race_id);
+
+COMMENT ON VIEW model.race_bf IS 'Exchange price coverage per race (DATA_NOTES B5-B8). Flags <bf|bd>_<market>_<point>: bf = Betfair (win, place, exacta), bd = Betdaq (win, place; Jun 2018 - Jun 2023). WIN/PLACE: every runner that ran has a back price at that point (Betfair: market not suspended). EXACTA: market valid and at least one pair priced. *_off also needs the Betfair win market to have been seen suspended. Filter on these flags.';
+COMMENT ON COLUMN model.race_bf.has_bf IS 'True when the race is linked to a LiveData race with exchange prices.';
+COMMENT ON COLUMN model.race_bf.bf_link_diff_s IS 'LiveData scheduled start minus GBGB off time, seconds (normally 0).';
+COMMENT ON COLUMN model.race_bf.bf_off_basis IS 'suspended: the log shows the Betfair win market suspended after the last valid loop (the off). log_end: the log stopped while prices were valid, so the off point may be before the real off.';
+COMMENT ON COLUMN model.race_bf.bf_off_secs IS 'Seconds before (+) / after (-) the scheduled off of the last loop with valid Betfair win prices (the off point).';
+COMMENT ON COLUMN model.race_bf.bf_off_utc IS 'Clock time (UTC) the off-point prices were requested.';
+COMMENT ON COLUMN model.race_bf.bf_n_name_mismatch IS 'Traps where the LiveData dog name differs from GBGB (usually a reserve). Prices are still matched by trap; model.bf_price.name_ok marks them.';
+COMMENT ON VIEW model.bf_price IS 'Exchange back/lay prices and money available at the best (0), second (1) and, Betdaq only, third (2) price, per runner, exchange (BF Betfair / BD Betdaq), market and point. Points: off (last valid loop), sched (scheduled off), m015..m120 (seconds before the scheduled off). No LTP, BSP or traded volume per runner. DATA_NOTES B5-B8.';
+COMMENT ON COLUMN model.bf_price.offset_s IS 'Point in seconds relative to the scheduled off (0, -15 .. -120). NULL for the off point.';
+COMMENT ON COLUMN model.bf_price.loop_secs IS 'Seconds to the scheduled off of the logged loop used (latest loop at or before the point, at most 15 s earlier).';
+COMMENT ON COLUMN model.bf_price.market_matched IS 'Total matched on the whole market at that loop (same for every runner).';
+COMMENT ON COLUMN model.bf_price.market_valid IS 'Betfair: market not suspended at that loop. NULL for Betdaq (no flag logged).';
+COMMENT ON COLUMN model.bf_price.name_ok IS 'False when the LiveData dog name for the trap differs from GBGB (usually a reserve): the price may be for the dog originally declared.';
+COMMENT ON VIEW model.bf_exacta IS 'Betfair exacta prices (1st trap1, 2nd trap2), best and second back/lay with money available, per point. Check model.bf_market (market EXACTA) valid before use.';

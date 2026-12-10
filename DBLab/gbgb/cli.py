@@ -25,6 +25,14 @@ def main(argv=None):
     lt.add_argument("--end", help="last day, YYYY-MM-DD (default: all)")
     lt.add_argument("--workers", type=int, default=None)
 
+    ll = sub.add_parser("load-livedata", help="load exchange price snapshots from the tracker's LiveData JSON logs")
+    ll.add_argument("--start", help="first day, YYYY-MM-DD (default: all)")
+    ll.add_argument("--end", help="last day, YYYY-MM-DD (default: all)")
+    ll.add_argument("--workers", type=int, default=None)
+
+    lm = sub.add_parser("ld-track-map", help="derive the LiveData track name -> GBGB track map from loaded data")
+    lm.add_argument("--write", action="store_true", help="write ref/ld_track_map.csv (otherwise only report)")
+
     bc = sub.add_parser("build-core", help="build the core layer from current raw data")
     bc.add_argument("--mode", choices=["full", "incremental"], default="incremental")
 
@@ -69,6 +77,12 @@ def main(argv=None):
         elif a.cmd == "load-thedogs":
             from . import load_thedogs
             load_thedogs.load(start=a.start, end=a.end, workers=a.workers, con=con)
+        elif a.cmd == "load-livedata":
+            from . import load_livedata
+            load_livedata.load(start=a.start, end=a.end, workers=a.workers, con=con)
+        elif a.cmd == "ld-track-map":
+            from . import load_livedata
+            load_livedata.derive_track_map(con, write=a.write)
         elif a.cmd == "build-core":
             build_core.build(mode=a.mode, con=con)
         elif a.cmd == "qa":
@@ -91,6 +105,11 @@ def main(argv=None):
                 from . import fetch
                 fetch.fetch(days=a.fetch_days)
             load_raw.load(since=a.since, con=con)
+            try:  # exchange prices from LiveData: new day folders / archives of the last 60 days
+                from . import load_livedata
+                load_livedata.load(start=(dt.date.today() - dt.timedelta(days=60)).isoformat(), con=con)
+            except Exception as e:  # noqa: BLE001 - never stops the results update
+                print(f"[WARN] LiveData load failed: {type(e).__name__}: {e}")
             build_core.build(mode="incremental", con=con)
             resolve.check_new_names(con, since=started)  # new spellings similar to existing names
             resolve.check_new_dogs(con, known_dogs)  # new dogIds that look like an existing dog

@@ -18,6 +18,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 6. **Use prize money only where `prize_check` is `ok_declared` or `ok_ran`.** See [P1](#p1-prize-money).
 7. **Beaten distances are incremental.** Use `cum_btn_lengths` for the distance behind the winner. See [F1](#f1-beaten-distances).
 8. **Joins to Betfair use UTC.** GBGB times are UK local time. Use `model.race.off_datetime_utc` or `racetime_number_utc`, plus `dog_name_key`. See [T1](#t1-off-time-and-the-betfair-join).
+9. **Exchange prices: filter on the coverage flags.** Only about 60–94% of races per year have Betfair prices (Betdaq only Jun 2018 – Jun 2023), and not at every point. Use `model.race_bf` flags such as `bf_win_m060` or `bf_place_off` to choose races, and `model.bf_price` for the values. See [B5–B8](#exchange-prices-betfair-betdaq).
 
 ---
 
@@ -281,8 +282,98 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - `racetime_number_utc`: minutes after midnight in UTC, 60 less than `racetime_number` during BST.
   - `is_bst`: whether the race falls in summer time.
   - `racetime_number` stays as published.
-- **Rule:** join Betfair on `track_id` + `off_datetime_utc`, or on the UTC date + `racetime_number_utc`, matching dogs by `dog_name_key`. The join hasn't been tested against Betfair data yet. Allow a few minutes' tolerance until it has, in case scheduled and published times differ.
+- **Rule:** join Betfair on `track_id` + `off_datetime_utc`, or on the UTC date + `racetime_number_utc`, matching dogs by `dog_name_key`.
+- **Tested 9 Dec 2026** against the tracker's Betfair logs: the scheduled off is the published GBGB off time in winter, summer and on clock-change days. **Confirmed 10 Dec 2026** with LiveData ([B6](#b6-linking-livedata-races-to-gbgb-races)), whose scheduled start carries its UTC offset: 408,963 of 408,966 linked races start at exactly the GBGB off time.
 - **Known bad value:** one race has an off time of 00:00 (22 Sep 2022, track 21, race 13). It is a placeholder, and in UTC it falls on the previous day. Every other off time is between 08:00 and 22:59.
+
+---
+
+## Exchange prices (Betfair, Betdaq)
+
+**B1–B4 (retired 10 Dec 2026).** These entries described Betfair prices taken from the MATLAB tracker's CSV logs (`E:\LOGGER\Matlab\UK_GR` and `UK_GH`). Those logs had no dog names, no clock time after mid-2018, and only the best price. They have been replaced by the tracker's LiveData logs (B5–B8), which are now the only exchange price source. The old loader is kept, unused, in `data/retired/matlab_betfair/`. Its tables (`raw.bf_file`, `raw.bf_race`, `raw.bf_snap`, `ref.bf_track_map`) have been dropped. The IDs B1–B4 are not reused.
+
+### B5. Source: the tracker's LiveData logs
+- **What:** exchange prices logged by the user's own tracker in `E:\LOGGER\TRACKER\UKGH\LiveData` (read only). There is one JSON file per race per loop, a loop every few seconds from about 240 s before the scheduled off until the market suspends. 21 Mar 2017 – today.
+  - `0. Archive\<yyyymmdd>.rar`: real RAR files up to Apr 2019, then ZIP files with a `.rar` name.
+  - A few days have an alternate copy, `<yyyymmdd> (<yyyymmdd>).rar`, or a copy in `1. Unusual`. The copy with the most races is used.
+  - Recent days are unarchived `<yyyymmdd>` folders. The current day is skipped until it is complete.
+- **Fields read (a strict allowlist):**
+  - exchange prices and volumes;
+  - market status and total matched;
+  - the race and runner fields needed for mapping: track name, date, scheduled start, race number, distance, trap and dog name.
+
+  Every other field in these files (trainer, form, breeding …) is unreliable and is **never read or stored**. The race-card files (`InitialLoads`) are not read.
+- **Exchanges** (`exchange` column):
+  - **`BF`, Betfair:** win, place and exacta (forecast) markets. Best and second-best back and lay price, with the money available at each. Each market has a suspended flag, an in-play flag and its total matched.
+  - **`BD`, Betdaq:** win and place. Best three back and lay prices. There is no suspended flag. Only 22 Jun 2018 – 29 Jun 2023, and not on every day in that period.
+- **Not in the logs:** last traded price, BSP, traded volume per runner or price, and Betfair market or selection ids.
+- **Loaded (10 Dec 2026):**
+  - 3,421 day files, 36.4 million loop files, 410,040 races.
+  - 7 loop files were unreadable (corrupt JSON), and 662 races have no usable prices.
+  - `model.bf_price` has 68.8 million rows, `model.bf_exacta` 109 million and `model.bf_market` 15.9 million.
+- **Format quirks:**
+  - `-32767` and `_ERROR_` mean missing. Prices ≤ 1 and negative volumes are treated as missing.
+  - Betdaq writes market names in mixed case (`Win`); they are upper-cased.
+  - Loop `-32767` is the initial card load and is skipped.
+  - When a loop number appears twice, the later request time is kept.
+  - The 2017 files name the dog field differently; both names are read.
+- **Code:** `gbgb/load_livedata.py` (`load-livedata`). RAR days are streamed through `UnRAR p`, and nothing is written to disk. Only the snapshot points (B7) are stored, in `raw.ld_race`, `ld_runner`, `ld_market`, `ld_price` and `ld_exacta`. `update` reloads the last 60 days.
+
+### B6. Linking LiveData races to GBGB races
+- **What:** LiveData uses its own race and runner ids. Each race has a track name and a scheduled start in UK local time, with its UTC offset.
+- **Handling:**
+  - **Track map:** `ref/ld_track_map.csv` maps the 28 LiveData track names to GBGB tracks (`ld-track-map --write`). It is derived from races with the same date, the same start minute and an equal distance. All 28 were checked:
+    - BRIGHTON & HOVE → Hove, MONMORE GREEN → Monmore and PELAW GRANGE → Star Pelaw.
+    - Wimbledon's last night (25 Mar 2017) ran at the same minutes as Newcastle; the distance check separates them.
+  - **Link:** same mapped track, LiveData scheduled start within 120 s of the GBGB `off_datetime_local`, races only (no trials), nearest race. When two LiveData races claim one GBGB race, the nearer one keeps it. Every trap with prices must be a declared trap in the GBGB race.
+  - Runners are matched by trap. Prices are kept only for runners that ran (`ran`, `disqualified`, `dnf`).
+  - **Dog-name check:** the LiveData dog name is compared with the name as raced (`dog_name_key`). `model.bf_price.name_ok` is false where they differ, and `model.race_bf.bf_n_name_mismatch` counts those traps per race. A mismatch is almost always a reserve that ran in place of the dog on the card, so the price may be for the declared dog. 2,952 linked races (0.7%) have one or more. They are concentrated in 2017 (1,412 runners) and 2018 (987); from 2020 there are under 80 a year.
+- **Result (10 Dec 2026):** 408,966 of 410,040 LiveData races are linked (99.7%). Details per race are in `core.bf_race_link`. Not linked:
+  - 662 with no prices;
+  - 358 with no GBGB race in the window, mostly abandoned meetings or meetings GBGB does not have (e.g. Towcester's evening card on 17 Mar 2018);
+  - 41 with priced traps not declared in GBGB;
+  - 13 that lost a race claimed by a nearer one.
+  - Linked races start at the same time on both sides: 408,963 with a difference of 0 s, and 3 with 1–60 s.
+- **Validation:** the shortest-priced dog on the Betfair win market at the off is the GBGB SP favourite in 91.9% of linked races (374,571 of 407,630). On sample months, the Betfair win back prices matched the retired tracker CSV prices in over 99.7% of rows.
+
+### B7. Snapshot points and coverage flags
+- **Points** (`model.bf_price.point`):
+  - `m120`, `m105` … `m015`, `sched`: 120 … 15 and 0 s before the **scheduled** off (`offset_s` −120 … 0).
+    - Each point uses the latest loop at or before it (`loop_secs` ≥ the point).
+    - The point is empty when that loop is more than 15 s older than the point, or when the Betfair win market was suspended or in play on it.
+  - `off`: the last loop with a valid Betfair win market (B8).
+- **Flags** (`model.race_bf`, one row per GBGB race), `<bf|bd>_<market>_<point>`:
+  - **`bf_win`, `bf_place`, `bd_win`, `bd_place`:** true when **every runner that ran** has a back price at that point. For Betfair the market must also be valid.
+  - **`bf_exacta`:** the market is valid and at least one trap pair is priced.
+  - **`*_off`:** also needs `bf_off_basis = 'suspended'`.
+  - `has_bf` marks any linked race. `bf_win_off_n_priced`, `bf_place_off_n_priced` and `bf_n_ran` show partial coverage.
+- **Coverage of GBGB races** (race_kind = race; 2017 from 1 Mar; 2026 to 8 Dec):
+
+  | Year | Races | has_bf | % | win off | win sched | win m060 | win m120 | place off | place m060 | exacta off | Betdaq win off |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | 2017 | 48,200 | 29,009 | 60.2 | 20,148 | 28,446 | 28,456 | 28,349 | 20,029 | 24,343 | 18,428 | 0 |
+  | 2018 | 60,236 | 42,192 | 70.0 | 37,764 | 41,585 | 41,830 | 41,867 | 37,652 | 40,985 | 35,526 | 20,463 |
+  | 2019 | 60,709 | 42,972 | 70.8 | 38,880 | 41,825 | 42,380 | 42,408 | 38,804 | 42,292 | 36,119 | 38,729 |
+  | 2020 | 42,119 | 33,390 | 79.3 | 29,910 | 32,141 | 32,917 | 32,967 | 29,858 | 32,902 | 29,230 | 29,112 |
+  | 2021 | 50,167 | 44,303 | 88.3 | 38,713 | 43,646 | 44,010 | 43,937 | 38,625 | 44,000 | 37,702 | 29,532 |
+  | 2022 | 49,572 | 42,404 | 85.5 | 37,352 | 42,023 | 42,263 | 42,264 | 37,188 | 42,252 | 35,982 | 37,282 |
+  | 2023 | 52,666 | 40,782 | 77.4 | 33,459 | 40,401 | 40,625 | 40,607 | 33,358 | 40,623 | 31,841 | 15,812 |
+  | 2024 | 53,734 | 44,209 | 82.3 | 35,972 | 43,324 | 43,605 | 42,995 | 35,706 | 43,602 | 33,426 | 0 |
+  | 2025 | 50,429 | 46,321 | 91.9 | 38,185 | 45,787 | 46,109 | 46,074 | 37,551 | 46,095 | 35,321 | 0 |
+  | 2026 | 44,104 | 41,624 | 94.4 | 34,829 | 41,235 | 41,520 | 41,524 | 34,419 | 41,514 | 32,447 | 0 |
+
+  - The `off` flags are lower than the other points because they need `suspended` (B8).
+  - The tracker did not follow every meeting. The races it missed have no prices.
+- **Rule:** select races with the flags you need, e.g. `WHERE bf_win_m060 AND bf_place_off`. Do not treat a missing price as a drifting or unbacked dog. For strict work, also require `bf_n_name_mismatch = 0`, or drop rows where `name_ok` is false.
+
+### B8. The "off" point is a proxy
+- **What:** the logs give seconds to the **scheduled** off, not the actual off.
+- **Handling:** `off` is the last loop on which the Betfair win market was valid (not suspended, not in play). `bf_off_basis` says how the log ended:
+  - `suspended` (346,220 races): a later loop shows the market suspended, i.e. the off. The median off point is 19 s after the scheduled off (5–95%: 81 s after to 1 s after).
+  - `log_end` (63,158 races): the log stopped while the market was still valid. The median stop is 24 s after the scheduled off; some stop at about 180 s after it (the tracker's time-out, e.g. for a delayed race). The off price may come from before the real off.
+  - NULL (662 races): no valid loop.
+- **Rule:** `*_off` flags are true only for `suspended`. The `off` rows in `model.bf_price` are kept for every basis; use `model.race_bf.bf_off_basis` to choose.
+- **`loop_secs` / `bf_off_secs`:** seconds before (+) or after (−) the scheduled off of the loop used. `bf_off_utc` is the clock time (UTC) at which those prices were requested.
 
 ---
 
@@ -372,7 +463,7 @@ Projects that compute variables or models from this data (e.g. `E:\Claude\VarLab
 
 - **Who updates it:** whoever finds a new quirk or changes how one is handled updates this file in the same change.
 - **Adding an entry:**
-  - Give it the next ID in its section (D, R, F, P, T, S).
+  - Give it the next ID in its section (D, R, F, P, T, S, B).
   - Use the same layout: **What / Scale / Handling / Rule**.
   - Don't renumber existing entries; other notes refer to them.
 - **Refreshing figures:**
@@ -393,3 +484,8 @@ Projects that compute variables or models from this data (e.g. `E:\Claude\VarLab
 | 2026-12-09 | S6: thedogs.co.uk loaded as race-day trainer source before Jun 2019; model.run.trainer_source. |
 | 2026-12-08 | S6: core.run uses first-published name/trainer/owner/season; *_latest columns, connections_lag_days; thedogs.co.uk assessed. |
 | 2026-12-08 | S6: pre-June 2019 values are as at the 30 May 2019 bulk scrape (zero trainer/owner/name changes 2014–2018). |
+| 2026-12-09 | B1–B4: Betfair pre-off prices from the UK_GR tracker archives (Aug 2017 – May 2024): model.bf_price, model.race_bf coverage flags; contract 1.1. T1 join tested. |
+| 2026-12-09 | B1–B4: UK_GH tracker added (Jul 2024 – today; BetGrid period linked by race order, off_basis no_flag); daily update loads new UK_GH days. |
+| 2026-12-10 | B1–B4 retired: Matlab tracker CSV prices replaced by the tracker's LiveData logs, the only exchange price source. raw.bf_* and ref.bf_track_map dropped. |
+| 2026-12-10 | B5–B8: LiveData prices (Mar 2017 – today): Betfair win/place/exacta at two price levels, Betdaq win/place (Jun 2018 – Jun 2023); model.bf_market, model.bf_exacta, name_ok and bf_n_name_mismatch; link by track name + scheduled start; contract 2.0 (columns renamed and removed). |
+| 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |

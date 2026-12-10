@@ -420,6 +420,152 @@ def _build_batch(con, file_ids, reg, track_map, issues, owner_members, chosen, f
 SQL_NAME_KEY = "nullif(regexp_replace(upper(strip_accents(trim({0}))), '[^A-Z0-9]', '', 'g'), '')"
 
 
+BF_POINT_NAMES = ["off", "sched"] + [f"m{t:03d}" for t in config.BF_POINTS if t]
+# LiveData scheduled start (minute) vs GBGB off time (minute): true matches are equal (DATA_NOTES B6).
+# A link is allowed within this many seconds; the nearest race wins.
+BF_LINK_WINDOW_S = 120
+# Coverage flags per exchange and market: (prefix, exchange, market)
+BF_FLAG_MARKETS = [("bf_win", "BF", "WIN"), ("bf_place", "BF", "PLACE"), ("bf_exacta", "BF", "EXACTA"),
+                   ("bd_win", "BD", "WIN"), ("bd_place", "BD", "PLACE")]
+_PRICE_COLS = ", ".join(f"p.{s}{lv}{v}" for s in ("back", "lay") for lv in (0, 1, 2) for v in ("", "_vol"))
+_EXACTA_COLS = ", ".join(f"e.{s}{lv}{v}" for s in ("back", "lay") for lv in (0, 1) for v in ("", "_vol"))
+
+
+def _attach_exchange(con, log=print):
+    """Link LiveData races (raw.ld_race) to GBGB races and build the exchange price tables
+    (DATA_NOTES B5-B8): core.bf_race_link, core.bf_market, core.bf_price, core.bf_exacta and
+    core.bf_race_cov (coverage flags).
+
+    Link: LiveData track name mapped to the GBGB track (ref/ld_track_map.csv), same date,
+    scheduled start within BF_LINK_WINDOW_S of the GBGB off time; the nearest race wins and a
+    GBGB race claimed by two LiveData races goes to the nearer one (the other is unlinked).
+    link_ok also needs every priced trap to be a declared GBGB trap. Runners are matched by
+    trap; name_ok says whether the LiveData dog name agrees with GBGB (reserves can differ).
+    """
+    con.execute("""CREATE OR REPLACE TABLE core.bf_race_link (rel_path VARCHAR, race_dir VARCHAR, race_id BIGINT,
+        diff_s INTEGER, unlinked_reason VARCHAR, n_traps INTEGER, n_traps_not_declared INTEGER,
+        n_name_mismatch INTEGER, link_ok BOOLEAN)""")
+    con.execute("""CREATE OR REPLACE TABLE core.bf_market (race_id BIGINT, exchange VARCHAR, market VARCHAR,
+        point VARCHAR, offset_s INTEGER, loop_secs INTEGER, loop_utc TIMESTAMP, valid BOOLEAN, in_play BOOLEAN,
+        matched DOUBLE)""")
+    con.execute(f"""CREATE OR REPLACE TABLE core.bf_price (race_id BIGINT, dog_id BIGINT, trap INTEGER,
+        exchange VARCHAR, market VARCHAR, point VARCHAR, offset_s INTEGER, loop_secs INTEGER,
+        {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1, 2) for v in ("", "_vol"))},
+        name_ok BOOLEAN)""")
+    con.execute(f"""CREATE OR REPLACE TABLE core.bf_exacta (race_id BIGINT, exchange VARCHAR, point VARCHAR,
+        offset_s INTEGER, loop_secs INTEGER, trap1 INTEGER, trap2 INTEGER,
+        {", ".join(f"{s}{lv}{v} DOUBLE" for s in ("back", "lay") for lv in (0, 1) for v in ("", "_vol"))})""")
+    map_path = config.REF_DIR / "ld_track_map.csv"
+    if map_path.exists():
+        con.execute("""CREATE OR REPLACE TABLE ref.ld_track_map AS SELECT * FROM read_csv(?, header=true,
+                       columns={'ld_track_name': 'VARCHAR', 'track_id': 'INTEGER', 'track_name': 'VARCHAR',
+                                'n_races': 'INTEGER', 'share': 'DOUBLE', 'notes': 'VARCHAR'})""", [str(map_path)])
+    else:
+        con.execute("""CREATE OR REPLACE TABLE ref.ld_track_map (ld_track_name VARCHAR, track_id INTEGER,
+                       track_name VARCHAR, n_races INTEGER, share DOUBLE, notes VARCHAR)""")
+    has_raw = con.execute("""SELECT count(*) FROM information_schema.tables
+                             WHERE table_schema = 'raw' AND table_name = 'ld_race'""").fetchone()[0]
+    if has_raw:
+        w = BF_LINK_WINDOW_S
+        con.execute(f"""
+            INSERT INTO core.bf_race_link
+            WITH g AS (SELECT race_id, race_date, track_id, (race_date + off_time)::TIMESTAMP AS off_local
+                       FROM core.race WHERE race_kind = 'race' AND off_time IS NOT NULL),
+            c AS (SELECT l.rel_path, l.race_dir, g.race_id,
+                         date_diff('second', g.off_local, l.sched_local) AS diff_s
+                  FROM raw.ld_race l JOIN ref.ld_track_map m ON m.ld_track_name = l.track_name
+                  JOIN g ON g.track_id = m.track_id AND g.race_date = l.sched_local::DATE
+                  WHERE abs(date_diff('second', g.off_local, l.sched_local)) <= {w}),
+            best AS (SELECT * FROM c
+                     QUALIFY row_number() OVER (PARTITION BY rel_path, race_dir ORDER BY abs(diff_s), race_id) = 1),
+            uniq AS (SELECT *, row_number() OVER (PARTITION BY race_id ORDER BY abs(diff_s), rel_path, race_dir) AS claim_rank
+                     FROM best),
+            traps AS (SELECT rel_path, race_dir, list(DISTINCT trap) AS ld_traps FROM raw.ld_price
+                      WHERE exchange = 'BF' AND market = 'WIN' AND (back0 IS NOT NULL OR lay0 IS NOT NULL) GROUP BY ALL),
+            ran AS (SELECT race_id, list(DISTINCT trap) AS gb_traps FROM core.run
+                    WHERE status <> 'duplicate_entry' GROUP BY ALL),
+            nm AS (SELECT u.rel_path, u.race_dir, count(*) AS n_mismatch
+                   FROM uniq u JOIN raw.ld_runner lr USING (rel_path, race_dir)
+                   JOIN core.run r ON r.race_id = u.race_id AND r.trap = lr.trap AND r.status <> 'duplicate_entry'
+                   WHERE {SQL_NAME_KEY.format('lr.dog_name')} IS DISTINCT FROM r.dog_name_key
+                     AND lr.dog_name IS NOT NULL GROUP BY ALL)
+            SELECT l.rel_path, l.race_dir, CASE WHEN u.claim_rank = 1 THEN u.race_id END, u.diff_s,
+                   CASE WHEN l.n_loops = 0 OR t.ld_traps IS NULL THEN 'no_prices'
+                        WHEN l.track_name NOT IN (SELECT ld_track_name FROM ref.ld_track_map) THEN 'unmapped_track'
+                        WHEN u.race_id IS NULL THEN 'no_gbgb_race_in_window'
+                        WHEN u.claim_rank > 1 THEN 'gbgb_race_claimed_by_nearer' END,
+                   len(t.ld_traps),
+                   len(list_filter(t.ld_traps, lambda x: NOT list_contains(coalesce(r.gb_traps, []), x))),
+                   coalesce(nm.n_mismatch, 0),
+                   coalesce(u.claim_rank = 1, false) AND t.ld_traps IS NOT NULL
+                     AND len(list_filter(t.ld_traps, lambda x: NOT list_contains(coalesce(r.gb_traps, []), x))) = 0
+            FROM raw.ld_race l
+            LEFT JOIN uniq u USING (rel_path, race_dir)
+            LEFT JOIN traps t USING (rel_path, race_dir)
+            LEFT JOIN ran r ON r.race_id = u.race_id
+            LEFT JOIN nm USING (rel_path, race_dir)""")
+        con.execute("""
+            INSERT INTO core.bf_market
+            SELECT k.race_id, m.exchange, m.market, m.point, m.offset_s, m.loop_secs, m.loop_utc, m.valid, m.in_play, m.matched
+            FROM raw.ld_market m JOIN core.bf_race_link k USING (rel_path, race_dir) WHERE k.link_ok""")
+        con.execute(f"""
+            INSERT INTO core.bf_price
+            SELECT k.race_id, r.dog_id, p.trap, p.exchange, p.market, p.point, m.offset_s, m.loop_secs, {_PRICE_COLS},
+                   lr.dog_name IS NULL OR {SQL_NAME_KEY.format('lr.dog_name')} = r.dog_name_key
+            FROM raw.ld_price p JOIN core.bf_race_link k USING (rel_path, race_dir)
+            JOIN raw.ld_market m ON m.rel_path = p.rel_path AND m.race_dir = p.race_dir AND m.point = p.point
+                 AND m.exchange = p.exchange AND m.market = p.market
+            JOIN core.run r ON r.race_id = k.race_id AND r.trap = p.trap AND r.status IN ('ran', 'disqualified', 'dnf')
+            LEFT JOIN raw.ld_runner lr ON lr.rel_path = p.rel_path AND lr.race_dir = p.race_dir AND lr.trap = p.trap
+            WHERE k.link_ok""")
+        con.execute(f"""
+            INSERT INTO core.bf_exacta
+            SELECT k.race_id, e.exchange, e.point, m.offset_s, m.loop_secs, e.r1, e.r2, {_EXACTA_COLS}
+            FROM raw.ld_exacta e JOIN core.bf_race_link k USING (rel_path, race_dir)
+            JOIN raw.ld_market m ON m.rel_path = e.rel_path AND m.race_dir = e.race_dir AND m.point = e.point
+                 AND m.exchange = e.exchange AND m.market = 'EXACTA'
+            WHERE k.link_ok""")
+    # Coverage per exchange, market and point. WIN / PLACE: every runner that ran has a back price
+    # (level 0) and, for Betfair, the market was valid (not suspended) at that loop. EXACTA: the
+    # market was valid and at least one combination had a back price. "off" also needs the Betfair
+    # win market to have been seen suspended after it (off_basis 'suspended').
+    flags = []
+    for prefix, ex, mk in BF_FLAG_MARKETS:
+        for pt in BF_POINT_NAMES:
+            cond = (f"ex = '{ex}' AND mk = '{mk}' AND point = '{pt}' AND "
+                    + ("n_exacta > 0" if mk == "EXACTA" else "n_back = n_ran")
+                    + (" AND valid" if ex == "BF" else "")
+                    + (" AND o.off_basis = 'suspended'" if pt == "off" else ""))
+            flags.append(f"coalesce(bool_or({cond}), false) AS {prefix}_{pt}")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE core.bf_race_cov AS
+        WITH ran AS (SELECT race_id, count(*) AS n_ran FROM core.run WHERE status IN ('ran', 'disqualified', 'dnf') GROUP BY ALL),
+        pr AS (SELECT race_id, exchange, market, point, count(back0) AS n_back FROM core.bf_price GROUP BY ALL),
+        ea AS (SELECT race_id, exchange, point, count(back0) AS n_exacta FROM core.bf_exacta GROUP BY ALL),
+        mk AS (SELECT m.race_id, m.exchange AS ex, m.market AS mk, m.point, coalesce(m.valid, false) AS valid,
+                      coalesce(pr.n_back, 0) AS n_back, coalesce(ea.n_exacta, 0) AS n_exacta
+               FROM core.bf_market m
+               LEFT JOIN pr ON pr.race_id = m.race_id AND pr.exchange = m.exchange AND pr.market = m.market AND pr.point = m.point
+               LEFT JOIN ea ON ea.race_id = m.race_id AND ea.exchange = m.exchange AND m.market = 'EXACTA' AND ea.point = m.point),
+        o AS (SELECT k.race_id, l.off_basis, l.off_secs, l.off_loop_utc, l.has_betdaq, k.diff_s, k.n_name_mismatch
+              FROM core.bf_race_link k JOIN raw.ld_race l USING (rel_path, race_dir) WHERE k.link_ok)
+        SELECT o.race_id, o.diff_s AS bf_link_diff_s, o.off_basis AS bf_off_basis, o.off_secs AS bf_off_secs,
+               o.off_loop_utc AS bf_off_utc, o.has_betdaq AS bf_has_betdaq, o.n_name_mismatch AS bf_n_name_mismatch,
+               ran.n_ran AS bf_n_ran,
+               coalesce(max(n_back) FILTER (WHERE ex = 'BF' AND mk = 'WIN' AND point = 'off'), 0) AS bf_win_off_n_priced,
+               coalesce(max(n_back) FILTER (WHERE ex = 'BF' AND mk = 'PLACE' AND point = 'off'), 0) AS bf_place_off_n_priced,
+               {", ".join(flags)}
+        FROM o JOIN ran USING (race_id) LEFT JOIN mk ON mk.race_id = o.race_id
+        GROUP BY ALL""") if has_raw else con.execute(
+        "CREATE OR REPLACE TABLE core.bf_race_cov AS SELECT NULL::BIGINT AS race_id, NULL::BIGINT AS bf_link_diff_s, "
+        "NULL::VARCHAR AS bf_off_basis, NULL::INTEGER AS bf_off_secs, NULL::TIMESTAMP AS bf_off_utc, "
+        "NULL::BOOLEAN AS bf_has_betdaq, NULL::INTEGER AS bf_n_name_mismatch, NULL::BIGINT AS bf_n_ran, "
+        "0::BIGINT AS bf_win_off_n_priced, 0::BIGINT AS bf_place_off_n_priced, "
+        + ", ".join(f"false AS {p}_{pt}" for p, _, _ in BF_FLAG_MARKETS for pt in BF_POINT_NAMES) + " WHERE false")
+    n = con.execute("SELECT count(*), count(race_id), count(*) FILTER (WHERE link_ok) FROM core.bf_race_link").fetchone()
+    log(f"  exchange prices: {n[0]:,} LiveData races, {n[1]:,} linked to a GBGB race, {n[2]:,} link_ok")
+
+
 def _attach_thedogs(con, reg, log=print):
     """Match raw.td_run (thedogs.co.uk pages) to core.run and give each match a trainer_id.
 
@@ -702,6 +848,7 @@ def build(mode="full", con=None, batch_meetings=3000, log=print):
             f"{totals[1]:,} races, {totals[2]:,} runs, {totals[3]:,} parse issues")
 
     _attach_thedogs(con, reg, log)
+    _attach_exchange(con, log)
     _rebuild_entities(con, owner_members)
     db.run_sql_file(con, "model_views.sql")  # model.* views: the layer modellers query
     max_fid = max(file_ids) if file_ids else con.execute(
