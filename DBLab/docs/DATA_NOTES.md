@@ -318,7 +318,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - Loop `-32767` is the initial card load and is skipped.
   - When a loop number appears twice, the later request time is kept.
   - The 2017 files name the dog field differently; both names are read.
-- **Code:** `gbgb/load_livedata.py` (`load-livedata`). RAR days are streamed through `UnRAR p`, and nothing is written to disk. Only the snapshot points (B7) are stored, in `raw.ld_race`, `ld_runner`, `ld_market`, `ld_price` and `ld_exacta`. `update` reloads the last 60 days.
+- **Code:** `gbgb/load_livedata.py` (`load-livedata`). RAR days are streamed through `UnRAR p`, and nothing is written to disk. Only the snapshot points (B7) are stored, in `raw.ld_race`, `ld_runner`, `ld_market`, `ld_price` and `ld_exacta`. The daily `update` (mode lite) loads only days from the last 7 that are not yet loaded; a day that is archived, re-copied or missing for longer is picked up by `update --mode all`, which re-checks the last 60 days. So exchange data for a past day is only as complete as the last `--mode all` run (see `docs/DECISIONS.md`, 2026-12-10).
 
 ### B6. Linking LiveData races to GBGB races
 - **What:** LiveData uses its own race and runner ids. Each race has a track name and a scheduled start in UK local time, with its UTC offset.
