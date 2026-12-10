@@ -1740,3 +1740,24 @@ trainer,NMCELLISTRIM,NEMMCELLISTRIM,same,2026-12-09,thedogs spelling of the GBGB
 trainer,JFMCGEEJNR,JFMCGEE,same,2026-12-09,thedogs spelling of the GBGB trainer (accepted 2026-12-09),502,1468
 trainer,JLSMITHSNR,JLSMITH,same,2026-12-09,thedogs spelling of the GBGB trainer (accepted 2026-12-09),36,3096
 trainer,TASTOWE,TAJOHNSON,same,2026-12-09,thedogs spelling of the GBGB trainer (accepted 2026-12-09),561,601
+parent,DROOPYSFATIMA,DROOPYSTIA,different,2026-12-10,new: Droopys Tia,4,7
+parent,DROOPYSTIA,DROOPYSTALIA,different,2026-12-10,new: Droopys Tia,7,21
+parent,DROOPYSTIA,DROOPYSFIA,different,2026-12-10,new: Droopys Tia,7,19
+parent,DROOPYSMILAN,DROOPYSMARIAN,different,2026-12-10,new: Droopys Milan,2,4
+parent,DROOPYSMILAN,DROOPYSISLA,different,2026-12-10,new: Droopys Milan,2,17
+parent,DROOPYSMILAN,DROOPYSSIAN,different,2026-12-10,new: Droopys Milan,2,3
+parent,DROOPYSAUNTIE,DROOPYSANT,different,2026-12-10,new: Droopys Auntie,1,33
+parent,RAZDAZLRESET,RAZLDAZLRESET,different,2026-12-10,new: Razdazl Reset,1,3
+parent,COOLAVANNYHEART,COOLAVANNYSHAR,different,2026-12-10,new: Coolavanny Heart,2,4
+parent,OAKVIEWGRACE,OAKVIEWBRAE,different,2026-12-10,new: Oakview Grace,1,13
+parent,OURDOGMOLLY,OURDOGLILY,different,2026-12-10,new: Our Dog Molly,1,3
+owner_group,MRJRTHOMPSON,MRJGTHOMPSON,different,2026-12-10,new: Mr J R Thompson,3,137
+owner_group,MRJRTHOMPSON,MRJATHOMPSON,different,2026-12-10,new: Mr J R Thompson,3,34
+owner_group,MRJRTHOMPSON,MRJTTHOMPSON,different,2026-12-10,new: Mr J R Thompson,3,66
+owner_group,MRJRTHOMPSON,MRJTHOMPSON,different,2026-12-10,new: Mr J R Thompson,3,13
+owner_group,MRJRTHOMPSON,MRJBTHOMPSON,different,2026-12-10,new: Mr J R Thompson,3,3617
+owner_group,MRMJBLAIRMRGTMONTGOMERY,MRMJBLAIRMRSGMONTGOMERY,different,2026-12-10,"new: Mr M J Blair,mr G T Montgomery",2,63
+owner_group,MRRDSANDERS,MRRDPSANDERS,different,2026-12-10,new: Mr R D Sanders,5,14
+owner_group,MRPBLANEMRNJGODSAVEMRPHHUCKLEMRMJOHNSON,MRPBLANEMRNJGODSAVEMRPHHUCKLEMRMTLANGLEY,different,2026-12-10,"new: Mr P Blane,mr N J Godsave,mr P H Huckle,mr M Johnson",3,24
+parent,CONFIDENTPEARL,CONFIDENTPETAL,same,2026-12-10,new: Confident Pearl,1,5
+parent,RURALSUPRISE,RURALSURPRISE,same,2026-12-10,new: Rural Suprise,1,4
