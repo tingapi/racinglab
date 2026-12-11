@@ -13,8 +13,14 @@ OUT_DIR = PROJECT_DIR / "outputs"
 VARLAB_DB = Path(os.environ.get("VARLAB_DB", OUT_DIR / "varlab.duckdb"))
 
 # model.contract major version(s) this code understands (DBLab: DATA_NOTES "Interface for downstream projects")
-# 2.0 (2026-12-09) changed only the Betfair views (model.race_bf / bf_price), which VarLab does not read.
-SUPPORTED_CONTRACT_MAJOR = {1, 2}
+# 2.x only: VarLab reads the exchange views added in 2.0 (DATA_NOTES B5-B8; see varlab.market).
+SUPPORTED_CONTRACT_MAJOR = {2}
+
+# Exchange snapshot points (DATA_NOTES B7) -> seconds before the ADVERTISED off. A feature set is built for a
+# decision lead L (one of these values) and may use the current race's market only at points with seconds >= L.
+# 'off' is deliberately absent: it is after the advertised off (B8), so it is never current-race data.
+BF_POINTS = {"m120": 120, "m105": 105, "m090": 90, "m075": 75, "m060": 60,
+             "m045": 45, "m030": 30, "m015": 15, "sched": 0}
 
 # When DBLab holds the write lock (its 06:00 update), retry this many times, this many seconds apart
 ATTACH_RETRIES = 3

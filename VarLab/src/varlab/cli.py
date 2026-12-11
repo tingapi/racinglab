@@ -2,12 +2,13 @@
 
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlab.cli build-base   # check, then build base.event in outputs/varlab.duckdb
+    python -m varlab.cli build-market --lead 60   # check, then base.market_m060 (needs base.event) + coverage
 """
 import argparse
 import sys
 import time
 
-from . import base, config, contract, source
+from . import base, config, contract, market, source
 
 
 def main(argv=None):
@@ -17,6 +18,10 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="check DBLab's model.* contract and the DATA_NOTES rules VarLab relies on")
     sub.add_parser("build-base", help="check, then build base.event (one row per runner)")
+    bm = sub.add_parser("build-market", help="check, then build base.market_<point>: each runner's exchange "
+                                             "prices at a decision lead (needs base.event)")
+    bm.add_argument("--lead", type=int, default=60,
+                    help=f"seconds before the advertised off, one of {sorted(config.BF_POINTS.values())}")
     a = p.parse_args(argv)
     t0 = time.time()
     try:
@@ -32,6 +37,11 @@ def main(argv=None):
             return 3
         if a.cmd == "build-base":
             base.build(con, build_id=info["build_id"])
+        elif a.cmd == "build-market":
+            table = market.runner_snapshot(con, a.lead)
+            print("year  runners  %bf_win  %bf_place  %bd_win")
+            for y, n, w, pl, bd in market.coverage(con, table):
+                print(f"{y}  {n:>8,}  {w:>6}  {pl:>8}  {bd:>6}")
     finally:
         con.close()
     print(f"done in {time.time() - t0:,.1f}s")

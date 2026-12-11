@@ -45,7 +45,36 @@ EXPECTED = {
         "win_margin_lengths": "DOUBLE",
     },
     "dog": {"dog_id": "BIGINT", "sire_id": "INTEGER", "dam_id": "INTEGER", "born_month": "DATE"},
+    # Exchange views (DATA_NOTES B5-B8), read only through varlab.market.
+    "bf_price": {
+        "race_id": "BIGINT", "race_date": "DATE", "track_id": "INTEGER", "dog_id": "BIGINT", "trap": "INTEGER",
+        "exchange": "VARCHAR", "market": "VARCHAR", "point": "VARCHAR", "offset_s": "INTEGER", "loop_secs": "INTEGER",
+        "back0": "DOUBLE", "back0_vol": "DOUBLE", "back1": "DOUBLE", "back1_vol": "DOUBLE",
+        "back2": "DOUBLE", "back2_vol": "DOUBLE", "lay0": "DOUBLE", "lay0_vol": "DOUBLE",
+        "lay1": "DOUBLE", "lay1_vol": "DOUBLE", "lay2": "DOUBLE", "lay2_vol": "DOUBLE",
+        "market_matched": "DOUBLE", "market_valid": "BOOLEAN", "name_ok": "BOOLEAN",
+    },
+    "bf_market": {
+        "race_id": "BIGINT", "race_date": "DATE", "track_id": "INTEGER", "exchange": "VARCHAR", "market": "VARCHAR",
+        "point": "VARCHAR", "offset_s": "INTEGER", "loop_secs": "INTEGER", "loop_utc": "TIMESTAMP",
+        "valid": "BOOLEAN", "in_play": "BOOLEAN", "matched": "DOUBLE",
+    },
+    "bf_exacta": {
+        "race_id": "BIGINT", "race_date": "DATE", "track_id": "INTEGER", "exchange": "VARCHAR", "point": "VARCHAR",
+        "offset_s": "INTEGER", "loop_secs": "INTEGER", "trap1": "INTEGER", "trap2": "INTEGER",
+        "back0": "DOUBLE", "back0_vol": "DOUBLE", "back1": "DOUBLE", "back1_vol": "DOUBLE",
+        "lay0": "DOUBLE", "lay0_vol": "DOUBLE", "lay1": "DOUBLE", "lay1_vol": "DOUBLE",
+    },
+    "race_bf": {
+        "race_id": "BIGINT", "race_date": "DATE", "track_id": "INTEGER", "has_bf": "BOOLEAN",
+        "bf_off_basis": "VARCHAR", "bf_off_secs": "INTEGER", "bf_off_utc": "TIMESTAMP",
+        "bf_n_name_mismatch": "INTEGER", "bf_n_ran": "BIGINT",
+    },
 }
+
+SNAPSHOT_VIEWS = ("bf_price", "bf_market", "bf_exacta")
+_POINT_OFFSET = " ".join(f"WHEN '{p}' THEN {-s}" for p, s in config.BF_POINTS.items())
+_POINTS = ", ".join(f"'{p}'" for p in config.BF_POINTS)
 
 TRAINER_SOURCES = ("gbgb", "thedogs", "gbgb_late")
 
@@ -71,6 +100,27 @@ RULES = [
          "SELECT count(*) FROM src.model.race WHERE off_time IS NOT NULL AND off_datetime_utc IS NULL"),
     Rule("IF", "every model.run row has its race in model.race",
          "SELECT count(*) FROM src.model.run r ANTI JOIN src.model.race x USING (race_id)"),
+]
+for _v in SNAPSHOT_VIEWS:
+    RULES += [
+        Rule("B7", f"model.{_v}: every point is known, and offset_s is the point's seconds before the advertised off",
+             f"""SELECT count(*) FROM src.model.{_v} WHERE point IS NULL OR (point <> 'off' AND (
+                     point NOT IN ({_POINTS}) OR offset_s IS DISTINCT FROM CASE point {_POINT_OFFSET} END))"""),
+        # The guarantee varlab.market's decision-point filter relies on: a snapshot never uses a later loop.
+        Rule("B7", f"model.{_v}: no snapshot uses a loop after its point (loop_secs >= -offset_s)",
+             f"""SELECT count(*) FROM src.model.{_v}
+                 WHERE point <> 'off' AND (loop_secs IS NULL OR loop_secs < -offset_s)"""),
+    ]
+RULES += [
+    Rule("B6", "model.bf_price: one row per runner, exchange, market and point",
+         """SELECT count(*) FROM (SELECT race_id, dog_id, exchange, market, point FROM src.model.bf_price
+                                  GROUP BY ALL HAVING count(*) > 1)"""),
+    Rule("B6", "model.bf_price: every priced runner is in model.run",
+         """SELECT count(*) FROM (SELECT DISTINCT race_id, dog_id FROM src.model.bf_price) p
+            ANTI JOIN src.model.run r USING (race_id, dog_id)"""),
+    Rule("B7", "model.race_bf: one row per race, every race in model.race",
+         """SELECT (SELECT count(*) - count(DISTINCT race_id) FROM src.model.race_bf)
+                 + (SELECT count(*) FROM src.model.race_bf b ANTI JOIN src.model.race x USING (race_id))"""),
 ]
 
 

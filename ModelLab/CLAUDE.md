@@ -8,7 +8,8 @@ too.
 
 - VarLab's feature store and catalog (`varlab.*`, later `legacy.*`), once VarLab publishes its contract (P1).
 - Targets (finish order, win, placed 2nd/3rd, dead heats) from VarLab's canonical results.
-- Market: SP now; Betfair after P4, through DBLab's `model.market_*` contract.
+- Market: SP, and Betfair/Betdaq exchange prices through DBLab's `model.bf_*` / `model.race_bf` views (contract
+  2.x, DATA_NOTES B5–B8). Market-derived features come from VarLab, under its decision-point rule.
 - Never read another component's internals or databases directly; check the contract version first.
 
 ## Rules
