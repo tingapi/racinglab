@@ -171,12 +171,14 @@ SELECT r.race_id, r.race_date, r.track_id, r.race_kind,
 FROM core.race r LEFT JOIN core.bf_race_cov c USING (race_id);
 
 -- model.bf_price: one row per runner, exchange, market (WIN/PLACE) and point (off, sched, m015 .. m120).
+-- dog_id is the MAIN dogId (core.run.dog_uid), as in model.run; core.bf_price holds the dogId as published (D1).
 CREATE OR REPLACE VIEW model.bf_price AS
-SELECT p.race_id, r.race_date, r.track_id, p.dog_id, p.trap, p.exchange, p.market, p.point, p.offset_s, p.loop_secs,
+SELECT p.race_id, r.race_date, r.track_id, coalesce(u.dog_uid, p.dog_id) AS dog_id, p.trap, p.exchange, p.market, p.point, p.offset_s, p.loop_secs,
        p.back0, p.back0_vol, p.back1, p.back1_vol, p.back2, p.back2_vol,
        p.lay0, p.lay0_vol, p.lay1, p.lay1_vol, p.lay2, p.lay2_vol,
        m.matched AS market_matched, m.valid AS market_valid, p.name_ok
 FROM core.bf_price p JOIN core.race r USING (race_id)
+LEFT JOIN (SELECT DISTINCT race_id, dog_id, dog_uid FROM core.run) u ON u.race_id = p.race_id AND u.dog_id = p.dog_id
 LEFT JOIN core.bf_market m ON m.race_id = p.race_id AND m.exchange = p.exchange AND m.market = p.market AND m.point = p.point;
 
 -- model.bf_market: one row per race, exchange, market (WIN/PLACE/EXACTA) and point.

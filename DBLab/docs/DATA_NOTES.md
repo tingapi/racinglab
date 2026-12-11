@@ -328,6 +328,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
     - Wimbledon's last night (25 Mar 2017) ran at the same minutes as Newcastle; the distance check separates them.
   - **Link:** same mapped track, LiveData scheduled start within 120 s of the GBGB `off_datetime_local`, races only (no trials), nearest race. When two LiveData races claim one GBGB race, the nearer one keeps it. Every trap with prices must be a declared trap in the GBGB race.
   - Runners are matched by trap. Prices are kept only for runners that ran (`ran`, `disqualified`, `dnf`).
+  - `model.bf_price.dog_id` is the main dogId, as in `model.run` ([D1](#d1-a-dog-can-have-more-than-one-dogid)). Before 11 Dec 2026 it was the dogId as published, so 1,357 runners of 58 re-issued dogs did not join to `model.run`.
   - **Dog-name check:** the LiveData dog name is compared with the name as raced (`dog_name_key`). `model.bf_price.name_ok` is false where they differ, and `model.race_bf.bf_n_name_mismatch` counts those traps per race. A mismatch is almost always a reserve that ran in place of the dog on the card, so the price may be for the declared dog. 2,952 linked races (0.7%) have one or more. They are concentrated in 2017 (1,412 runners) and 2018 (987); from 2020 there are under 80 a year.
 - **Result (10 Dec 2026):** 408,966 of 410,040 LiveData races are linked (99.7%). Details per race are in `core.bf_race_link`. Not linked:
   - 662 with no prices;
@@ -490,3 +491,4 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | B1–B4 retired: Matlab tracker CSV prices replaced by the tracker's LiveData logs, the only exchange price source. raw.bf_* and ref.bf_track_map dropped. |
 | 2026-12-10 | B5–B8: LiveData prices (Mar 2017 – today): Betfair win/place/exacta at two price levels, Betdaq win/place (Jun 2018 – Jun 2023); model.bf_market, model.bf_exacta, name_ok and bf_n_name_mismatch; link by track name + scheduled start; contract 2.0 (columns renamed and removed). |
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
+| 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
