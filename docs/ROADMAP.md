@@ -4,7 +4,7 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 
 | Phase | Where | What | Status |
 |---|---|---|---|
-| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | parts A–C done 2026-12-10 (renamed, DBLab moved in); **part D** (re-point paths, drop junction) after one 06:00 run |
+| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | done: A–C 2026-12-10, D 2026-12-11 (junction removed); last check: the 12 Dec 06:00 run on the new path |
 | P1 | VarLab | canonical schema + `dblab_gbgb` adapter + synthetic second source -> feature engine + store + contract -> families 1–5 | not started |
 | L1 | migration chat | legacy input coverage study -> gate | not started |
 | P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
@@ -16,17 +16,20 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 
 ## Status per component
 
-- **DBLab:** working copy now `E:\Claude\RacingLab\DBLab` (holds `data/` and `.venv`, runs the 06:00 job). The old
-  path `E:\Claude\DBLab` is a temporary junction to it until part D. Contract 2.0 (exchange prices, B5–B8).
-- **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness). See `VarLab/docs/STATUS.md`.
+- **DBLab:** `E:\Claude\RacingLab\DBLab` (holds `data/` and `.venv`, runs the 06:00 job). Contract 2.0 (exchange
+  prices, B5–B8).
+- **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness), plus exchange prices under the day
+  and decision-point as-at rules (2026-12-11). See `VarLab/docs/STATUS.md`.
 - **LegacyCalc:** not created; waits for gate L1.
 - **ModelLab:** folder skeleton only (rules, docs, settings); no code until P2.
 
 ## Finishing P0: rename to RacingLab, move DBLab in (runbook)
 
 Decided 2026-12-09 (see `docs/DECISIONS.md`): one repo, renamed RacingLab, with DBLab, VarLab and ModelLab as sibling
-folders. **Current state (2026-12-10):** parts A–C are done. The repo is `tingapi/racinglab` at `E:\Claude\RacingLab`;
-DBLab's working copy is `E:\Claude\RacingLab\DBLab`, and `E:\Claude\DBLab` is a temporary junction to it. Part D is next.
+folders. **Done (2026-12-11):** parts A–D. The repo is `tingapi/racinglab` at `E:\Claude\RacingLab`; DBLab's one
+working copy is `E:\Claude\RacingLab\DBLab`; the scheduled task, VarLab's paths and DBLab's `.venv` use it, and the
+junction `E:\Claude\DBLab` is removed. Left: confirm the 12 Dec 06:00 run (part D step 5). The runbook below is kept
+as a record.
 
 **Part A, the human, any time:** on GitHub, rename `tingapi/varlab` to `tingapi/racinglab` (Settings -> Repository
 name). The deploy key stays attached; GitHub redirects the old name.

@@ -20,9 +20,10 @@ folder.
   `scripts/daily_update.cmd` at 06:00. Do not write to the database, or hold it open, between 05:45 and 06:30.
 - DuckDB allows one writer: readers attach read-only, and a long load blocks the daily job.
 - Test on a copy (`--db path`), e.g. `data/test.duckdb`, before changing the live file.
-- **Until P0 part D is done** (see `docs/ROADMAP.md` at the repo root), the scheduled task and this folder's `.venv`
-  reach this folder through the junction `E:\Claude\DBLab`. Do not remove or rename it, or recreate `.venv`, until
-  part D.
+- The scheduled task runs `E:\Claude\RacingLab\DBLab\scripts\daily_update.cmd`, starting in this folder. The old
+  path `E:\Claude\DBLab` is gone (P0 part D, 2026-12-11).
+- `.venv` is rebuilt from `requirements.txt` (pinned): `python -m venv .venv`, then
+  `.venv\Scripts\python -m pip install -r requirements.txt`. Update `requirements.txt` when a package changes.
 
 ## Rules
 

@@ -31,17 +31,14 @@ DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
 
-## DBLab holds live data; old path is (temporarily) a junction
+## DBLab holds live data
 
 `DBLab/` is DBLab's one working copy. It holds `data/` (the DuckDB, not in git) and its own `.venv`, and the 06:00
 scheduled task "GBGB daily update" runs from it.
 
-- **Until P0 part D is done** (runbook in `docs/ROADMAP.md`), `E:\Claude\DBLab` is a **junction** to
-  `E:\Claude\RacingLab\DBLab`, so the scheduled task, DBLab's `.venv` launchers and VarLab's default `SRC_DB` path
-  keep working. Do not delete or move either path until part D.
 - **Never** run `git clean`, `git checkout -- .`, `git reset --hard` or `git stash` across the repo or `DBLab/`.
   They act on the live DBLab files, and `git clean -x` would delete its database.
-- Run git from inside the repo path (`E:\Claude\RacingLab\...`), not through the `E:\Claude\DBLab` junction.
+- The old path `E:\Claude\DBLab` no longer exists (P0 part D, 2026-12-11): use `E:\Claude\RacingLab\DBLab`.
 - Other components never write to `DBLab/`.
 
 ## Isolation (hard rules, every component)
