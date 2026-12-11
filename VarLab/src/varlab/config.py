@@ -5,8 +5,8 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 # DBLab's database: the source of truth. Attached READ_ONLY, never copied (docs/DECISIONS.md).
-SRC_DB = Path(os.environ.get("VARLAB_SRC_DB", r"E:\Claude\DBLab\data\gbgb.duckdb"))
-DATA_NOTES = Path(os.environ.get("VARLAB_DATA_NOTES", r"E:\Claude\DBLab\docs\DATA_NOTES.md"))
+SRC_DB = Path(os.environ.get("VARLAB_SRC_DB", r"E:\Claude\RacingLab\DBLab\data\gbgb.duckdb"))
+DATA_NOTES = Path(os.environ.get("VARLAB_DATA_NOTES", r"E:\Claude\RacingLab\DBLab\docs\DATA_NOTES.md"))
 
 # VarLab's own database (derived, rebuildable, not in git)
 OUT_DIR = PROJECT_DIR / "outputs"

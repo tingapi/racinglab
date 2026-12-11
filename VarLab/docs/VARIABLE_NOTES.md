@@ -3,7 +3,7 @@
 The conventions every VarLab variable follows. The register of individual variables will be added here, one entry per variable, as they are agreed.
 
 ## Source
-- **Database:** DBLab's DuckDB `E:\Claude\DBLab\data\gbgb.duckdb`, attached **read only** as `src` (`varlab.source.connect`). It is never copied.
+- **Database:** DBLab's DuckDB `E:\Claude\RacingLab\DBLab\data\gbgb.duckdb`, attached **read only** as `src` (`varlab.source.connect`). It is never copied.
 - **Views:** only `src.model.*` views are read. DBLab's `docs/DATA_NOTES.md` explains every data quirk and rule. Variables cite its entries by ID (e.g. D3 pedigree from the dog record, S6 race-day trainer and `trainer_source`).
 - **Contract:** `varlab.contract.check` runs first. It checks that the `model.contract` major version is supported, that the columns VarLab reads (`contract.EXPECTED`) exist with the expected types, and the DATA_NOTES rules VarLab relies on (`contract.RULES`). It stops on any failure.
 - **Timing:** DBLab's update runs at 06:00 and locks the database while it runs. VarLab retries, then stops with a message.

@@ -22,7 +22,7 @@ If a task seems to need any of these, stop and ask the human instead. These rule
 
 ## Data
 
-- **Source of truth: DBLab's DuckDB database**, `E:\Claude\DBLab\data\gbgb.duckdb` (GBGB results, cleaned).
+- **Source of truth: DBLab's DuckDB database**, `E:\Claude\RacingLab\DBLab\data\gbgb.duckdb` (GBGB results and exchange prices, cleaned).
   - Attach it **read-only** (`ATTACH ... (READ_ONLY)`), never open it writable, and never copy it.
   - Read only its `model.*` views, never `core.*`, `raw.*`, `res.*` or `ref.*`.
   - **As-at (hard rules, `docs/VARIABLE_NOTES.md`):** past races count only from the next day (`race_date < D`,
@@ -30,7 +30,7 @@ If a task seems to need any of these, stop and ask the human instead. These rule
     lead (never `off`, never `race_bf`). Exchange views are read only through `varlab.market`; every variable
     passes `varlab.asat.check` at each lead it is built for.
   - Check `model.contract` first (`contract_version` major must be supported).
-  - Its data quirks and rules are in `E:\Claude\DBLab\docs\DATA_NOTES.md`; refer to entries by ID (D3, S6 …).
+  - Its data quirks and rules are in `E:\Claude\RacingLab\DBLab\docs\DATA_NOTES.md`; refer to entries by ID (D3, S6 …).
   - DBLab's daily update runs at 06:00 and holds the write lock while it runs: don't run VarLab builds then.
 - Derived outputs go to `outputs/` inside this folder (not in git): `VarLab/outputs/varlab.duckdb`.
 - No network data sources unless the human asks.
