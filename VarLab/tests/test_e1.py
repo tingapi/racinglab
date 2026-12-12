@@ -3,7 +3,7 @@ import duckdb
 import numpy as np
 import pytest
 
-from varlab import asat, canonical, config, figures, geometry, measures
+from varlab import asat, canonical, comments, config, figures, geometry, measures
 from varlab.engine import kernels as K
 from varlab.features import build, e1
 from conftest import TROTS, build_gbgb
@@ -65,6 +65,8 @@ def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)
     figures.build(con, log=lambda *a: None)
+    comments.build(con, log=lambda *a: None)
+    comments.combine(con, log=lambda *a: None)
 
 
 @pytest.fixture
@@ -96,10 +98,10 @@ TARGETS = [2, 3, 4, 5]
 def test_as_at_on_synthetic_gbgb(gbgb, tbl):
     caps = frozenset(canonical.supplied(gbgb))
     fn = e1.harness_fn(tbl, caps)
-    assert asat.check(gbgb, fn, "canon.event", TARGETS, runs="meas.fig") == []
+    assert asat.check(gbgb, fn, "canon.event", TARGETS, runs="meas.feat") == []
     if tbl != "ctx_geo":  # the synthetic source has no geometry: its geo features are NULL
         assert any(any(v is not None for v in r[2:])
-                   for r in fn(gbgb, asat.full_inputs(gbgb, "canon.event", "meas.fig"), [5]))  # race 5 has values
+                   for r in fn(gbgb, asat.full_inputs(gbgb, "canon.event", "meas.feat"), [5]))  # race 5 has values
 
 
 @pytest.mark.parametrize("tbl", e1.tables())
@@ -107,7 +109,7 @@ def test_as_at_on_synthetic_trots(trots, tbl):
     canonical.build(trots, TROTS, log=lambda *a: None)
     _prepare(trots)
     fn = e1.harness_fn(tbl, frozenset(canonical.supplied(trots)))
-    assert asat.check(trots, fn, "canon.event", [902, 903, 904], runs="meas.fig") == []
+    assert asat.check(trots, fn, "canon.event", [902, 903, 904], runs="meas.feat") == []
 
 
 def test_leaky_stream_is_caught(gbgb, monkeypatch):
@@ -120,7 +122,7 @@ def test_leaky_stream_is_caught(gbgb, monkeypatch):
         return k[o], d[o], kind[o], idx[o]
     monkeypatch.setattr(K, "stream", leaky)
     fn = e1.harness_fn("hist_rnr", frozenset(canonical.supplied(gbgb)))
-    assert asat.check(gbgb, fn, "canon.event", [3, 5], runs="meas.fig") != []
+    assert asat.check(gbgb, fn, "canon.event", [3, 5], runs="meas.feat") != []
 
 
 def test_trots_skips_sectional_features_and_reports_them(trots):
@@ -144,7 +146,7 @@ def test_catalog_matches_tables(gbgb):
         cols = {r[0] for r in gbgb.execute(f"DESCRIBE feat.{tbl}").fetchall()} - {"source", "race_id", "runner_id"}
         assert cols == {n for t, n in cat if t == tbl}, tbl
     n = gbgb.execute("SELECT count(*) FROM feat.catalog").fetchone()[0]
-    assert n == 547
+    assert n == 689
 
 
 @pytest.mark.parametrize("tbl", ["hist_rnr", "seq_rnr", "conn_trn"])
@@ -168,6 +170,6 @@ def test_as_at_on_live(tbl):
         rid = con.execute("""SELECT race_id FROM canon.event WHERE race_date = DATE '2018-06-14' AND race_kind = 'race'
                              ORDER BY event_seq DESC LIMIT 1""").fetchone()[0]
         fn = e1.harness_fn(tbl, frozenset(canonical.supplied(con)))
-        assert asat.check(con, fn, "canon.event", [rid], runs="meas.fig") == []
+        assert asat.check(con, fn, "canon.event", [rid], runs="meas.feat") == []
     finally:
         con.close()

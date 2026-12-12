@@ -69,10 +69,11 @@ def record(con, tbl, entries, skipped=(), source=None, events="canon.event"):
             s, m = srow[1 + 2 * i], srow[2 + 2 * i]
             stats[n] = (n_all, cnt[i] / n_all if n_all else None, s / n_sel if n_sel else None, m)
     now = dt.datetime.now()
-    con.executemany(f"INSERT INTO {SCHEMA}.catalog VALUES ({', '.join('?' * 15)})", [
+    if entries:
+        con.executemany(f"INSERT INTO {SCHEMA}.catalog VALUES ({', '.join('?' * 15)})", [
         (e["name"], e["family"], tbl, e.get("key"), e.get("measure"), e.get("agg"), e.get("decay"),
          ",".join(e.get("capabilities", ())), e.get("since_2014", False), e.get("description"), now,
-         *stats.get(e["name"], (None, None, None, None))) for e in entries])
+             *stats.get(e["name"], (None, None, None, None))) for e in entries])
     if skipped:
         con.executemany(f"INSERT INTO {SCHEMA}.skipped VALUES (?, ?, ?, ?)",
                         [(n, tbl, ",".join(sorted(miss)), source) for n, miss in skipped])

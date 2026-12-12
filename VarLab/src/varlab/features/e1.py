@@ -23,13 +23,23 @@ PRIORS = {"run": 1.0, "nfp": 0.0, "win": 0.171, "top3": 0.510, "time_rel": 1.0, 
           "late_rel": 1.0003, "pos_gain": -0.0616, "behind_s": 0.328, "slow": 0.0714, "trial_nfp": 0.0,
           # E2 (meas.fig, build 33): figures 100 = par
           "fig": 100.087, "early_fig": 100.055, "late_fig": 100.039, "lap_speed": 16.544, "early_speed": 13.455,
-          "allowance": 0.0006, "fig_trl": 100.087, "fig_any": 100.087}
+          "allowance": 0.0006, "fig_trl": 100.087, "fig_any": 100.087,
+          # E3 (meas.feat, build 33): comment measures and comment-qualified figures
+          "tr_any": 0.500, "tr_early": 0.4045, "tr_late": 0.2043, "tr_severe": 0.1415, "break_slow": 0.1714,
+          "break_quick": 0.0751, "early_pace": 0.1487, "led_early": 0.1791, "line_rails": 0.1318,
+          "line_middle": 0.2011, "line_wide": 0.1581, "fin_strong": 0.1162, "fin_weak": 0.0028, "clear_run": 0.0607,
+          "line_pos": 1.0865, "fig_clean": 100.523, "fig_cleanrace": 100.531, "fig_traffic": 99.667,
+          "nfp_clean": 0.130, "nfp_traffic": -0.129}
 
 # Trial -> race figure offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
 # years 2014-2016, by trial field size (1, 2, 3+). Early figures showed no offset.
 TRIAL_FIG_OFFSET = {1: -0.405, 2: -0.35, 3: -0.24}
-_TRL_ADJ = ("fig + CASE least(n_took_part, 3) " +
-            " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_FIG_OFFSET.items()) + " END")
+# Hand-slipped solo trials (comment "(Handslip)", E3) are left out: no traps, no away time, about 2 points slower.
+_TRL_ADJ = ("CASE WHEN coalesce(handslip, FALSE) THEN NULL ELSE fig + CASE least(n_took_part, 3) " +
+            " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_FIG_OFFSET.items()) + " END END")
+# E3 comment measures (varlab.comments, meas.feat): booleans as 0 / 1, NULL when the run has no comment
+COMMENT_MEASURES = ("tr_any", "tr_early", "tr_late", "tr_severe", "break_slow", "break_quick", "early_pace",
+                    "led_early", "line_rails", "line_middle", "line_wide", "fin_strong", "fin_weak", "clear_run")
 
 # History measures: SQL on the joined run row (meas.run + trainer / sire / dam), and capabilities needed.
 MEASURES = {
@@ -53,6 +63,14 @@ MEASURES = {
     "allowance": ("allowance", ()),
     "fig_trl": (_TRL_ADJ, ()),
     "fig_any": (f"CASE WHEN race_kind = 'race' THEN fig ELSE {_TRL_ADJ} END", ()),
+    # E3 comments
+    **{m: (f"{m}::DOUBLE", ("comments",)) for m in COMMENT_MEASURES},
+    "line_pos": ("line_pos", ("comments",)),        # 0 rails, 1 middle, 2 wide (mean of start and end line)
+    "fig_clean": ("fig_clean", ("comments",)),      # figure with no trouble noted for the runner, not hand-timed
+    "fig_cleanrace": ("fig_cleanrace", ("comments",)),   # ... and none for anyone in the race
+    "fig_traffic": ("fig_traffic", ("comments",)),  # figure when the runner met trouble
+    "nfp_clean": ("nfp_clean", ("comments",)),
+    "nfp_traffic": ("nfp_traffic", ("comments",)),
 }
 
 
@@ -95,6 +113,7 @@ class Group:
     decays: tuple
     sd: tuple = ()               # (key, measure, decay) with a weighted sd output (consistency family)
     deltas: tuple = ()           # (key, measure, short decay, long decay) -> mean difference (delta family)
+    gaps: tuple = ()             # (key, measure a, measure b, decay) -> mean a - mean b (e.g. clean - traffic)
     chunks: int = 4
     since_2014: bool = False     # long careers: 'all' never fully warms up (PILOT.md)
     counts: bool = True          # output n per key x decay (off where another group already has the same counts)
@@ -142,6 +161,20 @@ GROUPS = [
     Group("geo_rnr", "geometry", RNR, RACE,
           keys=(Key("rnr_lapb", (RNR, "lap_band")), Key("rnr_hare", (RNR, "hare"))),
           measures=("run", "nfp", "fig", "early_fig"), decays=("hl365d", "all")),
+    # ---- E3: comments (meas.feat) ----
+    Group("cmt_rnr", "comments", RNR, RACE, keys=(Key("rnr", (RNR,)),),
+          measures=("run",) + COMMENT_MEASURES + ("line_pos",), decays=("hl120d", "hl365d", "all", "hl4r"),
+          counts=False, chunks=8),
+    Group("cmt_ctx", "comments", RNR, RACE,
+          keys=(Key("rnr_trp", (RNR, TRP)), Key("rnr_trk", (RNR, TRK))),
+          measures=("run", "tr_early", "tr_any", "line_pos", "early_pace", "break_slow", "led_early"),
+          decays=("hl365d", "all"), counts=False),
+    Group("fig_q", "speed", RNR, RACE,
+          keys=(Key("rnr", (RNR,)), Key("rnr_trk", (RNR, TRK), "rnr")),
+          measures=("run", "fig_clean", "fig_cleanrace", "fig_traffic", "nfp_clean", "nfp_traffic"),
+          decays=("hl120d", "hl365d", "all", "hl4r"), counts=False, chunks=8,
+          gaps=tuple(("rnr", a, b, d) for a, b in (("fig_clean", "fig_traffic"), ("nfp_clean", "nfp_traffic"))
+                     for d in ("hl120d", "hl365d", "all", "hl4r"))),
     Group("ctx_allow", "context", TRK, RACE, keys=(Key("trk", (TRK,)),), measures=("run", "allowance"),
           decays=("hl14d", "hl30d", "hl365d"), counts=False),
 ]
@@ -218,6 +251,8 @@ def feature_names(group, keys, meas):
     out += [(f"{kn}__{m}__sd__{d}", None, m, "sd", d) for kn, m, d in group.sd if kn in knames and m in mset]
     out += [(f"{kn}__{m}__delta__{s}_{l}", None, m, "delta", f"{s}-{l}") for kn, m, s, l in group.deltas
             if kn in knames and m in mset]
+    out += [(f"{kn}__{a}_minus_{b}__gap__{d}", None, a, "gap", d) for kn, a, b, d in group.gaps
+            if kn in knames and a in mset and b in mset]
     return out
 
 
@@ -228,6 +263,8 @@ def compute_group(con, group, events, runs, race_ids=None, caps=frozenset(), on_
     if not keys or not meas:
         return {}, {}, skipped
     names = feature_names(group, keys, meas)
+    if not names:          # e.g. only counts are supported and the group has counts=False
+        return ({}, {}, skipped) if not on_chunk else (None, None, skipped)
     dec = [DECAYS[d] for d in group.decays]
     hl_days = np.array([d.days for d in dec], np.float64)
     hl_runs = np.array([d.runs for d in dec], np.float64)
@@ -274,6 +311,9 @@ def compute_group(con, group, events, runs, race_ids=None, caps=frozenset(), on_
         for kn, m, s, l in group.deltas:
             if kn in res and m in mi:
                 feats[f"{kn}__{m}__delta__{s}_{l}"] = res[kn][0][:, di[s], mi[m]] - res[kn][0][:, di[l], mi[m]]
+        for kn, a, b, d in group.gaps:
+            if kn in res and a in mi and b in mi:
+                feats[f"{kn}__{a}_minus_{b}__gap__{d}"] = res[kn][0][:, di[d], mi[a]] - res[kn][0][:, di[d], mi[b]]
         ids = {"source": t["source"], "race_id": t["race_id"], "runner_id": t["runner_id"]}
         if on_chunk:
             on_chunk(ids, feats)
@@ -314,6 +354,9 @@ LAST_MEASURES = {"nfp": (), "place": (), "time_rel": (), "early_rel": ("sectiona
                  "fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
 BEST_K = 6                                 # best / mean of the last races' figures
 BEST_MEASURES = {"fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
+# last race's comment measures (E3)
+LAST1_COMMENT = ("tr_any", "tr_early", "tr_late", "tr_severe", "break_slow", "led_early", "line_pos", "clear_run",
+                 "fin_strong", "hand_timed")
 # streams: name -> (history filter on the joined row, key columns); all keyed on the runner first
 SEQ_STREAMS = {
     "race": (RACE, (RNR,)), "run": ("TRUE", (RNR,)), "trial": ("race_kind = 'trial'", (RNR,)),
@@ -344,6 +387,8 @@ def seq_features(caps):
         add(f"mean3__{m}", "speed", need, f"mean {m} of the last 3 races (those with a value)")
     add(f"ds__best{BEST_K}_fig", "days_since", (), f"days since the best figure of the last {BEST_K} races")
     add("lst_trl__fig", "trials", (), "figure of the last trial, adjusted to the race scale (TRIAL_FIG_OFFSET)")
+    for m in LAST1_COMMENT:
+        add(f"lst1__{m}", "comments", ("comments",), f"{m} in the last race's comment (NULL: no comment)")
     for s in SEQ_STREAMS:
         add(f"ds__{s}", "days_since", STREAM_CAPS.get(s, ()), f"days since the last {s} run (stream {s})")
     add("gap__1_2", "delta", (), "days between the last and second-last races")
@@ -366,6 +411,7 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
     k_tgt = ", ".join(f"{_key_sql(cols)} AS k_{s}" for s, (flt, cols) in SEQ_STREAMS.items())
     lm = ", ".join(f"{MEASURES[m][0] if m in MEASURES else m} AS m_{m}" for m in LAST_MEASURES)
     lm += f", {MEASURES['fig_trl'][0]} AS m_fig_trl"
+    lm += "".join(f", {m}::DOUBLE AS c_{m}" for m in LAST1_COMMENT) if "comments" in caps else ""
     anchor = f"coalesce(runner_id, 0) % {SEQ_CHUNKS}"
     out_ids, out_feats = [], []
     for c in range(SEQ_CHUNKS):
@@ -431,6 +477,9 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
                 best_idx = last["race"][np.arange(nt), arg]
                 f[f"ds__best{BEST_K}_fig"] = np.where(any_ok, tday - gather("day", best_idx), np.nan)
         f["lst_trl__fig"] = gather("m_fig_trl", last["trial"][:, 0])
+        if "comments" in caps:
+            for m in LAST1_COMMENT:
+                f[f"lst1__{m}"] = gather(f"c_{m}", i1)
         for s in SEQ_STREAMS:
             f[f"ds__{s}"] = tday - gather("day", last[s][:, 0])
         d1, d2, d3 = (gather("day", last["race"][:, r]) for r in range(3))

@@ -1,5 +1,25 @@
 # Status
 
+**2026-12-12: pilot step 3 done: comments, run style, trouble, comment-qualified figures; 142 more features (689).**
+- **Vocabulary** from the Valley Greyhounds / Towcester key (fetched with the human's approval) plus data variants
+  (`docs/COMMENTS.md`). "x/y" = between bends x and y (key; data: 1/4 and 3/4 vanish in 2-bend sprints). (HT) =
+  hand-timed (variants "(HndTm)", "(HandTime)"; whole races without away times); (Handslip) = hand-slipped solo
+  trial (inferred), now left out of trial figures.
+- **Parser** (`varlab.comments`): 83,816 distinct tokens, 98.3% of 9.7M token uses parsed (joined words split, run-
+  together words segmented, range locations). `meas.cmt`: trouble in 43% of runs (48% of race runs), 10% of races
+  with no trouble noted. `meas.feat` = figures + comment measures + `fig_clean` / `fig_cleanrace` / `fig_traffic`
+  (race runs: median clean 100.44, traffic 99.64). Features are now built from `meas.feat`.
+- **Features:** `cmt_rnr` 60 (run style, break, trouble shares), `cmt_ctx` 24 (x trap, x track), `fig_q` 48 (clean /
+  clean-race / traffic figures and NFP, clean minus traffic gaps), `seq_rnr` +10 (last race's comment).
+- **Screen** (2017-2019): alone, clean figures beat traffic figures (0.024 vs 0.015) but not the all-runs figure
+  (0.032); comment features alone are weak (best 0.003). **Jointly** (new `report.screen_set`, multi-feature
+  conditional logit): figure 0.0315 -> + clean figure 0.0332; -> + five run-style / trouble features 0.0376 (+19%):
+  early trouble gets a positive coefficient given the figure (trouble-prone dogs are better than their figures).
+  Recent figure incl. trials + figure + clean: 0.0419. `outputs/reports/screen_e3.csv`.
+- **Tests:** 122 (121 pass, 1 live skip at times); comment parser, measures and qualified figures tested.
+
+**Next:** pilot step 4: E4 head to head, match-up, race shape (run style x trap x field: where trouble is likely).
+
 **2026-12-12: pilot step 2 done: geometry, speed figures, 164 more features (547 in all).**
 - **Geometry** (`varlab.geometry`, `geo.*`): the away time covers distance - one lap (so the last section is one
   lap); lap length per track x period fitted from away times (t = 0.97 s + x / 17.2 m/s), published lap used where

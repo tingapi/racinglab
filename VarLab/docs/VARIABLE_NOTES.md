@@ -87,6 +87,14 @@ The conventions every VarLab variable follows. The register of individual variab
 - **Going** is not in the figure: it correlates -0.58 with the allowance (positive going = faster times), and
   today's going may not be known before the off. Only past days' allowances are features (`ctx_allow`).
 
+## Comments (meas.cmt, meas.feat, 2026-12-12; docs/PILOT.md step 3)
+- Parsed per `docs/COMMENTS.md` (`varlab.comments`, `cli build-comments`): `cmt.token` (each distinct token), `meas.cmt`
+  (per run; NULL when the run has no comment: unknown, not clean), `meas.feat` = `meas.fig` + comment measures +
+  comment-qualified figures. Features are built from `meas.feat`.
+- As-at: comment measures depend only on the run's own race (race-level counts are within the race).
+- Signal: `report.screen_set` fits several features jointly; comment features mostly add value jointly (with the
+  figure), not alone.
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

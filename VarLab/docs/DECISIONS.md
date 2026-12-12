@@ -49,3 +49,6 @@ One dated line per decision, newest last.
   published lap used where within 5 m; fitted laps are track constants from all years (not form). Figures: as-at
   365-day pars, day allowance from the day's races, trial offsets from the warm-up years; going left out of the
   figure and today's going not used as a feature (may not be known before the off).
+- 2026-12-12: Comments: the Valley Greyhounds / Towcester key (web fetch approved by the human) plus data variants;
+  "x/y" = between bends x and y; (HT) = hand-timed (never a clean figure); (Handslip) = hand-slipped solo trial, left
+  out of trial figures. Figures qualified by comments (the human's principle): clean, clean-race and traffic figures.
