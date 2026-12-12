@@ -3,6 +3,7 @@
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
     python -m varlab.cli build-measures  # meas.run: bounded per-run measures (needs canon.event)
+    python -m varlab.cli build-figures   # geo.* + meas.fig: geometry, pars, day allowance, figures (needs meas.run)
     python -m varlab.cli build-features [--tables hist_rnr ...]  # feat.* + feat.catalog (needs meas.run)
     python -m varlab.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
 """
@@ -10,7 +11,7 @@ import argparse
 import sys
 import time
 
-from . import canonical, config, contract, market, measures, source, sources
+from . import canonical, config, contract, figures, geometry, market, measures, source, sources
 
 
 def main(argv=None):
@@ -22,7 +23,8 @@ def main(argv=None):
     sub.add_parser("build-canon", help="check, then build canon.event (canonical schema, one row per entry)")
     sub.add_parser("build-measures", help="meas.run: bounded per-run measures (NFP, capped time, speed, early / "
                                           "late pace, places gained); needs canon.event")
-    bf = sub.add_parser("build-features", help="feature tables feat.* and feat.catalog (needs canon.event, meas.run)")
+    sub.add_parser("build-figures", help="geo.* and meas.fig: track geometry, pars, day allowance, speed figures")
+    bf = sub.add_parser("build-features", help="feature tables feat.* and feat.catalog (needs meas.fig)")
     bf.add_argument("--tables", nargs="*", default=None, help="only these tables (default all)")
     bm = sub.add_parser("build-market", help="check, then build canon.market_<point>: each runner's exchange "
                                              "prices at a decision lead (needs canon.event)")
@@ -45,6 +47,9 @@ def main(argv=None):
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
         elif a.cmd == "build-measures":
             measures.build(con)
+        elif a.cmd == "build-figures":
+            geometry.build(con)
+            figures.build(con)
         elif a.cmd == "build-features":
             from .features import build as fbuild
             fbuild.build(con, a.tables)

@@ -20,7 +20,16 @@ SHRINK_K = 3.0
 
 # Priors: race means of the warm-up years 2014-2016 (meas.run, build 32), fixed so they hold no later information.
 PRIORS = {"run": 1.0, "nfp": 0.0, "win": 0.171, "top3": 0.510, "time_rel": 1.0, "early_rel": 0.9996,
-          "late_rel": 1.0003, "pos_gain": -0.0616, "behind_s": 0.328, "slow": 0.0714, "trial_nfp": 0.0}
+          "late_rel": 1.0003, "pos_gain": -0.0616, "behind_s": 0.328, "slow": 0.0714, "trial_nfp": 0.0,
+          # E2 (meas.fig, build 33): figures 100 = par
+          "fig": 100.087, "early_fig": 100.055, "late_fig": 100.039, "lap_speed": 16.544, "early_speed": 13.455,
+          "allowance": 0.0006, "fig_trl": 100.087, "fig_any": 100.087}
+
+# Trial -> race figure offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
+# years 2014-2016, by trial field size (1, 2, 3+). Early figures showed no offset.
+TRIAL_FIG_OFFSET = {1: -0.405, 2: -0.35, 3: -0.24}
+_TRL_ADJ = ("fig + CASE least(n_took_part, 3) " +
+            " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_FIG_OFFSET.items()) + " END")
 
 # History measures: SQL on the joined run row (meas.run + trainer / sire / dam), and capabilities needed.
 MEASURES = {
@@ -35,6 +44,15 @@ MEASURES = {
     "behind_s": ("behind_s", ()),
     "slow": ("CASE WHEN time_capped IN ('high', 'missing') THEN 1.0 WHEN med_time_s IS NOT NULL THEN 0.0 END", ()),
     "trial_nfp": ("CASE WHEN n_took_part >= 3 THEN nfp END", ()),
+    # E2 speed figures (varlab.figures)
+    "fig": ("fig", ()),
+    "early_fig": ("early_fig", ("sectionals",)),
+    "late_fig": ("late_fig", ("sectionals",)),
+    "lap_speed": ("lap_speed", ("sectionals",)),
+    "early_speed": ("early_speed", ("sectionals",)),
+    "allowance": ("allowance", ()),
+    "fig_trl": (_TRL_ADJ, ()),
+    "fig_any": (f"CASE WHEN race_kind = 'race' THEN fig ELSE {_TRL_ADJ} END", ()),
 }
 
 
@@ -45,7 +63,8 @@ class Decay:
     runs: float = 0.0
 
 
-DECAYS = {d.name: d for d in [Decay("hl14d", 14), Decay("hl30d", 30), Decay("hl120d", 120), Decay("hl365d", 365),
+DECAYS = {d.name: d for d in [Decay("hl14d", 14), Decay("hl30d", 30), Decay("hl60d", 60), Decay("hl120d", 120),
+                               Decay("hl365d", 365),
                                Decay("all"), Decay("hl4r", runs=4)]}
 
 
@@ -78,6 +97,7 @@ class Group:
     deltas: tuple = ()           # (key, measure, short decay, long decay) -> mean difference (delta family)
     chunks: int = 4
     since_2014: bool = False     # long careers: 'all' never fully warms up (PILOT.md)
+    counts: bool = True          # output n per key x decay (off where another group already has the same counts)
 
 
 RNR, TRK, DST, TRP, GRD = "runner_id", "venue_id", "distance_m", "start_pos", "grade_raw"
@@ -104,6 +124,26 @@ GROUPS = [
           measures=("run", "nfp", "win", "top3"), decays=("hl120d", "hl365d", "all"), since_2014=True),
     Group("ctx_trk", "context", TRK, RACE, keys=(Key("trk_dst_trp", (TRK, DST, TRP)),),
           measures=("run", "nfp", "win"), decays=("hl365d", "all"), since_2014=True),
+    # ---- E2: speed figures (meas.fig) ----
+    Group("hist_fig", "speed", RNR, RACE,
+          keys=(Key("rnr", (RNR,)), Key("rnr_trk", (RNR, TRK), "rnr"), Key("rnr_trk_dst", (RNR, TRK, DST), "rnr_trk"),
+                Key("rnr_dstb", (RNR, "dist_band"), "rnr")),
+          measures=("run", "fig", "early_fig", "late_fig", "lap_speed", "early_speed"),
+          decays=("hl30d", "hl120d", "hl365d", "all", "hl4r"),
+          sd=(("rnr", "fig", "hl120d"), ("rnr", "fig", "hl365d"), ("rnr", "lap_speed", "hl365d")),
+          deltas=tuple(("rnr", m, s, l) for m in ("fig", "lap_speed", "early_fig")
+                       for s, l in (("hl30d", "hl365d"), ("hl4r", "all"))),
+          chunks=8, counts=False),
+    Group("trial_fig", "trials", RNR, "race_kind = 'trial'",
+          keys=(Key("rnr_trf", (RNR,)),), measures=("run", "fig_trl", "early_fig"), decays=("hl60d", "hl365d", "all"),
+          counts=False),
+    Group("any_fig", "speed", RNR, "TRUE", keys=(Key("rnr_any", (RNR,)),), measures=("run", "fig_any"),
+          decays=("hl30d", "hl120d", "hl365d")),
+    Group("geo_rnr", "geometry", RNR, RACE,
+          keys=(Key("rnr_lapb", (RNR, "lap_band")), Key("rnr_hare", (RNR, "hare"))),
+          measures=("run", "nfp", "fig", "early_fig"), decays=("hl365d", "all")),
+    Group("ctx_allow", "context", TRK, RACE, keys=(Key("trk", (TRK,)),), measures=("run", "allowance"),
+          decays=("hl14d", "hl30d", "hl365d"), counts=False),
 ]
 GROUP_BY_TBL = {g.tbl: g for g in GROUPS}
 
@@ -118,6 +158,11 @@ def _ids_sql(race_ids):
         return ""
     ids = ", ".join(str(int(r)) for r in race_ids) or "NULL"
     return f" AND race_id IN ({ids})"
+
+
+def _targets_sql(events):
+    """Target rows: race entries of `events` with the race's geometry keys (geo.race)."""
+    return f"""(SELECT e.*, g.lap_band, g.dist_band, g.hare FROM {events} e LEFT JOIN geo.race g USING (race_id))"""
 
 
 def _history_sql(events, runs):
@@ -166,7 +211,8 @@ def feature_names(group, keys, meas):
     out = []
     for k in keys:
         for d in group.decays:
-            out.append((f"{k.name}__run__n__{d}", k, "run", "n", d))
+            if group.counts:
+                out.append((f"{k.name}__run__n__{d}", k, "run", "n", d))
             out += [(f"{k.name}__{m}__mean__{d}", k, m, "mean", d) for m in meas if m != "run"]
     knames, mset = {k.name for k in keys}, set(meas)
     out += [(f"{kn}__{m}__sd__{d}", None, m, "sd", d) for kn, m, d in group.sd if kn in knames and m in mset]
@@ -196,7 +242,7 @@ def compute_group(con, group, events, runs, race_ids=None, caps=frozenset(), on_
                             FROM {hist_src} WHERE {group.history} AND {group.anchor} IS NOT NULL AND {anchor} = {c}
                             ORDER BY event_seq, runner_id""")
         t = _fetch(con, f"""SELECT source, race_id, runner_id, (race_date - {DAY0})::INTEGER AS day, {k_sql}
-                            FROM {events} WHERE race_kind = 'race' AND {anchor} = {c}{_ids_sql(race_ids)}
+                            FROM {_targets_sql(events)} WHERE race_kind = 'race' AND {anchor} = {c}{_ids_sql(race_ids)}
                             ORDER BY race_id, runner_id""")
         nt = len(t["race_id"])
         if nt == 0:
@@ -264,7 +310,10 @@ SEQ_CHUNKS = 8
 LAST_K = 3
 # last-run measures (races): name -> capabilities
 LAST_MEASURES = {"nfp": (), "place": (), "time_rel": (), "early_rel": ("sectionals",), "late_rel": ("sectionals",),
-                 "pos_gain": ("sectionals",), "behind_s": (), "slow": ()}
+                 "pos_gain": ("sectionals",), "behind_s": (), "slow": (),
+                 "fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
+BEST_K = 6                                 # best / mean of the last races' figures
+BEST_MEASURES = {"fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
 # streams: name -> (history filter on the joined row, key columns); all keyed on the runner first
 SEQ_STREAMS = {
     "race": (RACE, (RNR,)), "run": ("TRUE", (RNR,)), "trial": ("race_kind = 'trial'", (RNR,)),
@@ -290,6 +339,11 @@ def seq_features(caps):
     add("lst1__same_grd", "last_run", (), "last race in today's grade")
     add("lst1__same_trp", "last_run", ("start",), "last race from today's trap")
     add("lst_any__trial", "last_run", (), "the last run of any kind was a trial")
+    for m, need in BEST_MEASURES.items():
+        add(f"best{BEST_K}__{m}", "speed", need, f"best {m} of the last {BEST_K} races")
+        add(f"mean3__{m}", "speed", need, f"mean {m} of the last 3 races (those with a value)")
+    add(f"ds__best{BEST_K}_fig", "days_since", (), f"days since the best figure of the last {BEST_K} races")
+    add("lst_trl__fig", "trials", (), "figure of the last trial, adjusted to the race scale (TRIAL_FIG_OFFSET)")
     for s in SEQ_STREAMS:
         add(f"ds__{s}", "days_since", STREAM_CAPS.get(s, ()), f"days since the last {s} run (stream {s})")
     add("gap__1_2", "delta", (), "days between the last and second-last races")
@@ -311,6 +365,7 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
                        for s, (flt, cols) in SEQ_STREAMS.items())
     k_tgt = ", ".join(f"{_key_sql(cols)} AS k_{s}" for s, (flt, cols) in SEQ_STREAMS.items())
     lm = ", ".join(f"{MEASURES[m][0] if m in MEASURES else m} AS m_{m}" for m in LAST_MEASURES)
+    lm += f", {MEASURES['fig_trl'][0]} AS m_fig_trl"
     anchor = f"coalesce(runner_id, 0) % {SEQ_CHUNKS}"
     out_ids, out_feats = [], []
     for c in range(SEQ_CHUNKS):
@@ -323,7 +378,7 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
                                    distance_m, venue_id, grade_raw, trainer_id,
                                    CASE WHEN season_status = 'Season' AND season_date < race_date
                                         THEN (race_date - season_date)::DOUBLE END AS ds_season, {k_tgt}
-                            FROM {events} WHERE race_kind = 'race' AND {anchor} = {c}{_ids_sql(race_ids)}
+                            FROM {_targets_sql(events)} WHERE race_kind = 'race' AND {anchor} = {c}{_ids_sql(race_ids)}
                             ORDER BY race_id, runner_id""")
         nt = len(t["race_id"])
         if nt == 0:
@@ -333,7 +388,7 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
         last = {}
         for s in SEQ_STREAMS:
             ev = K.stream(_num(h[f"k_{s}"]).astype(np.int64), hday, hseq, _num(t[f"k_{s}"]).astype(np.int64), tday)
-            k = LAST_K if s in ("race", "run") else 1
+            k = BEST_K if s == "race" else LAST_K if s == "run" else 1
             idx = np.empty((nt, k), np.int64)
             K.last_k(ev[0], ev[2], ev[3], k, idx)
             last[s] = idx
@@ -363,6 +418,19 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
         f["lst1__same_grd"] = flag(np.array([a is not None and a == b for a, b in zip(g_last, g_now)], bool), has)
         f["lst1__same_trp"] = flag(gather("start_pos", i1) == _num(t["start_pos"]).astype(np.float64), has)
         f["lst_any__trial"] = flag(gather("is_trial", last["run"][:, 0]) == 1, last["run"][:, 0] >= 0)
+        for m in BEST_MEASURES:
+            vals = np.column_stack([gather(f"m_{m}", last["race"][:, r]) for r in range(BEST_K)])
+            ok = ~np.isnan(vals)
+            any_ok = ok.any(1)
+            f[f"best{BEST_K}__{m}"] = np.where(any_ok, np.nanmax(np.where(ok, vals, -np.inf), 1), np.nan)
+            ok3 = ok[:, :3]
+            n3 = ok3.sum(1)
+            f[f"mean3__{m}"] = np.where(n3 > 0, np.where(ok3, vals[:, :3], 0).sum(1) / np.maximum(n3, 1), np.nan)
+            if m == "fig":
+                arg = np.argmax(np.where(ok, vals, -np.inf), 1)
+                best_idx = last["race"][np.arange(nt), arg]
+                f[f"ds__best{BEST_K}_fig"] = np.where(any_ok, tday - gather("day", best_idx), np.nan)
+        f["lst_trl__fig"] = gather("m_fig_trl", last["trial"][:, 0])
         for s in SEQ_STREAMS:
             f[f"ds__{s}"] = tday - gather("day", last[s][:, 0])
         d1, d2, d3 = (gather("day", last["race"][:, r]) for r in range(3))
@@ -399,19 +467,59 @@ def seq_catalog(caps):
             for n, fam, need, desc in out]
 
 
+# ---- race-level geometry (geo.race): the same for every runner of a race ----
+
+GEO_TBL = "ctx_geo"
+GEO_FEATURES = {
+    "geo__lap_m": ("lap_m", "lap length used (m): published or fitted (varlab.geometry)"),
+    "geo__laps": ("laps", "distance / lap"),
+    "geo__n_bends": ("n_bends::DOUBLE", "bends (published, else floor(4 x distance / lap))"),
+    "geo__x_early_m": ("x_early_m", "distance covered by the away time (distance - lap)"),
+    "geo__run_to_bend_m": ("run_to_bend_m", "published run to the first bend (m), for the distance or the track"),
+    "geo__hare_outside": ("CASE hare WHEN 'outside' THEN 1.0 WHEN 'inside' THEN 0.0 END", "outside hare (1) / inside (0)"),
+    "geo__lap_fitted": ("CASE WHEN lap_source LIKE 'fitted%' THEN 1.0 WHEN lap_source IS NOT NULL THEN 0.0 END",
+                        "the lap length is fitted from away times, not published"),
+}
+
+
+def compute_geo(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None):
+    cols = ", ".join(f"({sql})::DOUBLE AS {n}" for n, (sql, _) in GEO_FEATURES.items())
+    d = _fetch(con, f"""SELECT e.source, e.race_id, e.runner_id, {cols}
+                        FROM {events} e LEFT JOIN geo.race g USING (race_id)
+                        WHERE e.race_kind = 'race'{_ids_sql(race_ids).replace('race_id', 'e.race_id')}
+                        ORDER BY e.race_id, e.runner_id""")
+    if len(d["race_id"]) == 0:
+        return ({}, {}, []) if not on_chunk else (None, None, [])
+    ids = {k: d[k] for k in ("source", "race_id", "runner_id")}
+    feats = {n: _num(d[n]).astype(np.float64) for n in GEO_FEATURES}
+    if on_chunk:
+        on_chunk(ids, feats)
+        return None, None, []
+    return ids, feats, []
+
+
+def geo_catalog(caps):
+    return [dict(name=n, family="geometry", key="race", agg="value", description=desc)
+            for n, (_, desc) in GEO_FEATURES.items()]
+
+
 # ---- build and harness entry points ----
 
 def tables():
-    return [g.tbl for g in GROUPS] + [SEQ_TBL]
+    return [g.tbl for g in GROUPS] + [SEQ_TBL, GEO_TBL]
 
 
 def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=None):
     if tbl == SEQ_TBL:
         return compute_seq(con, events, runs, race_ids, caps, on_chunk)
+    if tbl == GEO_TBL:
+        return compute_geo(con, events, runs, race_ids, caps, on_chunk)
     return compute_group(con, GROUP_BY_TBL[tbl], events, runs, race_ids, caps, on_chunk)
 
 
 def catalog(tbl, caps):
+    if tbl == GEO_TBL:
+        return geo_catalog(caps)
     return seq_catalog(caps) if tbl == SEQ_TBL else catalog_entries(GROUP_BY_TBL[tbl], caps)
 
 

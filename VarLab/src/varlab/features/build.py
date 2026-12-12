@@ -11,7 +11,7 @@ def all_tables():
     return [(m, t) for m in FAMILY_MODULES for t in m.tables()]
 
 
-def build(con, tables=None, events="canon.event", runs="meas.run", log=print):
+def build(con, tables=None, events="canon.event", runs="meas.fig", log=print):
     caps = frozenset(canonical.supplied(con))
     source = con.execute("SELECT source FROM canon.contract").fetchone()[0]
     done = []

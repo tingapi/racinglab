@@ -60,6 +60,33 @@ The conventions every VarLab variable follows. The register of individual variab
   `trial_nfp`.
 - **Decays:** `hl14d`, `hl30d`, `hl120d`, `hl365d`, `all` (no decay), `hl4r` (half-life 4 runs of the key).
 
+## Geometry (geo.*, 2026-12-12)
+- **Away time = distance - one lap.** GBGB clocks the away time when the runners pass the finish line one lap
+  before the finish, so the last section is exactly one lap; races shorter than a lap have none. Across a track's
+  distances median away times fit t = 0.97 s + x / 17.2 m/s (error 0.07 s).
+- **Lap length** per track and geometry period (`geo.period`, `varlab.geometry`): fitted from away times (common
+  start-up curve, one offset per track x period); the published figure (DBLab G1) is used where it agrees within
+  5 m (11 tracks), else the fitted one (5 tracks differ by 10-16 m; others have no published figure). Physical
+  constants fitted once from all years (not form). Findings sent to DBLab: `docs/requests/DBLAB_GEOMETRY_FINDINGS.md`.
+- **Per race** (`geo.race`): `lap_m`, `x_early_m` (= distance - lap), `laps`, `n_bends` (published, else
+  floor(4 x distance / lap)), `dist_band` (sprint < 1 lap, standard < 1.35, middle < 1.7, stayer), `lap_band`
+  (tight < 360 m, medium < 420, big), `hare`, `run_to_bend_m` (published).
+
+## Speed figures (meas.fig, 2026-12-12; docs/PILOT.md step 2)
+- `meas.fig` = `meas.run` + geometry + pars and figures (`varlab.figures`, `cli build-figures`). Definitions in the
+  module docstring. Par per track x distance from races of the 365 days before the day (min 20; else all earlier,
+  min 5); grade adjustment per track x grade (365 days, min 20); the **day allowance** from the day's own races.
+- `fig` = 100 x par x (1 + allowance) / capped time (100 = par on a normal day); `early_fig`, `late_fig` (last
+  lap); `lap_speed` = lap / last-lap time and `early_speed` = (distance - lap) / capped away time, in m/s.
+- **As-at:** pars use days before D, the allowance day D: a figure is known from the day after and never changes
+  later (tested, synthetic and live), so the harness uses `meas.fig` cut to earlier days. Features are built from
+  `meas.fig`.
+- **Trials** get race pars and that day's race allowance (`allowance_known` false on trial-only days). Trial
+  figures run high: the next race within 28 days is lower by 0.405 (solo), 0.35 (two), 0.24 (3+), warm-up years;
+  `fig_trl` adds these (`e1.TRIAL_FIG_OFFSET`). Early figures showed no offset.
+- **Going** is not in the figure: it correlates -0.58 with the allowance (positive going = faster times), and
+  today's going may not be known before the off. Only past days' allowances are features (`ctx_allow`).
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

@@ -56,17 +56,18 @@ def record(con, tbl, entries, skipped=(), source=None, events="canon.event"):
     names = [e["name"] for e in entries]
     stats = {}
     if names:
-        sel = (f"e.race_date BETWEEN DATE '{SELECTION[0]}' AND DATE '{SELECTION[1]}'")
-        parts = []
+        # two plain columnar passes (whole table; selection-year races) instead of filtered aggregates on a join
+        allp = ", ".join(f'count("{n}")' for n in names)
+        row = con.execute(f"SELECT count(*), {allp} FROM {SCHEMA}.{tbl}").fetchone()
+        n_all, cnt = row[0], row[1:]
+        selp = ", ".join(f'count("{n}"), avg("{n}")' for n in names)
+        srow = con.execute(f"""SELECT count(*), {selp} FROM {SCHEMA}.{tbl} f WHERE race_id IN
+                               (SELECT DISTINCT race_id FROM {events} WHERE race_date BETWEEN DATE '{SELECTION[0]}'
+                                AND DATE '{SELECTION[1]}')""").fetchone()
+        n_sel = srow[0]
         for i, n in enumerate(names):
-            parts.append(f'count(f."{n}") AS c{i}, count(f."{n}") FILTER (WHERE {sel}) AS s{i}, '
-                         f'avg(f."{n}") FILTER (WHERE {sel}) AS m{i}')
-        row = con.execute(f"""SELECT count(*), count(*) FILTER (WHERE {sel}), {', '.join(parts)}
-                              FROM {SCHEMA}.{tbl} f JOIN {events} e USING (race_id, runner_id)""").fetchone()
-        n_all, n_sel = row[0], row[1]
-        for i, n in enumerate(names):
-            c, s, m = row[2 + 3 * i: 5 + 3 * i]
-            stats[n] = (n_all, c / n_all if n_all else None, s / n_sel if n_sel else None, m)
+            s, m = srow[1 + 2 * i], srow[2 + 2 * i]
+            stats[n] = (n_all, cnt[i] / n_all if n_all else None, s / n_sel if n_sel else None, m)
     now = dt.datetime.now()
     con.executemany(f"INSERT INTO {SCHEMA}.catalog VALUES ({', '.join('?' * 15)})", [
         (e["name"], e["family"], tbl, e.get("key"), e.get("measure"), e.get("agg"), e.get("decay"),

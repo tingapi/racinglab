@@ -1,5 +1,24 @@
 # Status
 
+**2026-12-12: pilot step 2 done: geometry, speed figures, 164 more features (547 in all).**
+- **Geometry** (`varlab.geometry`, `geo.*`): the away time covers distance - one lap (so the last section is one
+  lap); lap length per track x period fitted from away times (t = 0.97 s + x / 17.2 m/s), published lap used where
+  it agrees within 5 m (11 tracks), fitted elsewhere (5 published laps differ by 10-16 m). Findings for DBLab:
+  `docs/requests/DBLAB_GEOMETRY_FINDINGS.md` (incl. the G2 QA rule for two-lap races, going sign).
+- **Figures** (`varlab.figures`, `meas.fig`, 4.8M runs, 48 s): as-at pars (365 days), grade adjustment, day
+  allowance; `fig`, `early_fig`, `late_fig`, `lap_speed`, `early_speed`. Winners' median fig 101.2 in every year.
+  Trial offsets (warm-up): -0.405 / -0.35 / -0.24 by field size 1 / 2 / 3+. Going kept out of the figure.
+- **Features** (feat.*): `hist_fig` 109, `seq_rnr` +17 (64), `geo_rnr` 16, `ctx_geo` 7, `trial_fig` 6, `any_fig`
+  6, `ctx_allow` 3. Build: figures 100 s, features 467 s (catalog step rewritten: 282 s -> 13 s).
+- **Screen** (2017-2019): best `rnr_any__fig_any__mean__hl30d` 0.0372 nats / race (step 1's best 0.0204); figure
+  features hold the top 27; trials added to races beat races alone; runner x lap band 0.022. Early and last-lap
+  figures are weak alone (0.007, 0.001-0.003): expected to work through race shape (step 4); `best6__lap_speed`
+  near 0, to check for outliers. Race-level features (geometry, allowance) score 0 alone, as they must in a
+  within-race model: they are for interactions. `outputs/reports/screen_e2.csv`.
+- **Tests:** 98, all pass (figures never change when later days arrive: synthetic and live).
+
+**Next:** pilot step 3: E3 comments (token list to show the human first), run style, trouble.
+
 **2026-12-12: pilot step 1 done: E1 aggregate engine, feature store, catalog, 383 features.**
 - DBLab build 33 (contract 2.1) passes the contract check (B6 fixed); rebuilt through the CLI: `canon.event`
   4,971,324 entries, `meas.run` 4,825,442 runs, `feat.*` 4,068,103 race entries x 383 features in 7 tables

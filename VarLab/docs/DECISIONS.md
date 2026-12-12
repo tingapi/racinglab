@@ -45,3 +45,7 @@ One dated line per decision, newest last.
 - 2026-12-12: Pilot of about 900 features across all families (`docs/PILOT.md`). Trials are a separate run type,
   never in race placing features. History from 2014; warm-up 2014-2016; selection years 2017-2019; 2020 on left for
   ModelLab (the human).
+- 2026-12-12: Geometry: away time = distance - one lap (found in the data); lap length fitted from away times, the
+  published lap used where within 5 m; fitted laps are track constants from all years (not form). Figures: as-at
+  365-day pars, day allowance from the day's races, trial offsets from the warm-up years; going left out of the
+  figure and today's going not used as a feature (may not be known before the off).
