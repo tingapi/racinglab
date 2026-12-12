@@ -12,37 +12,39 @@ The harness computes a variable function twice for each target race:
 Both must give identical values. A difference means the function used something it may not see.
 
 A variable function has the signature  fn(con, inputs, target_race_ids) -> rows, where `inputs` is an
-Inputs record of table/view names and rows is a list of tuples starting with (race_id, dog_id, ...) for the
+Inputs record of table/view names and rows is a list of tuples starting with (race_id, runner_id, ...) for the
 runners of the target races. The function must do its own filtering (e.g. h.race_date < t.race_date);
 the harness only checks that it did.
 """
 from dataclasses import dataclass
 
-from . import market
-
-# Columns only known after the off (blanked for the target race in the truncated history).
-# SP is included: it is set at the off, so it must not feed a variable of the same race.
-RESULT_COLUMNS = [
-    "race_status", "n_ran", "win_margin_lengths",
-    "status", "position", "dead_heat", "sp_decimal", "sp_flag", "is_fav", "market_pos", "market_cnt",
-    "btn_lengths", "btn_code", "cum_btn_lengths", "run_time", "adj_time", "sectional",
-    "comment_raw", "prize_won",
-]
+from . import canonical, market
 
 
 @dataclass(frozen=True)
 class Inputs:
-    """Names of what a variable function may read. events: base.event-like table; price / market / exacta /
-    race: exchange views (varlab.market)."""
+    """Names of what a variable function may read. events: a canon.event-like table; price / market / exacta /
+    race: exchange views (varlab.market), or None when the source has no 'exchange' capability."""
     events: str
-    price: str
-    market: str
-    exacta: str
-    race: str
+    price: str | None = None
+    market: str | None = None
+    exacta: str | None = None
+    race: str | None = None
+
+
+def has_exchange(con, events):
+    """True if the source of `events` (schema.table) declares the 'exchange' capability (canon.capabilities)."""
+    schema = events.split(".")[0] if "." in events else "canon"
+    if not con.execute("SELECT count(*) FROM duckdb_tables() WHERE schema_name = ? AND table_name = 'capabilities'",
+                       [schema]).fetchone()[0]:
+        return False
+    return "exchange" in canonical.supplied(con, schema)
 
 
 def full_inputs(con, events):
     """Everything: the 'full' side of the harness (and never what a feature is built from)."""
+    if not has_exchange(con, events):
+        return Inputs(events)
     return Inputs(events, **market.full(con, prefix="asat_full"))
 
 
@@ -52,7 +54,8 @@ def truncated_history(con, events, race_id, out="asat_hist"):
     if day is None:
         raise ValueError(f"race {race_id} not in {events}")
     cols = [r[0] for r in con.execute(f"DESCRIBE {events}").fetchall()]
-    blank = ", ".join(f"NULL AS {c}" if c in RESULT_COLUMNS else c for c in cols)
+    results = set(canonical.result_columns(con, events))
+    blank = ", ".join(f"NULL AS {c}" if c in results else c for c in cols)
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE {out} AS
         SELECT * FROM {events} WHERE race_date < DATE '{day.isoformat()}'
@@ -64,6 +67,8 @@ def truncated_history(con, events, race_id, out="asat_hist"):
 def truncated_inputs(con, events, race_id, lead_s=None):
     """What a variable for race_id at decision lead lead_s (None: no current-race market) may see."""
     hist, day = truncated_history(con, events, race_id)
+    if not has_exchange(con, events):
+        return Inputs(hist)
     return Inputs(hist, **market.as_at(con, day, lead_s, [race_id], prefix="asat_trunc"))
 
 
@@ -72,6 +77,8 @@ def check(con, fn, events, race_ids, lead_s=None):
     (race_id, full_rows, truncated_rows); empty means the variable is as-at clean at lead lead_s."""
     if lead_s is not None:
         market.allowed_points(lead_s)  # rejects a lead that is not a snapshot point
+        if not has_exchange(con, events):
+            raise ValueError(f"lead {lead_s} s given, but the source of {events} has no exchange market")
     full = full_inputs(con, events)
     bad = []
     for rid in race_ids:

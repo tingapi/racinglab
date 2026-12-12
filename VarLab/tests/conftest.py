@@ -1,10 +1,11 @@
-"""Test helpers: a tiny synthetic DBLab-like source database with the model.* columns VarLab reads."""
+"""Test helpers: a tiny synthetic DBLab-like source (model.* columns VarLab reads) and a synthetic trots-like second
+source with its own schema and adapter, so no feature quietly depends on greyhound columns."""
 import datetime as dt
 
 import duckdb
 import pytest
 
-from varlab import config, contract, source
+from varlab import canonical, config, contract, source, sources
 
 D = dt.date(2025, 6, 1)
 
@@ -100,3 +101,93 @@ def synthetic(tmp_path):
     con = source.connect(varlab_db=tmp_path / "vl.duckdb", src_db=src, retries=0)
     yield con
     con.close()
+
+
+def build_gbgb(con, table="canon.event", before_ts=None):
+    """canon.event from the synthetic DBLab source (contract check skipped: tests check it separately)."""
+    return canonical.build(con, sources.get("dblab_gbgb"), table=table, before_ts=before_ts, check=False,
+                           log=lambda *a: None)
+
+
+# ---- synthetic second source: trots-like, its own schema (src.trot.*) ----
+# Barrier rows and posts instead of traps, a driver, distance handicaps, no comments, sectionals, weights or SP.
+TROTS_SCHEMA = """
+CREATE SCHEMA trot;
+CREATE TABLE trot.meeting (meet_id INTEGER, meet_date DATE, venue_code INTEGER);
+CREATE TABLE trot.race (race_key VARCHAR, race_num BIGINT, meet_id INTEGER, race_no INTEGER, start_utc TIMESTAMP,
+                        start_local TIMESTAMP, dist_m INTEGER, cls VARCHAR, qualifier BOOLEAN, abandoned BOOLEAN);
+CREATE TABLE trot.starter (race_key VARCHAR, horse BIGINT, barrier_row INTEGER, post INTEGER, hcp_m INTEGER,
+                           driver INTEGER, trainer INTEGER, sire INTEGER, dam INTEGER, sex VARCHAR, foaled DATE,
+                           scratched BOOLEAN, place INTEGER, galloped BOOLEAN, time_s DOUBLE, margin_l DOUBLE,
+                           build INTEGER);
+"""
+
+TROTS_SQL = """
+SELECT 'synthetic_trots' AS source, {build_id}::BIGINT AS src_build_id,
+       coalesce(r.start_utc, m.meet_date::TIMESTAMP) AS event_ts, FALSE AS event_ts_estimated,
+       m.meet_id::BIGINT AS meeting_id, r.race_num AS race_id, m.meet_date AS race_date, r.race_no,
+       r.start_utc AS off_utc, r.start_local AS off_local, m.venue_code::BIGINT AS venue_id,
+       CASE WHEN r.qualifier THEN 'trial' ELSE 'race' END AS race_kind,
+       CASE WHEN r.abandoned THEN 'void' ELSE 'resulted' END AS race_status,
+       r.dist_m::DOUBLE AS distance_m, r.cls AS grade_raw, 'flat' AS obstacle,
+       bool_or(s.hcp_m > 0) OVER (PARTITION BY r.race_key) AS handicap,
+       NULL::VARCHAR AS going_raw, NULL::DOUBLE AS going_value,
+       count(*) OVER (PARTITION BY r.race_key)::INTEGER AS n_declared,
+       count(*) FILTER (WHERE NOT s.scratched) OVER (PARTITION BY r.race_key)::INTEGER AS n_ran,
+       NULL::DOUBLE AS prize_1st, NULL::DOUBLE AS prize_total,
+       s.horse AS runner_id,
+       CASE WHEN s.scratched THEN 'non_runner' WHEN r.abandoned THEN 'void'
+            WHEN s.place IS NULL THEN 'dnf' ELSE 'ran' END AS entry_status,
+       s.place AS finish_pos, FALSE AS dead_heat, NULL::DOUBLE AS lengths_behind_prev,
+       s.margin_l AS lengths_behind_winner, NULL::DOUBLE AS win_margin_lengths, s.time_s AS finish_time_s,
+       NULL::DOUBLE AS prize_won,
+       s.post AS start_pos, s.barrier_row AS start_row, s.hcp_m::VARCHAR AS start_handicap_raw,
+       NULL::DOUBLE AS early_time_s, NULL::VARCHAR AS comment_raw, NULL::DOUBLE AS weight_kg,
+       s.sex, NULL::VARCHAR AS colour, date_trunc('month', s.foaled)::DATE AS born_month, NULL::VARCHAR AS origin,
+       NULL::VARCHAR AS season_status, NULL::DATE AS season_date,
+       s.trainer::BIGINT AS trainer_id, NULL::BIGINT AS owner_id, NULL::BIGINT AS breeder_id,
+       NULL::BIGINT AS jockey_id, s.driver::BIGINT AS driver_id, s.sire::BIGINT AS sire_id, s.dam::BIGINT AS dam_id,
+       NULL::DOUBLE AS sp_decimal, NULL::BOOLEAN AS sp_fav, NULL::INTEGER AS sp_rank, NULL::INTEGER AS sp_n,
+       s.galloped AS x_galloped
+FROM src.trot.starter s JOIN src.trot.race r USING (race_key) JOIN src.trot.meeting m USING (meet_id)
+"""
+
+TROTS = canonical.Adapter(
+    name="synthetic_trots",
+    sql=TROTS_SQL,
+    capabilities={"start": "post + barrier row; distance handicap in metres", "runner_state": "sex, foaled",
+                  "conn.trainer": "", "conn.driver": "", "conn.sire": "", "conn.dam": ""},
+    build_id=lambda con: con.execute("SELECT max(build) FROM src.trot.starter").fetchone()[0],
+)
+sources.register(TROTS)
+
+
+def _utc(day, hhmm):
+    h, m = map(int, hhmm.split(":"))
+    return dt.datetime.combine(day, dt.time(h, m))
+
+
+@pytest.fixture
+def trots(tmp_path):
+    """Trots source: day D a qualifier (no start time) and two races; day D+1 one race. Horses 11-14."""
+    path = tmp_path / "trots.duckdb"
+    con = duckdb.connect(str(path))
+    con.execute(TROTS_SCHEMA)
+    con.execute("INSERT INTO trot.meeting VALUES (1, ?, 7), (2, ?, 7)", [D, D + dt.timedelta(days=1)])
+    d1 = D + dt.timedelta(days=1)
+    con.executemany("INSERT INTO trot.race VALUES (?, ?, ?, ?, ?, ?, 2100, 'C1', ?, FALSE)", [
+        ("Q1", 901, 1, 1, None, None, True),
+        ("R1", 902, 1, 2, _utc(D, "18:00"), _utc(D, "19:00"), False),
+        ("R2", 903, 1, 3, _utc(D, "18:30"), _utc(D, "19:30"), False),
+        ("R3", 904, 2, 1, _utc(d1, "18:00"), _utc(d1, "19:00"), False)])
+    starters = [  # race, horse, row, post, hcp, driver, place, time
+        ("Q1", 11, 1, 1, 0, 51, 1, 150.0), ("Q1", 12, 1, 2, 0, 52, 2, 151.0),
+        ("R1", 11, 1, 1, 0, 51, 2, 149.0), ("R1", 12, 1, 2, 0, 52, 1, 148.5), ("R1", 13, 2, 1, 20, 53, 3, 150.5),
+        ("R2", 14, 1, 1, 0, 51, 1, 149.5), ("R2", 13, 1, 2, 0, 53, None, None),
+        ("R3", 11, 1, 1, 0, 51, 1, 148.0), ("R3", 12, 2, 1, 20, 52, 2, 148.2), ("R3", 14, 1, 3, 0, 53, 3, 149.0)]
+    con.executemany("INSERT INTO trot.starter VALUES (?, ?, ?, ?, ?, ?, 1, 3, 4, 'g', DATE '2019-10-15', FALSE, "
+                    "?, FALSE, ?, NULL, 5)", starters)
+    con.close()
+    vl = source.connect(varlab_db=tmp_path / "vl_trots.duckdb", src_db=path, retries=0)
+    yield vl
+    vl.close()

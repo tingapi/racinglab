@@ -8,12 +8,13 @@ The conventions every VarLab variable follows. The register of individual variab
 - **Contract:** `varlab.contract.check` runs first. It checks that the `model.contract` major version is supported, that the columns VarLab reads (`contract.EXPECTED`) exist with the expected types, and the DATA_NOTES rules VarLab relies on (`contract.RULES`). It stops on any failure.
 - **Timing:** DBLab's update runs at 06:00 and locks the database while it runs. VarLab retries, then stops with a message.
 
-## base.event
-- **One row per runner,** built from `model.run` joined to `model.race`. Values pass through unchanged.
-- **Added columns:**
-  - `event_ts`, `event_seq`, `event_ts_estimated` (ordering, see below);
-  - `src_build_id`, the DBLab build it came from.
-- **Every variable starts from this table.**
+## canon.event
+- **One row per entry,** in the canonical schema (`docs/CANONICAL.md`), built by a source adapter; for GBGB from
+  `model.run` joined to `model.race`, values passed through under canonical names (`runner_id` = `dog_id`,
+  `venue_id` = `track_id`, `start_pos` = `trap` …).
+- **Added columns:** `event_ts`, `event_seq`, `event_ts_estimated` (ordering, see below); `src_build_id`, the build it
+  came from; `source`.
+- **Every variable starts from this table** and reads canonical columns only, never `x_*` extras.
 
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
@@ -27,7 +28,7 @@ A variable for a run in race R on day D, built for a **decision lead** L (second
 Results of R itself (position, times, distances, SP, comments, prize) never feed R's variables (`asat.RESULT_COLUMNS`).
 SP is set at the off, so it can be a model target or baseline but never an input for the same race.
 
-### Ordering within base.event
+### Ordering within canon.event
 `event_seq` and `event_ts` order the events, but they no longer define "earlier" (rule 1 uses `race_date`).
 - `event_seq` is the dense rank of (`event_ts`, `race_id`); every runner in a race shares one value.
 - **`event_ts`:**
@@ -53,7 +54,7 @@ SP is set at the off, so it can be a model target or baseline but never an input
   `race_bf.bf_off_basis = 'suspended'` (B8).
 - **Functions:** `market.as_at(con, day, lead_s, race_ids)` gives what a variable may see (past + current up to L);
   `current_race`, `past` and `full` (harness only) are the parts.
-- **`base.market_<point>`** (`varlab.cli build-market --lead 60`): one row per runner (races only) with the current
+- **`canon.market_<point>`** (`varlab.cli build-market --lead 60`): one row per runner (races only) with the current
   race's market exactly at lead L: Betfair win and place best back/lay with volumes, Betdaq win best back/lay, the
   Betfair win market's matched total, `bf_name_ok`. NULL where not priced: missing is not drifting (B7).
 - **Known limits:**
@@ -62,14 +63,14 @@ SP is set at the off, so it can be a model target or baseline but never an input
   - A past day's prices are only as complete as DBLab's last `update --mode all` (B5).
 
 ## Testing every variable
-- **Harness:** `varlab.asat.check(con, fn, "base.event", race_ids, lead_s=None)` computes the variable twice for
+- **Harness:** `varlab.asat.check(con, fn, "canon.event", race_ids, lead_s=None)` computes the variable twice for
   each target race:
   - from everything (all events, all market rows, including day D and R's later snapshots);
   - from what the rules allow: events of earlier days plus R's runners with results blanked, past market rows, and
     R's own market up to `lead_s` (none when `lead_s` is None).
 
   Any difference is a leak.
-- **Function signature:** `fn(con, inputs, race_ids) -> rows`, each row starting `(race_id, dog_id, ...)`.
+- **Function signature:** `fn(con, inputs, race_ids) -> rows`, each row starting `(race_id, runner_id, ...)`.
   `inputs` (`asat.Inputs`) names the tables to read: `events`, `price`, `market`, `exacta`, `race`. The function
   applies the rules itself (e.g. `h.race_date < t.race_date`); the harness checks it did.
 - **Required:** every variable gets a harness test on synthetic data and on live dates, at each lead it is built for.

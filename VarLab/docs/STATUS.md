@@ -1,5 +1,19 @@
 # Status
 
+**2026-12-12: P1 started; step P1a done (canonical schema + adapters).**
+- `canon.event` (canonical schema v0.1, `docs/CANONICAL.md`) replaces `base.event`: role-tagged connections,
+  capability groups (`canon.capabilities`), `canon.contract`; source extras `x_*`. `dblab_gbgb` adapter
+  (`sources/dblab_gbgb/adapter.sql`, the old `base.sql`); synthetic trots source in `tests/conftest.py`.
+- Harness: blanks canonical results and every `x_*` for the target race; gives no market inputs to a source without
+  the `exchange` capability, and rejects a lead there. Fixed: `before_ts` ranked `event_seq` after filtering.
+- Live (built bypassing the B6 check, build 32): `canon.event` 4,970,374 entries, 1,244,145 races, 24 s; the
+  synthetic trots source builds through the same path; `canon.market_m060` 0 runners missing.
+- Tests: 47; 46 pass, `test_live_dblab_contract` fails until DBLab's 06:00 build applies the B6 fix.
+- Seen for DBLab: about 60 races with |going| > 2 s, two clear typos (`going_raw` 1916, 51432).
+
+**Next (P1b):** run-measures layer (NFP, capped time, speed, lengths, early / late pace) on the engine, store and
+catalog; agree the details with the human first.
+
 **2026-12-11 (later): feature framework recorded** in `docs/FEATURE_FRAMEWORK.md` from the human's primer
 (dimensions, families, attributes, principles; open questions listed there). Agreed since: half-lives, finish-time bound, cross selection
 (2a). Sent to DBLab: `docs/requests/DBLAB_TRACK_GEOMETRY.md`. Next: agree the build order (section 5), approve P1. Still no variable code.

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from varlab import base, config, market
-from conftest import D, D1
+from varlab import config, market
+from conftest import D, D1, build_gbgb
 
 
 def _rows(con, view, cols="race_id, dog_id, point, loop_secs"):
@@ -46,11 +46,11 @@ def test_as_at_is_earlier_days_plus_current_race(synthetic):
 
 
 def test_runner_snapshot(synthetic):
-    base.build(synthetic, log=lambda *a: None)
+    build_gbgb(synthetic)
     t = market.runner_snapshot(synthetic, 60, log=lambda *a: None)
-    assert t == "base.market_m060"
-    rows = synthetic.execute(f"""SELECT race_id, dog_id, bf_win_back0, bf_win_matched, bf_win_loop_secs
-                                FROM {t} ORDER BY race_id, dog_id""").fetchall()
+    assert t == "canon.market_m060"
+    rows = synthetic.execute(f"""SELECT race_id, runner_id, bf_win_back0, bf_win_matched, bf_win_loop_secs
+                                FROM {t} ORDER BY race_id, runner_id""").fetchall()
     assert (5, 1, 4.0, 100.0, 60) in rows and (5, 3, 2.0, 100.0, 60) in rows
     assert (2, 3, 6.5, None, 60) in rows and (2, 1, None, None, None) in rows  # race 2 dog 1: 'off' only
     assert all(r[0] != 1 for r in rows)  # trials have no market rows

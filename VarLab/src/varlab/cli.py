@@ -1,14 +1,14 @@
 """VarLab command line.
 
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
-    python -m varlab.cli build-base   # check, then build base.event in outputs/varlab.duckdb
-    python -m varlab.cli build-market --lead 60   # check, then base.market_m060 (needs base.event) + coverage
+    python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
+    python -m varlab.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
 """
 import argparse
 import sys
 import time
 
-from . import base, config, contract, market, source
+from . import canonical, config, contract, market, source, sources
 
 
 def main(argv=None):
@@ -17,9 +17,9 @@ def main(argv=None):
     p.add_argument("--db", default=None, help=f"VarLab database (default {config.VARLAB_DB})")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="check DBLab's model.* contract and the DATA_NOTES rules VarLab relies on")
-    sub.add_parser("build-base", help="check, then build base.event (one row per runner)")
-    bm = sub.add_parser("build-market", help="check, then build base.market_<point>: each runner's exchange "
-                                             "prices at a decision lead (needs base.event)")
+    sub.add_parser("build-canon", help="check, then build canon.event (canonical schema, one row per entry)")
+    bm = sub.add_parser("build-market", help="check, then build canon.market_<point>: each runner's exchange "
+                                             "prices at a decision lead (needs canon.event)")
     bm.add_argument("--lead", type=int, default=60,
                     help=f"seconds before the advertised off, one of {sorted(config.BF_POINTS.values())}")
     a = p.parse_args(argv)
@@ -31,12 +31,12 @@ def main(argv=None):
         return 2
     try:
         try:
-            info = contract.check(con)
+            contract.check(con)
         except contract.ContractError as e:
             print(f"ERROR: {e}")
             return 3
-        if a.cmd == "build-base":
-            base.build(con, build_id=info["build_id"])
+        if a.cmd == "build-canon":
+            canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
         elif a.cmd == "build-market":
             table = market.runner_snapshot(con, a.lead)
             print("year  runners  %bf_win  %bf_place  %bd_win")

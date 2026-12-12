@@ -1,6 +1,7 @@
 """Exchange market data (DATA_NOTES B5-B8) under VarLab's two as-at rules (docs/VARIABLE_NOTES.md).
 
 This is the only module that reads DBLab's exchange views (src.model.bf_*); contract.py only checks them.
+It is part of the dblab_gbgb source's 'exchange' capability: runners join on canon.event.runner_id = dog_id.
 
 1. Past races: every point (including 'off') of races with race_date < the target race's date.
    Nothing from the same day.
@@ -91,7 +92,7 @@ WITH p AS (
     SELECT race_id, matched FROM src.model.bf_market
     WHERE exchange = 'BF' AND market = 'WIN' AND point = '{point}' AND {cur}
 )
-SELECT e.race_id, e.dog_id, e.race_date, e.trap, '{point}' AS point, {lead}::INTEGER AS lead_s,
+SELECT e.race_id, e.runner_id, e.race_date, e.start_pos AS trap, '{point}' AS point, {lead}::INTEGER AS lead_s,
        w.back0 AS bf_win_back0, w.back0_vol AS bf_win_back0_vol, w.lay0 AS bf_win_lay0, w.lay0_vol AS bf_win_lay0_vol,
        w.loop_secs AS bf_win_loop_secs, w.name_ok AS bf_name_ok,
        pl.back0 AS bf_place_back0, pl.back0_vol AS bf_place_back0_vol,
@@ -99,12 +100,12 @@ SELECT e.race_id, e.dog_id, e.race_date, e.trap, '{point}' AS point, {lead}::INT
        bd.back0 AS bd_win_back0, bd.lay0 AS bd_win_lay0,
        m.matched AS bf_win_matched
 FROM {events} e
-LEFT JOIN p w  ON w.race_id = e.race_id AND w.dog_id = e.dog_id AND w.exchange = 'BF' AND w.market = 'WIN'
-LEFT JOIN p pl ON pl.race_id = e.race_id AND pl.dog_id = e.dog_id AND pl.exchange = 'BF' AND pl.market = 'PLACE'
-LEFT JOIN p bd ON bd.race_id = e.race_id AND bd.dog_id = e.dog_id AND bd.exchange = 'BD' AND bd.market = 'WIN'
+LEFT JOIN p w  ON w.race_id = e.race_id AND w.dog_id = e.runner_id AND w.exchange = 'BF' AND w.market = 'WIN'
+LEFT JOIN p pl ON pl.race_id = e.race_id AND pl.dog_id = e.runner_id AND pl.exchange = 'BF' AND pl.market = 'PLACE'
+LEFT JOIN p bd ON bd.race_id = e.race_id AND bd.dog_id = e.runner_id AND bd.exchange = 'BD' AND bd.market = 'WIN'
 LEFT JOIN m ON m.race_id = e.race_id
 WHERE e.race_kind = 'race'
-ORDER BY e.event_seq, e.trap
+ORDER BY e.event_seq, e.start_pos
 """
 
 
@@ -114,13 +115,13 @@ def point_at(lead_s):
     return next(p for p, s in config.BF_POINTS.items() if s == lead_s)
 
 
-def runner_snapshot(con, lead_s, table=None, events="base.event", log=print):
-    """Table (default base.market_<point>): one row per runner of `events` (races only) with the current race's
+def runner_snapshot(con, lead_s, table=None, events="canon.event", log=print):
+    """Table (default canon.market_<point>): one row per runner of `events` (races only) with the current race's
     market exactly at decision lead `lead_s`: BF win and place best back/lay with volumes, Betdaq win best
     back/lay, the BF win market's matched total, and name_ok. NULL where not priced (DATA_NOTES B7: missing is
     not drifting)."""
     point = point_at(lead_s)
-    table = table or f"base.market_{point}"
+    table = table or f"canon.market_{point}"
     con.execute("CREATE SCHEMA IF NOT EXISTS " + table.split(".")[0])
     con.execute(SNAPSHOT_SQL.format(table=table, point=point, lead=int(lead_s), events=events,
                                     cur=current_filter(lead_s)))

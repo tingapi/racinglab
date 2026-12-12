@@ -37,3 +37,6 @@ One dated line per decision, newest last.
   `docs/requests/DBLAB_TRACK_GEOMETRY.md`, with a question on GBGB bend positions.
 - 2026-12-12: P1 approved (the human): canonical schema, `dblab_gbgb` adapter, synthetic second source, engine,
   store and catalog, then families in the order of FEATURE_FRAMEWORK section 5, each family agreed before it is built.
+- 2026-12-12: Canonical schema v0.1 (`docs/CANONICAL.md`): one wide `canon.event` row per entry; optional capability
+  groups whose columns are NULL when not supplied; connections as role columns; source extras `x_*`, never read by
+  features. Replaces `base.event`. Key `(source, race_id, runner_id)`.
