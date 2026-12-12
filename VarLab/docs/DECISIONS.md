@@ -52,3 +52,6 @@ One dated line per decision, newest last.
 - 2026-12-12: Comments: the Valley Greyhounds / Towcester key (web fetch approved by the human) plus data variants;
   "x/y" = between bends x and y; (HT) = hand-timed (never a clean figure); (Handslip) = hand-slipped solo trial, left
   out of trial figures. Figures qualified by comments (the human's principle): clean, clean-race and traffic figures.
+- 2026-12-12: Field-relative features use all declared runners of today's race and their stored as-at features; match-up
+  uses opponents' ratings as at the meeting (the 'improves later' effect is left to the step 5 global ratings). Each step
+  is screened three ways: alone, added to the figure base, added to SP + figure base (SP a benchmark only).

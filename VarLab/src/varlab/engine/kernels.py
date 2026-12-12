@@ -47,7 +47,7 @@ def decayed(ev_key, ev_day, ev_kind, ev_idx, hvals, hl_days, hl_runs, prior, k, 
                     w = W[j, c] * f
                     x = X[j, c] * f
                     out_w[i, j, c] = w
-                    out_mean[i, j, c] = (x + k * prior[i, j, c]) / (w + k)
+                    out_mean[i, j, c] = (x + k * prior[i, j, c]) / (w + k) if w + k > 0.0 else np.nan
                     if w >= 2.0:
                         mu = x / w
                         v = X2[j, c] * f / w - mu * mu

@@ -95,6 +95,16 @@ The conventions every VarLab variable follows. The register of individual variab
 - Signal: `report.screen_set` fits several features jointly; comment features mostly add value jointly (with the
   figure), not alone.
 
+## Field-relative features (feat.shp, h2h, mup; 2026-12-12; docs/PILOT.md step 4)
+- `varlab.features.e4`. Today's field = all declared runners of the race (entry status is a result: a withdrawal
+  after declaration cannot be removed as-at). Inputs about today's runners are their stored as-at features (feat.*),
+  combined within the race; the harness checks nothing else of today's race is read.
+- Past pairs: runners that took part in the same past race (races only); `beat` = higher NFP. Head to head: key
+  (me, opponent) over today's opponents, aggregated per runner. Match-up: key me over all past opponents, with the
+  opponent's as-at figure rating at the meeting (`rnr__fig__mean__hl4r`).
+- Crossing risk: for adjacent occupied traps (inside a, outside b): max(0, line_a - line_b) x exp(-|ep_a - ep_b| / 2)
+  / trap gap; a runner's risk is the sum over its two neighbours. Line 0 rails .. 2 wide; ep = early figure.
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

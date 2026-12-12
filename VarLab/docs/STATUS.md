@@ -1,5 +1,24 @@
 # Status
 
+**2026-12-12: pilot step 4 done: race shape, head to head, match-up; 46 more features (735).**
+- **Today's field** = all declared runners (a later withdrawal is a result, so not removable as-at); their inputs are
+  stored as-at features. **Past opponents:** pairs of runners in the same past race, with who beat whom, NFP and
+  figure differences, and each one's as-at figure rating at the time.
+- `feat.shp` 18 (early-pace rank / gap, faster dogs inside and outside, line vs draw, neighbours' line / pace / slow
+  break, crossing risk and its interaction with traffic loss and early trouble, figure rank / gap in the field),
+  `feat.h2h` 10 (past meetings with today's opponents; single-runner races have no row), `feat.mup` 18 (ratings of
+  opponents faced, beaten, beaten by; beat-a-better-dog share; rating edge). Build 387 s (`shp` 273 s: Python
+  loops per race, to vectorise).
+- **Screen** (2017-2019; `report.three_way`: alone / added to the figure base / added to SP + figure base):
+  race shape 0.040 / +0.010 / +0.0015; head to head 0.013 / +0.006 / +0.0003; match-up 0.035 / +0.020 / +0.0029;
+  steps 3 + 4 together 0.060 / +0.033 / +0.0047. SP alone 0.1373, SP + figures 0.1399, SP + figures + steps 3-4
+  0.1446. In-sample optimism with ~50 coefficients over 176k races is about 0.0001 nats.
+- `report.clogit` made robust (step halving, tiny ridge, drops columns with no within-race variation): an earlier
+  fit had not converged (a race-level column made the Hessian singular).
+- **Tests:** 133 (132 pass, 1 live skip at times); a leaky race-shape input (today's finish) is caught.
+
+**Next:** pilot step 5: E5 ratings (sequential Elo / Glicko with uncertainty; Massey; run-rating least squares).
+
 **2026-12-12: pilot step 3 done: comments, run style, trouble, comment-qualified figures; 142 more features (689).**
 - **Vocabulary** from the Valley Greyhounds / Towcester key (fetched with the human's approval) plus data variants
   (`docs/COMMENTS.md`). "x/y" = between bends x and y (key; data: 1/4 and 3/4 vanish in 2-bend sprints). (HT) =
