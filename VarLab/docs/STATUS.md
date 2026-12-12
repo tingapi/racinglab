@@ -1,5 +1,18 @@
 # Status
 
+**2026-12-12: P1b step 1 done: run-measures layer** (`varlab.measures`, `meas.run`).
+- One row per run that took part in a resulted race: place, NFP, capped time, speed, behind, early / late pace,
+  early rank, places gained. Bounds as agreed (finish [0.9, 1.015], early [0.9, 1.025] x race medians).
+- Harness: `asat.check(..., runs="meas.run")` gives features the measures of earlier days; tested exact because each
+  measure depends only on its own race.
+- Live: 4,824,541 runs in 17 s; NFP within ±0.5 everywhere; in races 6.7% of times capped high, 1.2% no time,
+  7.3% of early times capped. Found and handled: 59 races whose published positions skip a number.
+- Tests: 56; 55 pass (the live contract test waits for DBLab's B6 fix).
+- Seen for DBLab: 59 races with skipped positions (e.g. 1,2,3,5,6 with five finishers).
+
+**Next:** agree the aggregate generator (historic, days since, last run, delta) with the human, then build the engine,
+store and catalog around it.
+
 **2026-12-12: P1 started; step P1a done (canonical schema + adapters).**
 - `canon.event` (canonical schema v0.1, `docs/CANONICAL.md`) replaces `base.event`: role-tagged connections,
   capability groups (`canon.capabilities`), `canon.contract`; source extras `x_*`. `dblab_gbgb` adapter

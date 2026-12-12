@@ -16,6 +16,20 @@ The conventions every VarLab variable follows. The register of individual variab
   came from; `source`.
 - **Every variable starts from this table** and reads canonical columns only, never `x_*` extras.
 
+## meas.run: run measures (2026-12-12)
+- **One row per run that took part** (`ran`, `dnf`, `disqualified`) in a resulted race, trials included
+  (`varlab.measures`, `cli build-measures`). Canonical columns only. The bounded per-run measures every family
+  aggregates: `place`, `nfp`, `cap_time_s`, `time_rel`, `time_capped`, `speed_mps`, `raw_speed_mps`, `behind_s`,
+  `cap_early_s`, `early_rel`, `late_s`, `late_rel`, `early_rank`, `pos_gain`. Definitions in the module docstring.
+- **Bounds:** finish time [0.9, 1.015] x the race's median finisher time, no time -> 1.015 x median (the human's rule);
+  early time [0.9, 1.025] x the median early time (upper matched to the finish rule's share capped, 6.6%), early
+  times <= 0 or >= the finish time treated as missing.
+- **Place** is the finishers' rank by published position (59 races publish positions that skip, e.g. 1,2,3,5,6),
+  dead heats sharing the mean place. NFP uses it, so it is always within -0.5 … +0.5.
+- **Solo runs** (303k, nearly all trials): NFP NULL, every `*_rel` = 1. Compare their speed with a par instead.
+- **As-at:** every measure depends only on its own race (tested), so a feature reads measures of earlier days only;
+  the harness gets them with `asat.check(..., runs="meas.run")`.
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

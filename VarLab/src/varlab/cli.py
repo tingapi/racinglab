@@ -2,13 +2,14 @@
 
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
+    python -m varlab.cli build-measures  # meas.run: bounded per-run measures (needs canon.event)
     python -m varlab.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
 """
 import argparse
 import sys
 import time
 
-from . import canonical, config, contract, market, source, sources
+from . import canonical, config, contract, market, measures, source, sources
 
 
 def main(argv=None):
@@ -18,6 +19,8 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="check DBLab's model.* contract and the DATA_NOTES rules VarLab relies on")
     sub.add_parser("build-canon", help="check, then build canon.event (canonical schema, one row per entry)")
+    sub.add_parser("build-measures", help="meas.run: bounded per-run measures (NFP, capped time, speed, early / "
+                                          "late pace, places gained); needs canon.event")
     bm = sub.add_parser("build-market", help="check, then build canon.market_<point>: each runner's exchange "
                                              "prices at a decision lead (needs canon.event)")
     bm.add_argument("--lead", type=int, default=60,
@@ -37,6 +40,8 @@ def main(argv=None):
             return 3
         if a.cmd == "build-canon":
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
+        elif a.cmd == "build-measures":
+            measures.build(con)
         elif a.cmd == "build-market":
             table = market.runner_snapshot(con, a.lead)
             print("year  runners  %bf_win  %bf_place  %bd_win")

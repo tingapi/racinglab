@@ -40,3 +40,5 @@ One dated line per decision, newest last.
 - 2026-12-12: Canonical schema v0.1 (`docs/CANONICAL.md`): one wide `canon.event` row per entry; optional capability
   groups whose columns are NULL when not supplied; connections as role columns; source extras `x_*`, never read by
   features. Replaces `base.event`. Key `(source, race_id, runner_id)`.
+- 2026-12-12: Run measures (`meas.run`) as proposed: NFP with dnf / disqualified = -0.5, finish time [0.9, 1.015] and
+  early time [0.9, 1.025] x race medians, place = finishers' rank by published position (the human).

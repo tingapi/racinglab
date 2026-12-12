@@ -143,7 +143,11 @@ stay inputs to their own features.
 
 **Half-life sets** (agreed 2026-12-11): days 14, 30, 60, 120, 365 and no decay; runs 2, 4, 8 and no decay.
 
-**Open:** whether the same median-relative bound applies to the early split and beaten lengths (VarLab proposal: yes, with
+**Early-time bound** (agreed 2026-12-12): [0.9, 1.025] x the race's median early time, the upper bound matched to the
+finish rule's share capped (6.6% of finishers); early times spread about twice as wide (IQR 0.017 vs 0.009).
+Beaten lengths are replaced by `behind_s` from capped times. Measures in `VARIABLE_NOTES.md` (meas.run).
+
+**Was open:** whether the same median-relative bound applies to the early split and beaten lengths (VarLab proposal: yes, with
 bounds fitted the same way).
 
 ## 4. Principles (from the primer)

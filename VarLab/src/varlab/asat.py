@@ -24,12 +24,14 @@ from . import canonical, market
 @dataclass(frozen=True)
 class Inputs:
     """Names of what a variable function may read. events: a canon.event-like table; price / market / exacta /
-    race: exchange views (varlab.market), or None when the source has no 'exchange' capability."""
+    race: exchange views (varlab.market), or None when the source has no 'exchange' capability. runs: the
+    run-measures table (varlab.measures), cut to earlier days on the truncated side, or None if not given."""
     events: str
     price: str | None = None
     market: str | None = None
     exacta: str | None = None
     race: str | None = None
+    runs: str | None = None
 
 
 def has_exchange(con, events):
@@ -41,11 +43,17 @@ def has_exchange(con, events):
     return "exchange" in canonical.supplied(con, schema)
 
 
-def full_inputs(con, events):
+def full_inputs(con, events, runs=None):
     """Everything: the 'full' side of the harness (and never what a feature is built from)."""
     if not has_exchange(con, events):
-        return Inputs(events)
-    return Inputs(events, **market.full(con, prefix="asat_full"))
+        return Inputs(events, runs=runs)
+    return Inputs(events, runs=runs, **market.full(con, prefix="asat_full"))
+
+
+def truncated_runs(con, runs, day, out="asat_runs"):
+    """Run measures of earlier days only. Exact, because every measure depends only on its own race."""
+    con.execute(f"CREATE OR REPLACE TEMP VIEW {out} AS SELECT * FROM {runs} WHERE race_date < DATE '{day.isoformat()}'")
+    return out
 
 
 def truncated_history(con, events, race_id, out="asat_hist"):
@@ -64,26 +72,27 @@ def truncated_history(con, events, race_id, out="asat_hist"):
     return out, day
 
 
-def truncated_inputs(con, events, race_id, lead_s=None):
+def truncated_inputs(con, events, race_id, lead_s=None, runs=None):
     """What a variable for race_id at decision lead lead_s (None: no current-race market) may see."""
     hist, day = truncated_history(con, events, race_id)
+    r = truncated_runs(con, runs, day) if runs else None
     if not has_exchange(con, events):
-        return Inputs(hist)
-    return Inputs(hist, **market.as_at(con, day, lead_s, [race_id], prefix="asat_trunc"))
+        return Inputs(hist, runs=r)
+    return Inputs(hist, runs=r, **market.as_at(con, day, lead_s, [race_id], prefix="asat_trunc"))
 
 
-def check(con, fn, events, race_ids, lead_s=None):
+def check(con, fn, events, race_ids, lead_s=None, runs=None):
     """Run fn on full and truncated inputs for each target race. Returns a list of mismatches
     (race_id, full_rows, truncated_rows); empty means the variable is as-at clean at lead lead_s."""
     if lead_s is not None:
         market.allowed_points(lead_s)  # rejects a lead that is not a snapshot point
         if not has_exchange(con, events):
             raise ValueError(f"lead {lead_s} s given, but the source of {events} has no exchange market")
-    full = full_inputs(con, events)
+    full = full_inputs(con, events, runs)
     bad = []
     for rid in race_ids:
         f_rows = sorted(fn(con, full, [rid]), key=repr)
-        t_rows = sorted(fn(con, truncated_inputs(con, events, rid, lead_s), [rid]), key=repr)
+        t_rows = sorted(fn(con, truncated_inputs(con, events, rid, lead_s, runs), [rid]), key=repr)
         if f_rows != t_rows:
             bad.append((rid, f_rows, t_rows))
     return bad
