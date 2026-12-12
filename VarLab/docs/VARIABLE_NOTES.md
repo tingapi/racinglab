@@ -30,6 +30,36 @@ The conventions every VarLab variable follows. The register of individual variab
 - **As-at:** every measure depends only on its own race (tested), so a feature reads measures of earlier days only;
   the harness gets them with `asat.check(..., runs="meas.run")`.
 
+## Features: store, catalog, names (2026-12-12)
+- **Store:** one table per feature group in `feat` (`outputs/varlab.duckdb`), keyed `(source, race_id, runner_id)`,
+  one row per race entry (trials are inputs, not targets), REAL values, NULL = not available.
+  `python -m varlab.cli build-features [--tables ...]` (needs `canon.event` and `meas.run`).
+- **Catalog:** `feat.catalog`, one row per feature: name, family, table, key, measure, agg, decay, capabilities,
+  `since_2014`, description, coverage overall and in the selection years (2017-2019), mean there.
+  `feat.skipped`: features the source can't supply, with the missing capabilities.
+- **Names:** `{key}__{measure}__{agg}__{decay}` for aggregates, e.g. `rnr_trk__nfp__mean__hl120d` (a runner's NFP at
+  today's track, half-life 120 days, shrunk), `rnr__run__n__all` (effective count), `rnr__nfp__sd__hl365d`,
+  `rnr__nfp__delta__hl30d_hl365d`; sequence features `lst1__nfp`, `ds__race`, `chg__new_trainer`.
+- **Keys** (all "past runs matching today's race"): `rnr` runner, `trk` track, `dst` distance, `trp` trap, `grd`
+  grade, `trl` trials, `trn` trainer, `sir` sire, `dam` dam.
+- **Signal screen:** `varlab.report.screen(con, tbl)`: per feature, a one-feature within-race conditional logit for
+  the winner on the selection years; coverage, coefficient per sd, LL gain per race. A screen, not an assessment.
+
+## E1 aggregates (2026-12-12; docs/PILOT.md step 1)
+- **Engine** (`varlab.engine.kernels`, numba): one pass per key through a stream sorted by (key, day, kind, seq);
+  a day's targets come before that day's history, so only earlier days count; targets never change the state
+  (decay applied on read), so a value never depends on which other targets are computed.
+- **Decayed means** are shrunk: `(sum w x + 3 prior) / (sum w + 3)`. The prior is the parent key's value for the
+  same target, decay and measure (`rnr_trk` -> `rnr`, `rnr_trk_dst` -> `rnr_trk`, `trn_trk` -> `trn`), or a fixed
+  warm-up mean for top keys (`e1.PRIORS`, races 2014-2016). A runner with no history gets the prior; read `n`.
+- **Groups** (`e1.GROUPS`): `hist_rnr` (historic, consistency, delta; races), `trial_rnr` (trials only; trial NFP
+  only for 3+ runners), `conn_trn`, `conn_sir`, `conn_dam` (connections; races), `ctx_trk` (track x distance x
+  trap), `seq_rnr` (last run, days since, change events, trials since the last race).
+- **Measures:** `run` (count), `nfp`, `win` (a dead heat for first counts), `top3`, `time_rel`, `early_rel`,
+  `late_rel`, `pos_gain` (the last three need `sectionals`), `behind_s`, `slow` (time capped high or missing),
+  `trial_nfp`.
+- **Decays:** `hl14d`, `hl30d`, `hl120d`, `hl365d`, `all` (no decay), `hl4r` (half-life 4 runs of the key).
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

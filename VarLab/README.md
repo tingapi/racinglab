@@ -15,6 +15,7 @@ python -m venv .venv
 .venv\Scripts\python -m varlab.cli check        # attach DBLab read only; check model.* contract + DATA_NOTES rules
 .venv\Scripts\python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs\varlab.duckdb
 .venv\Scripts\python -m varlab.cli build-measures  # meas.run: bounded per-run measures (after build-canon)
+.venv\Scripts\python -m varlab.cli build-features   # feat.* + feat.catalog (after build-measures)
 .venv\Scripts\python -m varlab.cli build-market --lead 60   # canon.market_m060: exchange prices at 60 s to go (after build-canon)
 .venv\Scripts\python -m pytest -q               # tests (live-data tests skip if DBLab is locked or canon.event not built)
 ```
@@ -28,6 +29,9 @@ Don't run these while DBLab's 06:00 update is running.
   - `canonical.py`: canonical schema v0.1, adapter interface, build + validation (`docs/CANONICAL.md`);
   - `sources/dblab_gbgb/`: the GBGB adapter (`adapter.sql`) -> `canon.event`;
   - `measures.py`: `meas.run`, the bounded per-run measures;
+  - `engine/kernels.py`: numba kernels (decayed aggregates, last k, count since);
+  - `features/`: feature families (`e1.py`) and the build (`build.py`); `store.py`: feature tables + catalog;
+  - `report.py`: the signal screen;
   - `market.py`: the only reader of the exchange views (past days + current race up to the decision point);
   - `asat.py`: leakage harness (day rule + decision-point market rule);
   - `cli.py`.

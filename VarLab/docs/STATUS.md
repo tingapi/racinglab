@@ -1,5 +1,23 @@
 # Status
 
+**2026-12-12: pilot step 1 done: E1 aggregate engine, feature store, catalog, 383 features.**
+- DBLab build 33 (contract 2.1) passes the contract check (B6 fixed); rebuilt through the CLI: `canon.event`
+  4,971,324 entries, `meas.run` 4,825,442 runs, `feat.*` 4,068,103 race entries x 383 features in 7 tables
+  (`hist_rnr` 268, `seq_rnr` 47, `conn_trn` 32, `conn_sir` 12, `conn_dam` 12, `trial_rnr` 6, `ctx_trk` 6) and
+  `feat.catalog`. Build time 14 min (`hist_rnr` 10 min: worth profiling before the pilot grows).
+- As-at: every table passes the harness on both synthetic sources and live (a 2018 race); a deliberately leaky
+  stream (targets after the same day's history) is caught. The trots source skips sectional, season and pedigree
+  features and reports them in `feat.skipped`.
+- Signal screen (`varlab.report`, selection years 2017-2019, one-feature conditional logit): best
+  `rnr_grd__time_rel__mean__hl4r` 0.0204 nats / race; runner x grade beats plain runner form; best per family:
+  historic 0.020, connections 0.008 (`trn_trk__nfp__mean__hl365d`), last run 0.007, delta 0.003, consistency 0.003,
+  days since 0.003, trials 0.003, context 0.002, change 0.0004. Linear and univariate, so non-linear families
+  (days since, change, pos_gain) are understated. Full list: `outputs/reports/screen_e1.csv` (not in git).
+- Tests: 82, all pass.
+
+**Next:** pilot step 2: E2 speed figures (par times per track x distance, daily track variant, going), then the
+figure-based and trial-speed features.
+
 **2026-12-12: P1b step 1 done: run-measures layer** (`varlab.measures`, `meas.run`).
 - One row per run that took part in a resulted race: place, NFP, capped time, speed, behind, early / late pace,
   early rank, places gained. Bounds as agreed (finish [0.9, 1.015], early [0.9, 1.025] x race medians).

@@ -3,7 +3,7 @@ name = "varlab"
 version = "0.1.0"
 description = "As-at race/runner variables built from DBLab's GBGB results database (read only)"
 requires-python = ">=3.12"
-dependencies = ["duckdb>=2.0", "pyarrow", "numpy"]
+dependencies = ["duckdb>=2.0", "pyarrow", "numpy", "numba"]
 
 [project.optional-dependencies]
 test = ["pytest"]
