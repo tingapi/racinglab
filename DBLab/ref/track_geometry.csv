@@ -1,0 +1,20 @@
+track_id,valid_from,valid_to,circumference_m,home_straight_m,back_straight_m,bend_radius_m,bend_severity,banking,surface,run_to_first_bend_m,source_url,retrieved_on,confidence,notes
+2,2014-01-09,2023-07-01,443,,,,,,,,https://www.bettingodds.com/greyhounds/central-park,2026-12-12,medium,"source lists 265/480 m, which became 277/491 m on 2023-07-02 (re-measure or track change): valid until then"
+5,2014-01-10,,438,,,,,,,105,https://www.bettingodds.com/greyhounds/doncaster,2026-12-12,medium,"validity = data period, no re-laying found; run to first bend published without a distance"
+6,2025-08-27,,,,,,,,sand,,https://en.wikipedia.org/wiki/Dunstall_Park_Greyhound_Stadium,2026-12-12,medium,"validity = data period, no re-laying found; opened Sep 2025; lap length not found"
+8,2014-01-10,,334,,,,,,,,https://www.bettingodds.com/greyhounds/harlow,2026-12-12,medium,"validity = data period, no re-laying found"
+9,2014-01-09,2024-01-21,412,,,,,,,60,https://www.bettingodds.com/greyhounds/henlow,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham McGee hare (side not stated); run to first bend published without a distance"
+10,2014-01-08,,455,,,,,,,,https://www.bettingodds.com/greyhounds/hove,2026-12-12,low,source mixes 475 m (to 2019) with current 515 m; standard trip 475 -> 490 (2018-12) -> 500 (2019-12): may predate a re-measure; Swaffham hare; run to first bend by bend count in track_distance
+11,2014-01-07,,385,,,,,,,,https://www.bettingodds.com/greyhounds/kinsley,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham McGee hare"
+12,2014-01-06,,419,,,,,,,103,https://www.bettingodds.com/greyhounds/monmore,2026-12-12,medium,"validity = data period, no re-laying found; run to first bend published without a distance"
+13,2014-01-07,,415,,,,,,,,https://www.bettingodds.com/greyhounds/newcastle,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham hare (side not stated); page also gives 58 m for a 604 m trip, not a GBGB distance"
+14,2014-01-06,,437,,,,,,,,https://www.bettingodds.com/greyhounds/nottingham,2026-12-12,medium,"validity = data period, no re-laying found; hare named as Swaffham McGee; page also gives 55 m for a 700 m trip, not a GBGB distance"
+16,2014-01-07,2025-08-23,434,,,,,,,,https://www.bettingodds.com/greyhounds/perry-barr,2026-12-12,medium,"validity = data period, no re-laying found; run to first bend by bend count in track_distance"
+19,2014-01-06,,350,,,,,,,67,https://www.bettingodds.com/greyhounds/romford,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham hare; run to first bend published without a distance"
+20,2014-01-10,2020-03-14,432,,,,,,,,https://www.bettingodds.com/greyhounds/shawfield,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham hare (side not stated); page also gives 100 m for a 300 m trip"
+21,2014-01-06,,425,,,,,,,62,https://www.bettingodds.com/greyhounds/sheffield,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham hare; run to first bend published without a distance"
+22,2014-01-10,,345,,,,,,,90,https://www.bettingodds.com/greyhounds/pelaw-grange,2026-12-12,medium,"validity = data period, no re-laying found; McGee hare; page name Pelaw Grange; run to first bend published without a distance"
+24,2014-01-07,,378,,,,,,,,https://www.bettingodds.com/greyhounds/sunderland,2026-12-12,medium,"validity = data period, no re-laying found; McGee hare"
+25,2014-01-06,2019-08-13,452,,,,,,,100,https://www.bettingodds.com/greyhounds/swindon,2026-12-12,medium,"source lists 480 m, which became 476 m on 2019-08-14: valid until then; Swaffham McGee hare (side not stated); run to first bend published without a distance"
+26,2014-12-06,2020-05-28,420,,,,galloping,,sand,,https://en.wikipedia.org/wiki/Towcester_Greyhound_Stadium,2026-12-12,medium,source lists the 2014 distances (260/480/655/686); 270 m from 2020-05-29: valid until then; band from 'the bends are very wide'
+29,2014-01-06,,382,,,,,,,85,https://www.bettingodds.com/greyhounds/yarmouth,2026-12-12,medium,"validity = data period, no re-laying found; Swaffham hare; run to first bend published without a distance"

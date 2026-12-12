@@ -379,6 +379,36 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 
 ---
 
+## Track geometry
+
+### G1. Track shape (`model.track_geometry`)
+- **What:** GBGB publishes no geometry. Lap length, surface, bend description and a run to the first bend come from published pages (track pages on bettingodds.com, Wikipedia), curated by hand into `ref/track_geometry.csv` (DECISIONS 2026-12-12). Each row has `source_url`, `retrieved_on` and `confidence`; no page copies are kept.
+- **Scale (2026-12-12):** 19 of 29 tracks have a row; 77% of races since 2017 fall in a period with a lap length. No figures were found for Valley, Belle Vue, Hall Green, Peterborough, Poole, Suffolk Downs, Wimbledon or Oxford (2022-26). Dunstall Park has a surface only. Crayford's source repeats Harlow's figures and is left out.
+- **Handling:**
+  - One row per track and validity period. `valid_from`/`valid_to` are inclusive; NULL `valid_to` = current. Without a known re-laying, a period spans the track's dates in the data.
+  - A change in a track's standard distances is taken as a possible re-measure. Where the source lists the old distances, the row ends there: Central Park to 2023-07-01 (265/480 -> 277/491 m), Swindon to 2019-08-13 (480 -> 476 m), Towcester to 2020-05-28. Hove's source mixes old and new trips, so it is `confidence = low`.
+  - `run_to_first_bend_m` here is a figure published **without** a race distance (usually the standard trip). Per-distance figures are in G2.
+  - `confidence`: high = the track or GBGB; medium = a guide or secondary source (almost every row so far); low = sources disagree or the layout may have changed; derived = computed.
+  - The build fails on a bad row (unknown track, value out of range, overlapping periods).
+- **Rule:** published figures, not survey data. Join on `race_date BETWEEN valid_from AND coalesce(valid_to, DATE '9999-12-31')`. Treat NULL as unknown, never as zero, and filter or weight on `confidence`.
+
+### G2. Track x distance (`model.track_distance`)
+- **What:** bends, run to the first bend and the start-to-first-finish-line-crossing distance (what the away time, `sectional`, covers), from `ref/track_distance.csv` with the same provenance columns.
+- **Scale (2026-12-12):** 12 rows (Hove, Newcastle, Nottingham, Sunderland, Perry Barr, Shawfield); 22% of races since 2017. `start_to_first_crossing_m` is not published by any source found, so it is NULL everywhere for now.
+- **Handling:** a figure is attached to a distance only where the source names that distance or its bend count ("4-bend races"). `n_bends` from a bend count is matched to distances by distance / lap length (noted per row). QA checks that `start_to_first_crossing_m` = distance minus whole laps (within 3 m) and prints coverage.
+- **Rule:** as G1. VarLab infers missing geometry from race times; this table is the sourced reference.
+
+### G3. Hare (`model.track_hare`)
+- **What:** hare side (`outside`/`inside`) and make per track, from the track-history pages on greyhoundracingtimes.co.uk (one page per track, its "inside or outside hare type" field), checked against bettingodds.com and Wikipedia. Same provenance columns as G1. Kept apart from G1 because the source differs and every track has a row.
+- **Scale (2026-12-12):** all 29 tracks. 28 are outside; only Valley is inside (Sumner), from a 2019 page written before it joined GBGB, so `confidence = low`. Makes: swaffham 19, bramich 1, mcgee 1, sumner 1, NULL 7.
+- **Handling:**
+  - No page dates a hare change after 2010, so each row spans the track's dates in the data.
+  - `hare_make`: `swaffham` includes "Swaffham McGee/McKee"; `mcgee` is McGee/McKee without Swaffham. Where sources disagree on the make (Doncaster, Nottingham, Oxford, Poole, Shawfield, Star Pelaw), `hare_make` is NULL and `notes` gives both readings. Dunstall Park's make is not published.
+  - Suffolk Downs is `low`: its page predates the 2022 reopening.
+- **Rule:** join as G1. With almost no inside hares, `hare_side` carries little signal; treat `hare_make` as a weak, partly unknown label.
+
+---
+
 ## Source and loading
 
 ### S1. Results are revised
@@ -465,7 +495,7 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 
 - **Who updates it:** whoever finds a new quirk or changes how one is handled updates this file in the same change.
 - **Adding an entry:**
-  - Give it the next ID in its section (D, R, F, P, T, S, B).
+  - Give it the next ID in its section (D, R, F, P, T, G, S, B).
   - Use the same layout: **What / Scale / Handling / Rule**.
   - Don't renumber existing entries; other notes refer to them.
 - **Refreshing figures:**
@@ -492,3 +522,4 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | B5–B8: LiveData prices (Mar 2017 – today): Betfair win/place/exacta at two price levels, Betdaq win/place (Jun 2018 – Jun 2023); model.bf_market, model.bf_exacta, name_ok and bf_n_name_mismatch; link by track name + scheduled start; contract 2.0 (columns renamed and removed). |
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
+| 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |

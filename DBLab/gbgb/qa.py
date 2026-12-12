@@ -45,6 +45,14 @@ _DUP_POS = """SELECT {what} FROM (SELECT race_id, position FROM core.run WHERE p
 _IN_CORE_RANGE = """w.day BETWEEN (SELECT min(race_date)::VARCHAR FROM core.race)
                      AND (SELECT max(race_date)::VARCHAR FROM core.race)"""
 
+# start_to_first_crossing_m = distance_m - k * circumference_m for a whole k >= 0 (within 3 m)
+_FIRST_CROSSING = """SELECT {what} FROM (SELECT d.track_id, d.distance_m, d.start_to_first_crossing_m, g.circumference_m,
+        (d.distance_m - d.start_to_first_crossing_m) / g.circumference_m AS laps
+    FROM model.track_distance d JOIN model.track_geometry g ON g.track_id = d.track_id
+     AND d.valid_from <= coalesce(g.valid_to, DATE '9999-12-31') AND g.valid_from <= coalesce(d.valid_to, DATE '9999-12-31')
+    WHERE d.start_to_first_crossing_m IS NOT NULL AND g.circumference_m IS NOT NULL) x
+    WHERE abs(laps - round(laps)) * circumference_m > 3"""
+
 CHECKS = [
     # (name, sql returning a single number = count of problems, level if > 0, detail sql)
     ("unmapped track names",
@@ -123,6 +131,8 @@ CHECKS = [
      "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NULL", "WARN",
      "SELECT entity_type, a_name, b_name, suggested FROM core.name_review_pending WHERE auto_decision IS NULL "
      "ORDER BY entity_type LIMIT 10"),
+    ("track_distance start_to_first_crossing_m is not distance minus whole laps (G2)",
+     _FIRST_CROSSING.format(what="count(*)"), "WARN", _FIRST_CROSSING.format(what="*") + " LIMIT 10"),
     ("automatic name decisions not yet verified (review UI: Automatic, unverified)",
      "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NOT NULL", "WARN",
      "SELECT entity_type, a_name, b_name, auto_decision FROM core.name_review_pending WHERE auto_decision IS NOT NULL "
@@ -187,6 +197,15 @@ INFO = [
      """SELECT 'trainer', count(*) FROM core.trainer WHERE len(raw_spellings) > 1
         UNION ALL SELECT 'owner group', count(*) FROM core.owner_group WHERE len(raw_spellings) > 1
         UNION ALL SELECT 'sire/dam', count(*) FROM core.parent_dog WHERE len(raw_spellings) > 1"""),
+    ("track geometry coverage of races since 2017 (share with lap length / with a track_distance row, G1-G2)",
+     """WITH r AS (SELECT track_id, distance_m, race_date FROM model.race WHERE race_kind = 'race' AND race_date >= '2017-01-01')
+        SELECT round(avg((EXISTS (SELECT 1 FROM model.track_geometry g WHERE g.track_id = r.track_id
+                    AND g.circumference_m IS NOT NULL
+                    AND r.race_date BETWEEN g.valid_from AND coalesce(g.valid_to, DATE '9999-12-31')))::INT), 3),
+               round(avg((EXISTS (SELECT 1 FROM model.track_distance d WHERE d.track_id = r.track_id
+                    AND d.distance_m = r.distance_m
+                    AND r.race_date BETWEEN d.valid_from AND coalesce(d.valid_to, DATE '9999-12-31')))::INT), 3)
+        FROM r"""),
 ]
 
 

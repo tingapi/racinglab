@@ -116,6 +116,27 @@ CREATE OR REPLACE VIEW model.owner_group AS SELECT * FROM core.owner_group;
 CREATE OR REPLACE VIEW model.parent_dog  AS SELECT * FROM core.parent_dog;
 CREATE OR REPLACE VIEW model.track   AS SELECT * FROM ref.track;
 
+-- Track geometry (DATA_NOTES G1-G3): curated from published sources, one row per validity period.
+-- Join on race_date BETWEEN valid_from AND coalesce(valid_to, DATE '9999-12-31') (both ends inclusive).
+CREATE OR REPLACE VIEW model.track_geometry AS
+SELECT track_id, valid_from, valid_to, circumference_m, home_straight_m, back_straight_m, bend_radius_m,
+       bend_severity, banking, surface, run_to_first_bend_m, source_url, retrieved_on, confidence, notes
+FROM ref.track_geometry;
+CREATE OR REPLACE VIEW model.track_distance AS
+SELECT track_id, distance_m, valid_from, valid_to, n_bends, run_to_first_bend_m, start_to_first_crossing_m,
+       source_url, retrieved_on, confidence, notes
+FROM ref.track_distance;
+CREATE OR REPLACE VIEW model.track_hare AS
+SELECT track_id, valid_from, valid_to, hare_side, hare_make, source_url, retrieved_on, confidence, notes
+FROM ref.track_hare;
+COMMENT ON VIEW model.track_geometry IS 'Track shape per validity period (published figures, not survey data). NULL = unknown. See DATA_NOTES G1.';
+COMMENT ON VIEW model.track_distance IS 'Per track x race distance per validity period: bends, run to first bend, start to first finish-line crossing. NULL = unknown. See DATA_NOTES G2.';
+COMMENT ON VIEW model.track_hare IS 'Hare side and make per track and validity period (published track histories). NULL hare_make = not known or sources disagree. See DATA_NOTES G3.';
+COMMENT ON COLUMN model.track_hare.hare_make IS 'swaffham (incl. Swaffham McGee/McKee), mcgee (McGee/McKee), bramich, sumner, other; NULL = unknown.';
+COMMENT ON COLUMN model.track_geometry.run_to_first_bend_m IS 'Run to the first bend as published without a race distance (usually the standard trip). Per-distance figures are in model.track_distance.';
+COMMENT ON COLUMN model.track_geometry.confidence IS 'high = track or GBGB figure; medium = published guide or secondary source; low = sources disagree or layout may have changed; derived = computed.';
+COMMENT ON COLUMN model.track_distance.start_to_first_crossing_m IS 'Distance covered by the away time (sectional): start to the first crossing of the finish line.';
+
 COMMENT ON VIEW model.run IS 'One row per dog entry (duplicate entries removed). dog_id = main dogId; sire/dam/sex/colour/born from the dog, not race day. Trials included (race_kind). See docs/DATA_NOTES.md.';
 COMMENT ON VIEW model.run_race IS 'model.run without trials.';
 COMMENT ON VIEW model.dog IS 'One row per dog (main dogId). Pedigree = latest non-null values; source_dog_ids lists every GBGB dogId merged into it. See docs/DATA_NOTES.md.';

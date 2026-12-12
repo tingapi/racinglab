@@ -12,7 +12,7 @@ The store is a DuckDB file at `data/gbgb.duckdb`, which can be queried with SQL 
 | Schema | What it holds | Changed by |
 | --- | --- | --- |
 | `raw` | The JSON exactly as written, all values as text. One row set per file revision. Older revisions are kept (`raw.source_file.is_current = false`). `raw.revision_log` lists field-level changes when a file changes. | `load-raw` only |
-| `ref` | Hand-curated mappings, loaded from `ref/*.csv`: `track`, `track_alias`, `alias_decision`. | You, by editing the CSVs |
+| `ref` | Hand-curated mappings, loaded from `ref/*.csv`: `track`, `track_alias`, `alias_decision`, `track_geometry`, `track_distance`, `track_hare`. | You, by editing the CSVs |
 | `res` | `res.entity` is the permanent ID registry for names without a GBGB id (trainers, owner groups, owner people, sires and dams). IDs are never reused or renumbered. | `build-core` (adds new names) |
 | `core` | Cleaned and typed tables: `meeting`, `race`, `run`, `dog`, `dog_name_history`, `trainer`, `owner_group`, `owner_person`, `owner_group_member`, `parent_dog`. Also `parse_issue`, `qa_result`, `meeting_source`, `build_log`. | `build-core` (rebuildable at any time) |
 
@@ -47,6 +47,7 @@ Use `--db path` before the command to work on another database file, e.g. a test
   - `dog_name_clean`, trimmed with single spaces;
   - `dog_name_key`, upper case letters and digits only, for matching other sources.
 - **Tracks** are mapped through `ref/track_alias.csv`. Renames of the same venue share a `track_id`, and Perry Barr and Dunstall Park are separate tracks. A track name not in the CSV is reported as a FAIL by QA. See also `gbgb_track_mapping.sql`.
+- **Track geometry** (lap length, bends, run to the first bend, hare) is curated by hand from published pages into `ref/track_geometry.csv`, `ref/track_distance.csv` and `ref/track_hare.csv`, with a source URL, retrieval date and confidence per row and validity dates (DATA_NOTES G1–G3). A bad row fails the build. Published as `model.track_geometry`, `model.track_distance` and `model.track_hare`.
 - **Trainers, owners, sires and dams** are merged automatically only when their names are identical after removing case, spaces and punctuation. Similar names are never merged automatically:
   1. `resolve-candidates` lists them with evidence from dog history (shared dogs, transfers, littermates, home tracks).
   2. You write `same` or `different` in the `decision` column.

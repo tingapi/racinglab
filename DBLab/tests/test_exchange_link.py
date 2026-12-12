@@ -101,3 +101,12 @@ def test_scoped_falls_back_to_full(tmp_path, monkeypatch, change):
     assert any("full relink" in m for m in msgs)
     n_ok = con.execute("SELECT count(*) FROM core.bf_race_link WHERE link_ok").fetchone()[0]
     assert n_ok == (0 if change == "map" else 4)
+
+
+def test_scoped_without_livedata_tables(tmp_path, monkeypatch):
+    con = _db(tmp_path, monkeypatch)
+    build_core._attach_exchange(con, log=lambda *_: None)
+    for t in ("ld_race", "ld_runner", "ld_market", "ld_price", "ld_exacta", "ld_file"):
+        con.execute(f"DROP TABLE raw.{t}")
+    build_core._attach_exchange(con, log=lambda *_: None, dates=[D2])  # must not fail
+    assert con.execute("SELECT count(*) FROM core.bf_race_link").fetchone()[0] == 0

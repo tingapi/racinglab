@@ -40,6 +40,78 @@ def load_ref(con):
     con.execute("""CREATE OR REPLACE TABLE ref.dog_alias AS SELECT * FROM read_csv(?, header=true,
                    columns={'from_dog_id': 'BIGINT', 'to_dog_id': 'BIGINT', 'decision': 'VARCHAR',
                             'decided_on': 'VARCHAR', 'notes': 'VARCHAR'})""", [str(dogs)])
+    load_track_geometry(con)
+
+
+GEOMETRY_COLS = {"track_id": "INTEGER", "valid_from": "DATE", "valid_to": "DATE", "circumference_m": "DOUBLE",
+                 "home_straight_m": "DOUBLE", "back_straight_m": "DOUBLE", "bend_radius_m": "DOUBLE",
+                 "bend_severity": "VARCHAR", "banking": "VARCHAR", "surface": "VARCHAR",
+                 "run_to_first_bend_m": "DOUBLE", "source_url": "VARCHAR", "retrieved_on": "DATE",
+                 "confidence": "VARCHAR", "notes": "VARCHAR"}
+TRACK_DISTANCE_COLS = {"track_id": "INTEGER", "distance_m": "DOUBLE", "valid_from": "DATE", "valid_to": "DATE",
+                       "n_bends": "INTEGER", "run_to_first_bend_m": "DOUBLE", "start_to_first_crossing_m": "DOUBLE",
+                       "source_url": "VARCHAR", "retrieved_on": "DATE", "confidence": "VARCHAR", "notes": "VARCHAR"}
+TRACK_HARE_COLS = {"track_id": "INTEGER", "valid_from": "DATE", "valid_to": "DATE", "hare_side": "VARCHAR",
+                   "hare_make": "VARCHAR", "source_url": "VARCHAR", "retrieved_on": "DATE", "confidence": "VARCHAR",
+                   "notes": "VARCHAR"}
+_GEOMETRY_RULES = {  # (sql that returns offending rows, message)
+    "track_geometry": [
+        ("track_id NOT IN (SELECT track_id::INTEGER FROM ref.track)", "unknown track_id"),
+        ("valid_from IS NULL OR valid_to < valid_from", "missing valid_from or valid_to before valid_from"),
+        ("circumference_m NOT BETWEEN 300 AND 600", "circumference_m outside 300-600 m"),
+        ("run_to_first_bend_m NOT BETWEEN 10 AND 200", "run_to_first_bend_m outside 10-200 m"),
+        ("bend_severity NOT IN ('tight', 'medium', 'galloping')", "bend_severity not tight/medium/galloping"),
+        ("confidence IS NULL OR confidence NOT IN ('high', 'medium', 'low', 'derived')", "bad confidence"),
+        ("source_url IS NULL OR retrieved_on IS NULL", "missing source_url or retrieved_on"),
+    ],
+    "track_distance": [
+        ("track_id NOT IN (SELECT track_id::INTEGER FROM ref.track)", "unknown track_id"),
+        ("distance_m IS NULL OR valid_from IS NULL OR valid_to < valid_from", "missing key or bad validity"),
+        ("n_bends NOT BETWEEN 1 AND 12", "n_bends outside 1-12"),
+        ("run_to_first_bend_m NOT BETWEEN 10 AND 200", "run_to_first_bend_m outside 10-200 m"),
+        ("start_to_first_crossing_m <= 0 OR start_to_first_crossing_m > distance_m", "start_to_first_crossing_m"),
+        ("confidence IS NULL OR confidence NOT IN ('high', 'medium', 'low', 'derived')", "bad confidence"),
+        ("source_url IS NULL OR retrieved_on IS NULL", "missing source_url or retrieved_on"),
+    ],
+    "track_hare": [
+        ("track_id NOT IN (SELECT track_id::INTEGER FROM ref.track)", "unknown track_id"),
+        ("valid_from IS NULL OR valid_to < valid_from", "missing valid_from or valid_to before valid_from"),
+        ("hare_side IS NULL OR hare_side NOT IN ('outside', 'inside')", "hare_side not outside/inside"),
+        ("hare_make NOT IN ('swaffham', 'mcgee', 'bramich', 'sumner', 'other')",
+         "hare_make not swaffham/mcgee/bramich/sumner/other"),
+        ("confidence IS NULL OR confidence NOT IN ('high', 'medium', 'low', 'derived')", "bad confidence"),
+        ("source_url IS NULL OR retrieved_on IS NULL", "missing source_url or retrieved_on"),
+    ],
+}
+
+
+def load_track_geometry(con):
+    """ref/track_geometry.csv, track_distance.csv, track_hare.csv (curated, sourced; DATA_NOTES G1-G3) -> ref.*.
+
+    An invalid row fails the build, like an unmapped track: bad values, an unknown track, or two
+    validity periods that overlap for the same key."""
+    for name, cols, key in (("track_geometry", GEOMETRY_COLS, "track_id"),
+                            ("track_distance", TRACK_DISTANCE_COLS, "track_id, distance_m"),
+                            ("track_hare", TRACK_HARE_COLS, "track_id")):
+        path = config.REF_DIR / f"{name}.csv"
+        spec = ", ".join(f"'{c}': '{t}'" for c, t in cols.items())
+        if path.exists():
+            con.execute(f"CREATE OR REPLACE TABLE ref.{name} AS SELECT * FROM read_csv(?, header=true, "
+                        f"columns={{{spec}}}, dateformat='%Y-%m-%d')", [str(path)])
+        else:
+            con.execute(f"CREATE OR REPLACE TABLE ref.{name} ({', '.join(f'{c} {t}' for c, t in cols.items())})")
+        bad = []
+        for cond, msg in _GEOMETRY_RULES[name]:
+            n = con.execute(f"SELECT count(*) FROM ref.{name} WHERE {cond}").fetchone()[0]
+            if n:
+                bad.append(f"{msg} ({n} rows)")
+        n = con.execute(f"""SELECT count(*) FROM ref.{name} a JOIN ref.{name} b USING ({key})
+            WHERE a.rowid < b.rowid AND a.valid_from <= coalesce(b.valid_to, DATE '9999-12-31')
+              AND b.valid_from <= coalesce(a.valid_to, DATE '9999-12-31')""").fetchone()[0]
+        if n:
+            bad.append(f"overlapping validity periods ({n} pairs)")
+        if bad:
+            raise ValueError(f"ref/{name}.csv: " + "; ".join(bad))
 
 
 def merge_map(rows, log=print):
@@ -476,8 +548,12 @@ def _attach_exchange(con, log=print, dates=None):
     else:
         con.execute("""CREATE OR REPLACE TABLE ref.ld_track_map (ld_track_name VARCHAR, track_id INTEGER,
                        track_name VARCHAR, n_races INTEGER, share DOUBLE, notes VARCHAR)""")
+    has_ld = con.execute("""SELECT count(*) FROM information_schema.tables
+                            WHERE table_schema = 'raw' AND table_name = 'ld_race'""").fetchone()[0]
     if dates is not None:
-        if not set(tables) <= have:
+        if not has_ld:  # no LiveData loaded: nothing to scope (the full path writes empty tables)
+            dates = None
+        elif not set(tables) <= have:
             log("  exchange prices: tables missing - full relink")
             dates = None
         elif _table_hash(con, "ref.ld_track_map") != old_map:

@@ -1,0 +1,13 @@
+track_id,distance_m,valid_from,valid_to,n_bends,run_to_first_bend_m,start_to_first_crossing_m,source_url,retrieved_on,confidence,notes
+10,500,2019-12-03,,4,105,,https://www.bettingodds.com/greyhounds/hove,2026-12-12,low,Hove trips changed 2018-19; figure may predate it; published for 4-bend races; n_bends from distance / lap
+10,515,2014-01-08,,4,105,,https://www.bettingodds.com/greyhounds/hove,2026-12-12,low,Hove trips changed 2018-19; figure may predate it; published for 4-bend races; n_bends from distance / lap
+10,695,2014-01-08,,6,50,,https://www.bettingodds.com/greyhounds/hove,2026-12-12,low,Hove trips changed 2018-19; figure may predate it; published for 6-bend races; n_bends from distance / lap
+13,480,2014-01-07,,,130,,https://www.bettingodds.com/greyhounds/newcastle,2026-12-12,medium,
+14,500,2014-01-06,,,85,,https://www.bettingodds.com/greyhounds/nottingham,2026-12-12,medium,
+24,450,2014-01-07,,,93,,https://www.bettingodds.com/greyhounds/sunderland,2026-12-12,medium,
+24,640,2014-01-07,,,84,,https://www.bettingodds.com/greyhounds/sunderland,2026-12-12,medium,
+16,480,2014-01-07,2025-08-23,4,80,,https://www.bettingodds.com/greyhounds/perry-barr,2026-12-12,medium,published for 4-bend races; n_bends from distance / lap
+16,660,2014-01-07,2025-08-23,6,50,,https://www.bettingodds.com/greyhounds/perry-barr,2026-12-12,medium,published for 6-bend races; n_bends from distance / lap
+16,710,2014-01-07,2025-08-23,6,50,,https://www.bettingodds.com/greyhounds/perry-barr,2026-12-12,medium,published for 6-bend races; n_bends from distance / lap
+20,500,2014-01-10,2020-03-14,,90,,https://www.bettingodds.com/greyhounds/shawfield,2026-12-12,medium,
+20,670,2014-01-10,2020-03-14,,30,,https://www.bettingodds.com/greyhounds/shawfield,2026-12-12,medium,
