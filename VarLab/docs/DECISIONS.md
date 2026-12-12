@@ -42,3 +42,6 @@ One dated line per decision, newest last.
   features. Replaces `base.event`. Key `(source, race_id, runner_id)`.
 - 2026-12-12: Run measures (`meas.run`) as proposed: NFP with dnf / disqualified = -0.5, finish time [0.9, 1.015] and
   early time [0.9, 1.025] x race medians, place = finishers' rank by published position (the human).
+- 2026-12-12: Pilot of about 900 features across all families (`docs/PILOT.md`). Trials are a separate run type,
+  never in race placing features. History from 2014; warm-up 2014-2016; selection years 2017-2019; 2020 on left for
+  ModelLab (the human).
