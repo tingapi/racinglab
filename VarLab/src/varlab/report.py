@@ -119,14 +119,16 @@ def clogit(X, won, starts, iters=50, ridge=1e-6):
     return full, (ll + np.log(sizes).sum()) / len(starts)
 
 
-SP = "@sp"   # pseudo-feature: log of the SP-implied probability (a benchmark only: SP is set at the off)
+SP = "@sp"   # pseudo-feature: log of the bookmaker-SP implied probability (benchmark only: SP is set at the off)
+BF = "@bf"   # pseudo-feature: log of the Betfair win mid-price probability at the 60 s decision point (canon.market_m060)
 FIG_BASE = ("rnr_any__fig_any__mean__hl30d", "rnr__fig__mean__hl4r", "rnr__fig_clean__mean__hl4r")
 
 
 def screen_set(con, cols, tbl_of, sp_races=True):
-    """Joint conditional logit of the features `cols` (names, or SP) on the selection years: (b, LL gain).
-    sp_races: only races where every runner has an SP, so that results with and without SP compare."""
-    feats = [c for c in cols if c != SP]
+    """Joint conditional logit of the features `cols` (names, or SP / BF) on the selection years: (b, LL gain).
+    sp_races: only races where every runner has an SP and a Betfair back and lay at m060 (the benchmark races), so
+    results with and without a market compare like for like."""
+    feats = [c for c in cols if c not in (SP, BF)]
     tbls = sorted(set(tbl_of[c] for c in feats))
     sel = f"e.race_date BETWEEN DATE '{store.SELECTION[0]}' AND DATE '{store.SELECTION[1]}'"
     joins = " ".join(f"JOIN {store.SCHEMA}.{t} USING (race_id, runner_id)" for t in tbls)
@@ -134,10 +136,12 @@ def screen_set(con, cols, tbl_of, sp_races=True):
         WITH r AS (SELECT race_id FROM canon.event e WHERE {sel} AND race_kind = 'race' AND race_status = 'resulted'
                    GROUP BY 1 HAVING count(*) FILTER (WHERE entry_status = 'ran' AND finish_pos = 1) = 1
                       AND count(*) FILTER (WHERE entry_status IN ('ran', 'dnf', 'disqualified')) >= 2
-                      {"AND count(*) FILTER (WHERE entry_status IN ('ran', 'dnf', 'disqualified') AND sp_decimal IS NULL) = 0" if sp_races else ""})
+                      {"AND count(*) FILTER (WHERE entry_status IN ('ran', 'dnf', 'disqualified') AND (sp_decimal IS NULL OR race_id || '-' || runner_id NOT IN (SELECT race_id || '-' || runner_id FROM canon.market_m060 WHERE bf_win_back0 IS NOT NULL AND bf_win_lay0 IS NOT NULL))) = 0" if sp_races else ""})
         SELECT e.race_id, (e.entry_status = 'ran' AND e.finish_pos = 1)::INT AS won,
-               {', '.join(('ln(1 / e.sp_decimal) AS "@sp"' if c == SP else f'"{c}"') for c in cols)}
+               {', '.join(('ln(1 / e.sp_decimal) AS "@sp"' if c == SP else
+                           'ln(2 / (mk.bf_win_back0 + mk.bf_win_lay0)) AS "@bf"' if c == BF else f'"{c}"') for c in cols)}
         FROM canon.event e JOIN r USING (race_id) {joins}
+             {"LEFT JOIN canon.market_m060 mk USING (race_id, runner_id)" if BF in cols else ""}
         WHERE e.entry_status IN ('ran', 'dnf', 'disqualified') ORDER BY e.race_id, e.runner_id""").fetchnumpy()
     rid = np.asarray(d["race_id"])
     starts = np.flatnonzero(np.r_[True, rid[1:] != rid[:-1]])
@@ -150,13 +154,16 @@ def screen_set(con, cols, tbl_of, sp_races=True):
 
 
 def three_way(con, new, tbl_of, base=FIG_BASE):
-    """Gains (nats / race) of the features `new`: alone, added to the figure base, added to SP; and the base / SP
-    references on the same races."""
-    out = {}
-    out["alone"] = screen_set(con, list(new), tbl_of)[1]
-    out["base"] = screen_set(con, list(base), tbl_of)[1]
-    out["base+new"] = screen_set(con, list(base) + list(new), tbl_of)[1]
-    out["sp"] = screen_set(con, [SP], tbl_of)[1]
-    out["sp+base"] = screen_set(con, [SP] + list(base), tbl_of)[1]
-    out["sp+base+new"] = screen_set(con, [SP] + list(base) + list(new), tbl_of)[1]
-    return out
+    """Gains (nats / race) of the features `new` on the benchmark races: alone; added to the figure base; added to
+    Betfair at 60 s (+ base); added to SP (+ base). The main benchmark is Betfair (bf+base -> bf+base+new)."""
+    new, base = list(new), list(base)
+    f = lambda cols: screen_set(con, cols, tbl_of)[1]  # noqa: E731
+    return {"alone": f(new), "base": f(base), "base+new": f(base + new),
+            "bf": f([BF]), "bf+base": f([BF] + base), "bf+base+new": f([BF] + base + new),
+            "sp": f([SP]), "sp+base": f([SP] + base), "sp+base+new": f([SP] + base + new)}
+
+
+def format_three_way(name, r):
+    return (f"{name:28s} alone {r['alone']:.4f} | base {r['base']:.4f} -> +{r['base+new'] - r['base']:.4f} | "
+            f"BF {r['bf']:.4f} -> +base {r['bf+base']:.4f} -> +new {r['bf+base+new']:.4f} "
+            f"(+{r['bf+base+new'] - r['bf+base']:.4f}) | SP {r['sp']:.4f} -> {r['sp+base+new']:.4f}")

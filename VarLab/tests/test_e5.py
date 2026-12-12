@@ -1,0 +1,113 @@
+"""E5 ratings: Glicko by hand, Massey and least squares on constructed data, the weekly rule, and the harness."""
+import datetime as dt
+
+import duckdb
+import numpy as np
+import pytest
+
+from varlab import asat, canonical, comments, figures, geometry, measures
+from varlab.features import build, e5
+from conftest import TROTS, build_gbgb
+
+
+def _glicko(h, t):
+    """h: (day, race, player, score, weight); t: (day, player). Returns r, rd, n per target."""
+    h = np.array(h, float)
+    t = np.array(t, float)
+    out = [np.empty(len(t)) for _ in range(3)]
+    e5._glicko(h[:, 0].astype(np.int64), h[:, 1].astype(np.int64), h[:, 2].astype(np.int64), h[:, 3], h[:, 4],
+               t[:, 0].astype(np.int64), t[:, 1].astype(np.int64), 3, e5.R0, e5.RD0, e5.RD_MIN, e5.C_PER_DAY, *out)
+    return out
+
+
+def test_glicko_by_hand():
+    # day 10: player 0 beats player 1 (two new players: Glicko-1 with RD 350 both)
+    r, rd, n = _glicko([(10, 1, 0, 0.5, 1.0), (10, 1, 1, -0.5, 1.0)], [(10, 0), (11, 0), (11, 1), (11, 2)])
+    assert r[0] == e5.R0 and rd[0] == e5.RD0 and n[0] == 0          # same day: the state before the race
+    q = np.log(10) / 400
+    g = 1 / np.sqrt(1 + 3 * q * q * 350 ** 2 / np.pi ** 2)
+    den = 1 / 350 ** 2 + q * q * g * g * 0.25
+    assert r[1] == pytest.approx(1500 + q / den * g * 0.5) and r[2] == pytest.approx(1500 - q / den * g * 0.5)
+    assert rd[1] == pytest.approx(np.sqrt(np.sqrt(1 / den) ** 2 + e5.C_PER_DAY ** 2 * 1))   # one day off
+    assert n[1] == 1 and r[3] == e5.R0                                                       # player 2 never ran
+
+
+def test_glicko_rd_grows_while_idle_and_caps():
+    _, rd, _ = _glicko([(0, 1, 0, 0.5, 1.0), (0, 1, 1, -0.5, 1.0)], [(1, 0), (100, 0), (5000, 0)])
+    assert rd[0] < rd[1] < rd[2] == e5.RD0
+
+
+def _feat_con(rows):
+    """A meas.feat-like `runs` and a canon.event-like `ev` from (race, runner, day, nfp, fig, behind, trap)."""
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE ev (source VARCHAR, race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR,
+                   venue_id BIGINT, start_pos INTEGER, sire_id BIGINT, dam_id BIGINT)""")
+    con.execute("""CREATE TABLE runs (race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR, nfp DOUBLE,
+                   fig DOUBLE, behind_s DOUBLE, venue_id BIGINT, start_pos INTEGER)""")
+    d0 = dt.date(2024, 1, 1)   # a Monday
+    for race, rnr, day, nfp, fig, bhd, trap in rows:
+        dd = d0 + dt.timedelta(days=day)
+        con.execute("INSERT INTO ev VALUES ('s', ?, ?, ?, 'race', 1, ?, 7, ?)", [race, rnr, dd, trap, 10 + rnr])
+        if nfp is not None:
+            con.execute("INSERT INTO runs VALUES (?, ?, ?, 'race', ?, ?, ?, 1, ?)", [race, rnr, dd, nfp, fig, bhd, trap])
+    return con
+
+
+def test_massey_orders_runners_and_ignores_its_own_week():
+    # weeks 0-2: A (1) beats B (2) by 0.5 NFP; B beats C (3) by 0.5. Target race 99 on day 23 (Tuesday, week 3).
+    rows = []
+    for k in range(6):
+        day = 3 * k
+        rows += [(10 + k, 1, day, 0.5, 101, 0.0, 1), (10 + k, 2, day, -0.5, 100, 0.2, 2),
+                 (30 + k, 2, day + 1, 0.5, 100, 0.0, 1), (30 + k, 3, day + 1, -0.5, 99, 0.2, 2)]
+    rows += [(98, 3, 22, 0.5, 105, 0.0, 1), (98, 1, 22, -0.5, 95, 0.5, 2)]   # Monday of week 3: not seen
+    rows += [(99, 1, 23, None, None, None, 1), (99, 2, 23, None, None, None, 2), (99, 3, 23, None, None, None, 3)]
+    con = _feat_con(rows)
+    ids, f, _ = e5.compute_massey(con, "ev", "runs", [99])
+    r = dict(zip(ids["runner_id"].tolist(), f["massey__nfp"].tolist()))
+    assert r[1] > r[2] > r[3]
+    con.execute("DELETE FROM runs WHERE race_id = 98")
+    _, f2, _ = e5.compute_massey(con, "ev", "runs", [99])
+    np.testing.assert_allclose(f["massey__nfp"], f2["massey__nfp"])           # same-week Monday race not used
+
+
+def test_lsq_recovers_runner_order():
+    rng = np.random.default_rng(3)
+    ability = {1: 0.0, 2: 0.3, 3: 0.6, 4: 0.9}                               # seconds slower
+    rows, rid = [], 0
+    for day in range(0, 60, 2):
+        rid += 1
+        dogs = rng.permutation(list(ability))[:3]
+        for trap, dg in enumerate(dogs, 1):
+            rows.append((rid, int(dg), day, 0.0, 100 - 3 * ability[dg], ability[dg] + rng.normal(0, 0.05), trap))
+    rows += [(999, d, 70, None, None, None, d) for d in ability]
+    con = _feat_con(rows)
+    ids, f, _ = e5.compute_lsq(con, "ev", "runs", [999])
+    r = dict(zip(ids["runner_id"].tolist(), f["lsq__bhd__rnr"].tolist()))
+    assert r[1] > r[2] > r[3] > r[4]                                          # higher = better (negated behind)
+    rf = dict(zip(ids["runner_id"].tolist(), f["lsq__fig__rnr"].tolist()))
+    assert rf[1] > rf[2] > rf[3] > rf[4]
+
+
+def _prepare(con):
+    measures.build(con, log=lambda *a: None)
+    geometry.build(con, log=lambda *a: None)
+    figures.build(con, log=lambda *a: None)
+    comments.build(con, log=lambda *a: None)
+    comments.combine(con, log=lambda *a: None)
+
+
+@pytest.mark.parametrize("tbl", e5.tables())
+def test_as_at_on_synthetic_gbgb(synthetic, tbl):
+    build_gbgb(synthetic)
+    _prepare(synthetic)
+    caps = frozenset(canonical.supplied(synthetic))
+    assert asat.check(synthetic, e5.harness_fn(tbl, caps), "canon.event", [2, 3, 4, 5], runs="meas.feat") == []
+
+
+@pytest.mark.parametrize("tbl", e5.tables())
+def test_as_at_on_synthetic_trots(trots, tbl):
+    canonical.build(trots, TROTS, log=lambda *a: None)
+    _prepare(trots)
+    caps = frozenset(canonical.supplied(trots))
+    assert asat.check(trots, e5.harness_fn(tbl, caps), "canon.event", [902, 903, 904], runs="meas.feat") == []

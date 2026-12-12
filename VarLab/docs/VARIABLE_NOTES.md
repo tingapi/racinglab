@@ -105,6 +105,20 @@ The conventions every VarLab variable follows. The register of individual variab
 - Crossing risk: for adjacent occupied traps (inside a, outside b): max(0, line_a - line_b) x exp(-|ep_a - ep_b| / 2)
   / trap gap; a runner's risk is the sum over its two neighbours. Line 0 rails .. 2 wide; ep = early figure.
 
+## Ratings (feat.elo, massey, lsq; 2026-12-12; docs/PILOT.md step 5)
+- `varlab.features.e5`. **Glicko** (`elo`): Glicko-1 per runner from finishing order (NFP), every pair in a race a game
+  weighted 1 / (n - 1); state updated after each day, a target reads the state at the start of its day; RD grows by
+  c = 12.8 per sqrt(day) off (back to 350 after about two years), floor 30. Variants: races only; races + trials at
+  half weight. Features: rating, RD, games, rating - 2 RD.
+- **Weekly solves** (the human, 2026-12-12): the solve for the week starting Monday M uses runs before M (2-year
+  window, half-life 365 days) and serves every race of that week; a run earlier in the same week is not used.
+  **Massey** (`massey`): (M + I) r = p over pairs met (M_ii = decayed meetings, M_ij = -weight, p_i = sum of weight
+  x NFP difference); a second right-hand side on figure differences; scipy conjugate gradients. **Run ratings**
+  (`lsq`, the human's design): runner + trap-on-the-day + sire + dam = target (seconds behind the winner, negated so
+  higher is better; and the figure), damped least squares (scipy lsqr, damp 1); today's trap term = the window mean
+  of the track x trap's day effects. Features: runner, sire, dam, trap and their total, for each target.
+- Not in the pilot yet: the PageRank / Keener ranking (primer); it can reuse the weekly pair matrix.
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

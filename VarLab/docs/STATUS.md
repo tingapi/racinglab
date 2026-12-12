@@ -1,5 +1,27 @@
 # Status
 
+**2026-12-12: pilot step 5 done: E5 ratings (Glicko, Massey, run-rating least squares); 21 more features (756).**
+- **Benchmark changed** (the human): the main benchmark is now the Betfair win mid-price at 60 s
+  (`canon.market_m060`); bookmaker SP is kept for reference. Benchmark races = every runner has SP and a Betfair
+  back and lay at m060 (112k races, 2017-2019): SP 0.1432, BF 0.1462, BF + figure base 0.1482.
+- `feat.elo` 8 (Glicko, sequential per race: rating, RD, games, r - 2 RD; races only / races + trials at half
+  weight), `feat.massey` 3 (weekly re-solve, 730-day window, 365-day half-life: NFP and figure margins; meetings),
+  `feat.lsq` 10 (weekly re-solve: runner + trap-for-the-day + sire + dam = metres behind, and the same on figures;
+  each part and the total). Weekly re-solves approved by the human; a week's races use the solve of the
+  previous Monday.
+- **Build:** elo 9 s, massey 1,445 s, **lsq 9,049 s (2.5 h): too slow**, to speed up (fewer lsqr iterations with the
+  warm start, a smaller damped system, or solving on changed components only) before the full set is rebuilt often.
+- **Screen** (alone, best feature): `elo__r__all` 0.0388, `massey__fig` 0.0337, `lsq__fig__total` 0.0272; the lsq
+  parts alone are weak (0.0004-0.0039), the total carries it. Games count and meetings get negative coefficients
+  (more runs = older dog). Sets (alone / + figure base / BF + base -> + new):
+  elo 0.0565 / +0.0272 / +0.0013; massey 0.0464 / +0.0271 / +0.0011; lsq 0.0347 / +0.0078 / +0.0012;
+  **step 5 all 0.0713 / +0.0365 / +0.0028** (BF + base 0.1482 -> 0.1511); match-up + step 5 +0.0036 (match-up alone
+  +0.0025, so they overlap).
+- **Tests:** 143 (142 pass, 1 live skip at times).
+
+**Next:** pilot step 6: E6 market features (current race at the 60 s lead, past market against results), then
+PageRank / Keener, within-race transforms, the lsq speed-up and the shp vectorisation.
+
 **2026-12-12: pilot step 4 done: race shape, head to head, match-up; 46 more features (735).**
 - **Today's field** = all declared runners (a later withdrawal is a result, so not removable as-at); their inputs are
   stored as-at features. **Past opponents:** pairs of runners in the same past race, with who beat whom, NFP and
