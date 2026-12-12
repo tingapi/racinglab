@@ -1,5 +1,9 @@
 # Status
 
+**2026-12-11 (later): feature framework recorded** in `docs/FEATURE_FRAMEWORK.md` from the human's primer
+(dimensions, families, attributes, principles; open questions listed there). Agreed since: half-lives, finish-time bound, cross selection
+(2a). Sent to DBLab: `docs/requests/DBLAB_TRACK_GEOMETRY.md`. Next: agree the build order (section 5), approve P1. Still no variable code.
+
 **2026-12-11: exchange prices + new as-at rules** (docs/DECISIONS.md, VARIABLE_NOTES "As-at rules", "Exchange
 market"). Past races count from the next day only; the current race's market only up to the decision lead.
 

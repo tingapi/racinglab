@@ -26,3 +26,14 @@ One dated line per decision, newest last.
   no snapshot uses a loop after its point (DATA_NOTES B7), the guarantee the decision-point filter relies on.
 - 2026-12-11: Scope of this step: interface + `base.market_<point>` (one row per runner at one lead). No features
   until P1 is approved.
+- 2026-12-11: Features are built in the framework of `docs/FEATURE_FRAMEWORK.md` (the human's primer, guidance not
+  rules), plus independent VarLab families marked [VarLab] there.
+- 2026-12-11: Half-lives in days 14, 30, 60, 120, 365 and none; also in runs 2, 4, 8 and none, to compare (the human).
+- 2026-12-11: Finish time bounded to [0.9, 1.015] x the race's median finisher time; no time -> 1.015 x median. Not
+  driven by trouble comments (coverage not reliable) (the human).
+- 2026-12-11: Crosses and their depth are chosen from the data (support, variation, added value on early years only),
+  each cross shrunk toward its parents; method in FEATURE_FRAMEWORK 2a (the human).
+- 2026-12-11: Track geometry to be sourced online by DBLab behind its contract (the human approved); request in
+  `docs/requests/DBLAB_TRACK_GEOMETRY.md`, with a question on GBGB bend positions.
+- 2026-12-12: P1 approved (the human): canonical schema, `dblab_gbgb` adapter, synthetic second source, engine,
+  store and catalog, then families in the order of FEATURE_FRAMEWORK section 5, each family agreed before it is built.
