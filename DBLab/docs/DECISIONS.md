@@ -2,6 +2,17 @@
 
 Component decisions, newest first. Cross-cutting decisions are in the repo root `docs/DECISIONS.md`.
 
+## 2026-12-12: track geometry may be sourced online (VarLab request)
+
+- **Approved by the human:** first in the VarLab chat on 2026-12-11, and confirmed for DBLab chats on 2026-12-12.
+- **Scope:** track geometry and race-distance figures for `ref/track_geometry.csv` and `ref/track_distance.csv`
+  (plan: `docs/plans/TRACK_GEOMETRY.md`). Public track websites, GBGB track pages and published track guides only,
+  read only. No paid sources, no logins and no automated crawling: pages are read one by one while curating.
+- **Provenance:** each row keeps its source URL and the date it was retrieved. No local copies of pages and no quotes
+  are stored.
+- **Order:** part A (geometry, contract 2.1) first. Part B (bend events from race comments) comes after A, with its
+  own gate.
+
 ## 2026-12-10: two update modes, scoped exchange relinking, automatic new-name decisions
 
 - **Why:** the 06:00 `update` took 52 min on 10 Dec, against about 3 min before exchange prices (contract 2.0).
