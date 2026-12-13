@@ -194,3 +194,12 @@ SP is set at the off, so it can be a model target or baseline but never an input
   `inputs` (`asat.Inputs`) names the tables to read: `events`, `price`, `market`, `exacta`, `race`. The function
   applies the rules itself (e.g. `h.race_date < t.race_date`); the harness checks it did.
 - **Required:** every variable gets a harness test on synthetic data and on live dates, at each lead it is built for.
+
+## Within-race transforms (feat.trf; 2026-12-13; docs/PILOT.md step 7)
+- `varlab.features.e7` on the core subset `features/core_set.py` (chosen by `varlab.features.core.select`: screened
+  gain >= 0.002, greedy by gain with within-race |corr| <= 0.85; tables shp, h2h and mkt_m060 left out as already
+  field-relative). Re-run the selection only on purpose: the list is frozen so builds are reproducible.
+- Field = all declared entries of today's race (never entry_status). Over the runners where x is known:
+  `trf_rank__x` percentile (0 lowest, 1 highest, ties averaged, 0.5 if one known), `trf_dm__x` x - field mean,
+  `trf_z__x` (x - mean) / sample sd (NULL if fewer than two known or sd 0). Missing x stays missing.
+- As-at: the harness recomputes every core input with its own module from the truncated inputs, then transforms.

@@ -1,5 +1,24 @@
 # Status
 
+**2026-12-13: pilot step 7 done: within-race transforms of 80 core features; 240 more features (1,044).**
+- **Core subset, data-driven** (`varlab.features.core`, result in `features/core_set.py`, in git): all 804 features
+  screened (`outputs/reports/screen_all.csv`); candidates = runner-level tables (shp, h2h, mkt_m060 are already
+  field-relative) with gain >= 0.002; greedy by gain, keeping a feature unless its within-race correlation with one
+  already kept exceeds 0.85 (40k sampled races). 80 picked from 14 tables: hist_rnr 24, fig_q 10, seq_rnr 10,
+  conn_trn 7, hist_fig 6, vsm 4, lsq 3, mup 3, trial_fig 3, conn_dam 3, elo 2, any_fig 2, geo_rnr 2, massey 1.
+- `feat.trf` (`varlab.features.e7`): percentile rank, minus the field mean, z-score in today's field (all declared
+  runners). Build 359 s. The harness recomputes every input from the truncated inputs (live: 3 min per race);
+  a field taken from who ran (a result) is caught.
+- **Screen:** alone, transforms score a little below the raw feature (rank -0.0015, z -0.0006 on average;
+  minus-the-mean equals the raw feature in a within-race linear model, it is for tree models). Jointly: the 80 core
+  features add +0.0056 over BF + figure base (0.1482 -> 0.1538); rank + z added to the core add +0.0074 without the
+  market and **+0.0020 over BF + core (0.1535 -> 0.1556)**, of which about 0.0007 is in-sample optimism (160 more
+  coefficients over 112k races): the per-race scaling carries some signal a linear model cannot get from raw values.
+- **Tests:** 158 (157 pass, 1 live skip at times).
+
+**Next (pilot complete: 1,044 features):** pilot report and the human's review; then PageRank / Keener, the lsq
+speed-up (2.5 h) and shp vectorisation, and the data-driven cross search (FEATURE_FRAMEWORK 2a).
+
 **2026-12-13: pilot step 6 done: E6 market features at the 60 s lead; 48 more features (804).**
 - `feat.mkt_m060` 19 (today's race, snapshots m120 ... m060 only: Betfair win mid / back / lay, spread, rank, book,
   depth share, matched, drift from m120 / m090, volatility, place, Betdaq, exacta-implied win / top two) and

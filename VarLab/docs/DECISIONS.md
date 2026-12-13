@@ -61,3 +61,6 @@ One dated line per decision, newest last.
 - 2026-12-13: Market features (step 6): built for the 60 s lead from today's snapshots m120 ... m060 only; past races are
   compared with their own m060 market (late money may use their 'off' point, rule 1). Missing prices stay NULL, never
   treated as a drift (B7); probabilities are normalised over the runners priced at that point.
+- 2026-12-13: Transforms (step 7): the core subset is chosen from the data (top by one-feature gain, within-race
+  |corr| <= 0.85, runner-level tables only) and frozen in features/core_set.py; transforms use all declared runners
+  as the field (as step 4). Rank, minus the field mean and z-score for each core feature.
