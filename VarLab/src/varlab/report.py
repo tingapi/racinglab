@@ -91,6 +91,8 @@ def clogit(X, won, starts, iters=50, ridge=1e-6):
     race = np.repeat(np.arange(len(starts)), sizes)
     rm = np.add.reduceat(X, starts) / sizes[:, None]
     keep = ((X - rm[race]) ** 2).sum(0) > 1e-9 * n
+    if not keep.any():                                # only race-level columns: no within-race signal
+        return np.zeros(k), 0.0
     Xk = X[:, keep]
     lam = ridge * len(starts)
     b = np.zeros(Xk.shape[1])
