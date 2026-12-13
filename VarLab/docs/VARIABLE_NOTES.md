@@ -119,6 +119,23 @@ The conventions every VarLab variable follows. The register of individual variab
   of the track x trap's day effects. Features: runner, sire, dam, trap and their total, for each target.
 - Not in the pilot yet: the PageRank / Keener ranking (primer); it can reuse the weekly pair matrix.
 
+## Market (feat.mkt_m060, vsm; 2026-12-13; docs/PILOT.md step 6)
+- `varlab.features.e6`, reading the exchange views only through `varlab.market`. Built for decision lead 60 s; a
+  table per lead (`mkt_<point>`) if other leads are added.
+- **Probabilities:** q = 2 / (back + lay) where both prices exist, else 1 / back or 1 / lay; normalised over the
+  runners priced at that point (B7: a missing price is not a drifting dog). The place market is normalised to k
+  places, k = the rounded sum of its raw q. Exacta: q per trap pair, normalised over the priced pairs; a trap's
+  win = its row sum, top two = row + column sums.
+- **`mkt_m060`** (today's race; rule 2, `market.current_filter(60)`): Betfair win mid / back / lay probabilities,
+  log mid, spread ln(lay / back), rank, book (overround), ln matched, share of the money shown at the best prices,
+  drift from m120 and m090 (positive = shortened), sd of ln p over m120 ... m060, place probability and place vs
+  win, Betdaq mid and Betdaq vs Betfair, exacta-implied win and top two and exacta vs win. NULL where not priced.
+- **`vsm`** (past races against their market; rule 1): per past run with a Betfair win price at m060 of its race:
+  ln(p x priced runners), win residual (won - p), place residual (placed in the top k - place p), NFP - the NFP of
+  its market rank, steam ln p(m060) - ln p(m120), late money ln p(off) - ln p(m060) (past races may use any point).
+  Decayed means shrunk to 0 with k = 3: runner (365 days, all, 4 runs), trainer (120, 365 days); the runner's
+  priced-run count and its last priced run's ln(p x n) and steam.
+
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
 

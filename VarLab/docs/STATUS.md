@@ -1,5 +1,21 @@
 # Status
 
+**2026-12-13: pilot step 6 done: E6 market features at the 60 s lead; 48 more features (804).**
+- `feat.mkt_m060` 19 (today's race, snapshots m120 ... m060 only: Betfair win mid / back / lay, spread, rank, book,
+  depth share, matched, drift from m120 / m090, volatility, place, Betdaq, exacta-implied win / top two) and
+  `feat.vsm` 29 (past races against their market at m060: how fancied, win / place residuals, NFP vs market rank,
+  steam, late money to the off; runner and trainer decayed means; last priced run). Build 61 s + 35 s.
+- **Screen** (benchmark races, BF + figure base 0.1482): today's market adds little beyond the mid price
+  (all 19: +0.0006; back / lay / spread +0.0003; drift +0.0001; place + exacta +0.0001), so the mid at 60 s
+  already carries it. Past market adds more: runner +0.0013, trainer +0.0003, all vsm +0.0016; mkt + vsm +0.0022.
+  Alone, the best vsm feature is how fancied the dog was in its last 4 races (0.015). Win residuals are ~0 (the
+  market has no lasting per-dog bias); late money in past races (m060 -> off) is positive: dogs that attract late
+  money are better than their 60 s price. Book and matched are race-level (0 alone, for interactions).
+- **Tests:** 152 (151 pass, 1 live skip at times); reading after the lead (m015) is caught by the harness.
+
+**Next:** pilot step 7: within-race transforms (rank, difference from the field mean, z-score of a core subset);
+then PageRank / Keener, the lsq speed-up (2.5 h) and the shp vectorisation.
+
 **2026-12-12: pilot step 5 done: E5 ratings (Glicko, Massey, run-rating least squares); 21 more features (756).**
 - **Benchmark changed** (the human): the main benchmark is now the Betfair win mid-price at 60 s
   (`canon.market_m060`); bookmaker SP is kept for reference. Benchmark races = every runner has SP and a Betfair

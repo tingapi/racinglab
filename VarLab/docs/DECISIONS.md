@@ -58,3 +58,6 @@ One dated line per decision, newest last.
 - 2026-12-12: The main screening benchmark is the Betfair win mid-price at the 60 s decision lead (`canon.market_m060`);
   bookmaker SP stays as a reference only (the human). Ratings (step 5) are re-solved weekly (Massey, run-rating least
   squares); a week's races use the previous solve; Glicko is sequential per race (the human approved weekly re-solves).
+- 2026-12-13: Market features (step 6): built for the 60 s lead from today's snapshots m120 ... m060 only; past races are
+  compared with their own m060 market (late money may use their 'off' point, rule 1). Missing prices stay NULL, never
+  treated as a drift (B7); probabilities are normalised over the runners priced at that point.
