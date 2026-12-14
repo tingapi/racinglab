@@ -55,7 +55,8 @@ Never read, write, list, import or copy from:
 If a task seems to need any of these, stop and ask the human. The rules are enforced by the deny rules in each
 `.claude/settings.json`. Any exception needs a dated entry in `docs/DECISIONS.md` first. The only exceptions
 (2026-12-14) are VarLabLegacy's: read `E:\Claude\Migrate\Cyber` read-only; and read `E:\Claude\Creds` and query the
-legacy MySQL read-only for field mapping during its phase V3 only. Details in `VarLabLegacy/CLAUDE.md`.
+legacy MySQL read-only for field mapping during its phase V3 only. Details in `VarLabLegacy/CLAUDE.md`. And VarLab's:
+read `E:\Claude\VariableFilter` code and docs read-only for the comment comparison (`VarLab/tools/compare_vf/`).
 
 ## Shared working rules
 

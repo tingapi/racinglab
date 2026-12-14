@@ -30,3 +30,4 @@ One dated line per decision, newest last. Component decisions live in each compo
   `E:\Claude\Creds` and run Cyber's database queries read-only against the legacy MySQL, for field mapping only (its
   phase V3, from `VarLabLegacy/tools/mapping/`), secrets never printed; the Creds / `mysql` denies return after its
   gate V3a. Writes to Migrate and Creds stay denied. Every other component keeps full isolation.
+- 2026-12-14: Isolation exception, VarLab only (the human): read `E:\Claude\VariableFilter` code and docs, read-only, to rebuild its comment variables and Beyer speed rating from DBLab data for a comparison with VarLab's comment variables. No VariableFilter data, pickles, precomputed frames or old-database access; nothing copied verbatim; the rebuild lives in `VarLab/tools/compare_vf/`, outside `VarLab/src/`. Writes to VariableFilter stay denied. Every other component keeps full isolation from it.

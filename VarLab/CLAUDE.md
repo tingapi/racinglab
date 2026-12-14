@@ -20,6 +20,10 @@ import or copy from:
 If a task seems to need any of these, stop and ask the human instead. These rules are also enforced by deny rules in
 `.claude/settings.json`.
 
+Exception (2026-12-14, `docs/DECISIONS.md`): read `E:\Claude\VariableFilter` **code and docs** read-only, to rebuild its
+comment variables and Beyer speed rating in `tools/compare_vf/` (never in `src/`). No VariableFilter data, pickles,
+frames or old database; nothing copied verbatim; never write there.
+
 ## Data
 
 - **Source of truth: DBLab's DuckDB database**, `E:\Claude\RacingLab\DBLab\data\gbgb.duckdb` (GBGB results and exchange prices, cleaned).
