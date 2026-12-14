@@ -5,9 +5,7 @@
 - V1: VarLab base forked (see DECISIONS); trimmed CLI (`check`, `build-canon`, `build-market`); store layout test.
 - Gate V1: 48 tests pass (live included); live `check` passes (contract 2.1, build 36); `build-canon`: 4,973,048
   entries, 1,244,782 races, 59 s.
-- **Waiting on the root chat:** root `docs/DECISIONS.md`, `CLAUDE.md` (components, dependency diagram, contracts,
-  isolation exception) and `docs/ROADMAP.md` (L1 / L2 -> V1–V5). The Cyber exception is not used until the root
-  DECISIONS entry exists.
+- Root docs updated (DECISIONS, CLAUDE.md, ROADMAP): the Cyber and Creds exceptions are recorded; V2 may start.
 
 ## Phases (plan agreed 2026-12-14)
 

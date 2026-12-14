@@ -7,14 +7,15 @@ repo root is for cross-cutting work only: layout, this file, `docs/ROADMAP.md` a
 ## Components and dependency direction
 
 ```
-DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
+DBLab  ->  VarLab        ->  ModelLab
+DBLab  ->  VarLabLegacy  ->  ModelLab
 ```
 
 | Folder | Role | Publishes |
 |---|---|---|
 | `DBLab/` | sources -> cleaned DuckDB (GBGB now, Betfair next) | `model.*` views + `model.contract` |
 | `VarLab/` | canonical schema, source adapters, feature engine, feature store | canonical + features contracts (P1) |
-| `LegacyCalc/` | extracted `newcalc` behind a VarLab-fed interface; **not created** unless gate L1 passes | `legacy.*` features |
+| `VarLabLegacy/` | the legacy variable code (ported in Migrate\Cyber) fed from DBLab; VarLab's store layout; replaces the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `feat.catalog`) |
 | `ModelLab/` | targets, feature assessment, models, backtests | reports only |
 
 - **Dependency direction is one way.** A component reads only the **published contract** of the component upstream
@@ -30,6 +31,7 @@ DBLab  ->  VarLab  ->  (LegacyCalc)  ->  ModelLab
 | `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.x (VarLab supports major 2 only) |
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
+| `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout | none yet (V4) |
 
 ## DBLab holds live data
 
@@ -51,8 +53,9 @@ Never read, write, list, import or copy from:
 - the `newcalc` package, srbetting, or any legacy code, pickles or pre-calculated variable frames.
 
 If a task seems to need any of these, stop and ask the human. The rules are enforced by the deny rules in each
-`.claude/settings.json`. The single planned exception (LegacyCalc reading srbetting tag `v1.0.0` during L2) needs a
-dated entry in `docs/DECISIONS.md` first.
+`.claude/settings.json`. Any exception needs a dated entry in `docs/DECISIONS.md` first. The only exceptions
+(2026-12-14) are VarLabLegacy's: read `E:\Claude\Migrate\Cyber` read-only; and read `E:\Claude\Creds` and query the
+legacy MySQL read-only for field mapping during its phase V3 only. Details in `VarLabLegacy/CLAUDE.md`.
 
 ## Shared working rules
 

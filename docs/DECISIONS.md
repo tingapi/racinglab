@@ -17,3 +17,16 @@ One dated line per decision, newest last. Component decisions live in each compo
   under two as-at rules: past races count only from the next day (no intra-day results); the current race's market
   only from snapshots at or before the decision lead (never `off`). ModelLab still reads the current race's market
   from DBLab for its baselines and backtests. Details: `VarLab/docs/DECISIONS.md`, `VarLab/docs/VARIABLE_NOTES.md`.
+- 2026-12-14: New component **VarLabLegacy** (the human): the legacy variable code ported in `E:\Claude\Migrate\Cyber`,
+  run on DBLab's data instead of the legacy MySQL, publishing a DuckDB with VarLab's store layout
+  (`VarLabLegacy/outputs/varlablegacy.duckdb`) for ModelLab. Dependencies: DBLab -> VarLab -> ModelLab and
+  DBLab -> VarLabLegacy -> ModelLab; VarLabLegacy forks VarLab's DBLab-reading code once (commit `bc77045`) and then
+  never imports VarLab or reads its outputs. It **replaces LegacyCalc**, gates L1 / L2 and the planned srbetting
+  `v1.0.0` exception. Its gates (V1–V5) are internal, with no golden or parity comparison: the goldens came from a
+  different source. Feature names are those the legacy grammar generates. As-at rules are VarLab's (next day only;
+  the current race's market at or before the decision lead).
+- 2026-12-14: Isolation exceptions, **VarLabLegacy only** (the human): read `E:\Claude\Migrate\Cyber`, read-only,
+  permanently (copy only variable-generation code: no comparisons, golden checks, MySQL readers); read
+  `E:\Claude\Creds` and run Cyber's database queries read-only against the legacy MySQL, for field mapping only (its
+  phase V3, from `VarLabLegacy/tools/mapping/`), secrets never printed; the Creds / `mysql` denies return after its
+  gate V3a. Writes to Migrate and Creds stay denied. Every other component keeps full isolation.
