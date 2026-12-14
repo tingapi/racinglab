@@ -73,3 +73,4 @@ One dated line per decision, newest last.
 - 2026-12-14: Run-rating least squares solved exactly (normal equations + preconditioned CG) instead of lsqr capped at 200 iterations; weekly solves run in parallel worker processes.
 - 2026-12-14: PageRank and Keener (table prk) on the Massey pairs, reported per game: PageRank against its coin-flip expectation for the runner's games; Keener against relative games. Raw versions dropped (they measure meetings, not ability).
 - 2026-12-14: Fifth question to revisit added to FEATURE_FRAMEWORK section 6: weight values by the run count behind them (the human).
+- 2026-12-14: Race shape computed for all races at once (e4._shape_values) instead of a Python loop per race; same values, the old loop kept as the test reference.

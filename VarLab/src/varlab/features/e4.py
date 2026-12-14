@@ -89,19 +89,128 @@ def _field(con, events, race_ids, caps):
     return out, set(ins)
 
 
-def _rank01(v, starts, sizes, higher_better=True):
-    """Within-race rank scaled 0 (best) .. 1 (worst); NaN where v is NaN or the race has < 2 values."""
-    out = np.full(len(v), np.nan)
-    for s, n in zip(starts, sizes):
-        x = v[s:s + n]
-        ok = ~np.isnan(x)
-        m = ok.sum()
-        if m < 2:
-            continue
-        xs = -x if higher_better else x
-        r = np.argsort(np.argsort(np.where(ok, xs, np.inf), kind="stable"), kind="stable").astype(float)
-        out[s:s + n] = np.where(ok, r / (m - 1), np.nan)
+def _rank01(v, race, starts, higher_better=True):
+    """Within-race rank scaled 0 (best) .. 1 (worst); NaN where v is NaN or the race has < 2 values.
+    Ties keep row order (rows are sorted by race, trap, runner). `race` is each row's race index (0..), contiguous."""
+    n = len(v)
+    ok = ~np.isnan(v)
+    key = np.where(ok, -v if higher_better else v, np.inf)
+    order = np.lexsort((np.arange(n), key, race))
+    rank = np.empty(n)
+    rank[order] = np.arange(n) - starts[race[order]]
+    m = np.bincount(race, weights=ok, minlength=len(starts))[race]
+    return np.where(ok & (m >= 2), rank / np.where(m >= 2, m - 1, 1), np.nan)
+
+
+def _race_max(v, race, nr):
+    """Per race: max of the non-NaN values (-inf if none)."""
+    out = np.full(nr, -np.inf)
+    np.maximum.at(out, race, np.where(np.isnan(v), -np.inf, v))
     return out
+
+
+def _best_other(v, race, nr):
+    """For each row, the max of the other rows' non-NaN values in its race (NaN if none)."""
+    top = _race_max(v, race, nr)
+    is_top = v == top[race]                                           # False where v is NaN
+    n_top = np.bincount(race, weights=is_top, minlength=nr)
+    second = _race_max(np.where(is_top, np.nan, v), race, nr)        # max below the top
+    out = np.where(is_top & (n_top[race] == 1), second[race], top[race])
+    return np.where(np.isneginf(out), np.nan, out)
+
+
+def _mean_std(v, race, nr):
+    """Per-race mean and population sd of the non-NaN values (NaN if none); sd is exactly 0 when all are equal."""
+    ok = ~np.isnan(v)
+    x = np.where(ok, v, 0.0)
+    cnt = np.bincount(race, weights=ok, minlength=nr)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mu = np.bincount(race, weights=x, minlength=nr) / cnt
+        dev = np.where(ok, v - mu[race], 0.0)
+        sd = np.sqrt(np.bincount(race, weights=dev * dev, minlength=nr) / cnt)
+    lo = -_race_max(-v, race, nr)
+    sd = np.where(lo == _race_max(v, race, nr), 0.0, sd)               # all equal (or one value)
+    return np.where(cnt > 0, mu, np.nan), np.where(cnt > 0, sd, np.nan)
+
+
+def _shape_values(race, trap, g):
+    """The race-shape features from the field arrays: rows sorted by race, trap, runner; `race` the row's race index
+    (0.., contiguous); `trap` the draw (NaN = unknown, so not an occupied trap); g the inputs by short name."""
+    n = len(race)
+    nr = int(race[-1]) + 1 if n else 0
+    starts = np.flatnonzero(np.r_[True, race[1:] != race[:-1]]) if n else np.zeros(0, np.int64)
+    f = {}
+    ep, lp, slow = g["ep"], g["lp"], g["slow"]
+    f["shp__ep_rank"] = _rank01(ep, race, starts)
+    mu, sd = _mean_std(ep, race, nr)
+    mu, sd = mu[race], sd[race]
+    with np.errstate(invalid="ignore"):
+        f["shp__ep_z"] = np.where(sd > 0, (ep - mu) / np.where(sd > 0, sd, 1), np.nan)
+    f["shp__ep_gap_best_other"] = ep - _best_other(ep, race, nr)
+    f["shp__led_rank"] = _rank01(g["led"], race, starts)
+    f["shp__speed_par_rank"] = _rank01(g["speed_par"], race, starts)
+    f["shp__speed_par_gap_best_other"] = g["speed_par"] - _best_other(g["speed_par"], race, nr)
+
+    # occupied traps, in trap order within each race: neighbours are the adjacent rows of the same race
+    ok_t = ~np.isnan(trap)
+    occ = np.lexsort((np.arange(n), np.where(ok_t, trap, np.inf), race))
+    occ = occ[ok_t[occ]]
+    r_occ = race[occ]
+    n_occ = np.bincount(r_occ, minlength=nr)
+    a, b = occ[:-1], occ[1:]                                          # a inside, b outside
+    adj = r_occ[:-1] == r_occ[1:]
+    with np.errstate(invalid="ignore"):
+        gap = np.maximum(trap[b] - trap[a], 1.0)
+        close = np.exp(-np.abs(ep[a] - ep[b]) / EP_SCALE)
+        pr = np.maximum(0.0, lp[a] - lp[b]) * close / gap             # NaN if either line or pace is unknown
+    pr = np.where(adj, pr, np.nan)
+    has_pr = adj & ~np.isnan(pr)
+    tot = np.bincount(r_occ[:-1][has_pr], weights=pr[has_pr], minlength=nr)
+    tot = np.where(np.bincount(r_occ[:-1][has_pr], minlength=nr) > 0, tot, np.nan)
+
+    in_lp, out_lp, in_ep, out_ep, in_slow = (np.full(n, np.nan) for _ in range(5))
+    j_in, i_nb = b[adj], a[adj]                                       # row j and its inside neighbour
+    in_lp[j_in], in_ep[j_in], in_slow[j_in] = lp[i_nb], ep[i_nb] - ep[j_in], slow[i_nb]
+    j_out, o_nb = a[adj], b[adj]                                      # row j and its outside neighbour
+    out_lp[j_out], out_ep[j_out] = lp[o_nb], ep[o_nb] - ep[j_out]
+
+    parts = np.zeros(n)
+    n_parts = np.zeros(n)
+    hp = has_pr
+    np.add.at(parts, b[hp], pr[hp])
+    np.add.at(parts, a[hp], pr[hp])
+    np.add.at(n_parts, b[hp], 1)
+    np.add.at(n_parts, a[hp], 1)
+    risk = np.full(n, np.nan)
+    risk[occ] = np.where(n_parts[occ] > 0, parts[occ], np.where(n_occ[r_occ] == 1, 0.0, np.nan))
+    race_risk = np.full(n, np.nan)
+    race_risk[occ] = tot[r_occ]
+
+    tmax = _race_max(np.where(ok_t, trap, np.nan), race, nr)
+    draw = np.full(n, np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        dv = lp[occ] - 2.0 * (trap[occ] - 1) / (tmax[r_occ] - 1)
+    draw[occ] = np.where((tmax[r_occ] > 1) & ~np.isnan(lp[occ]), dv, np.nan)
+
+    # faster dogs inside / outside: compare each occupied runner with those k places further out in the race
+    nfi, nfo = np.zeros(n), np.zeros(n)
+    for k in range(1, int(n_occ.max()) if nr else 1):
+        lo_, hi_ = occ[:-k], occ[k:]                                  # lo_ is k places inside hi_
+        same = r_occ[:-k] == r_occ[k:]
+        strict = same & (trap[lo_] < trap[hi_])
+        with np.errstate(invalid="ignore"):
+            np.add.at(nfi, hi_[strict & (ep[lo_] > ep[hi_])], 1)      # a faster dog drawn inside hi_
+            np.add.at(nfo, lo_[strict & (ep[hi_] > ep[lo_])], 1)      # a faster dog drawn outside lo_
+    has_ep = np.zeros(n, bool)
+    has_ep[occ] = ~np.isnan(ep[occ])
+    nfi, nfo = np.where(has_ep, nfi, np.nan), np.where(has_ep, nfo, np.nan)
+
+    f.update({"shp__n_faster_inside": nfi, "shp__n_faster_outside": nfo, "shp__in_nb_lp": in_lp,
+              "shp__out_nb_lp": out_lp, "shp__in_nb_ep_diff": in_ep, "shp__out_nb_ep_diff": out_ep,
+              "shp__in_nb_slow": in_slow, "shp__crowd_risk": risk, "shp__race_crowd": race_risk,
+              "shp__style_vs_draw": draw, "shp__risk_x_traffic_loss": risk * g["gapq"],
+              "shp__risk_x_early_trouble": risk * g["tre"]})
+    return f
 
 
 def compute_shape(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None):
@@ -112,83 +221,10 @@ def compute_shape(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=N
     if n == 0:
         return ({}, {}, []) if not on_chunk else (None, None, [])
     rid = d["race_id"]
-    starts = np.flatnonzero(np.r_[True, rid[1:] != rid[:-1]])
-    sizes = np.diff(np.append(starts, n))
-    race = np.repeat(np.arange(len(starts)), sizes)
-    trap = d["start_pos"].astype(float)
+    race = np.cumsum(np.r_[False, rid[1:] != rid[:-1]])
     nan = np.full(n, np.nan)
     g = {k: d[k].astype(float) if k in have else nan for k in SHAPE_IN}
-    f = {}
-
-    def field_stat(v, fn):
-        out = np.full(len(starts), np.nan)
-        for i, (s, m) in enumerate(zip(starts, sizes)):
-            x = v[s:s + m]
-            x = x[~np.isnan(x)]
-            if len(x):
-                out[i] = fn(x)
-        return out
-
-    def best_other(v):
-        """max of the others in the race (NaN if none)."""
-        out = np.full(n, np.nan)
-        for s, m in zip(starts, sizes):
-            x = v[s:s + m]
-            for j in range(m):
-                o = np.delete(x, j)
-                o = o[~np.isnan(o)]
-                if len(o):
-                    out[s + j] = o.max()
-        return out
-
-    ep, lp = g["ep"], g["lp"]
-    f["shp__ep_rank"] = _rank01(ep, starts, sizes)
-    mu, sd = field_stat(ep, np.mean)[race], field_stat(ep, np.std)[race]
-    f["shp__ep_z"] = np.where(sd > 0, (ep - mu) / np.where(sd > 0, sd, 1), np.nan)
-    f["shp__ep_gap_best_other"] = ep - best_other(ep)
-    f["shp__led_rank"] = _rank01(g["led"], starts, sizes)
-    f["shp__speed_par_rank"] = _rank01(g["speed_par"], starts, sizes)
-    f["shp__speed_par_gap_best_other"] = g["speed_par"] - best_other(g["speed_par"])
-    nfi, nfo = np.full(n, np.nan), np.full(n, np.nan)
-    in_lp, out_lp, in_ep, out_ep, in_slow = (np.full(n, np.nan) for _ in range(5))
-    risk, race_risk, draw = np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
-    for s, m in zip(starts, sizes):
-        tr, e_, l_, sl = trap[s:s + m], ep[s:s + m], lp[s:s + m], g["slow"][s:s + m]
-        ok_t = ~np.isnan(tr)
-        if not ok_t.any():
-            continue
-        tmax = np.nanmax(tr)
-        pair_risk = {}
-        order = np.argsort(np.where(ok_t, tr, np.inf), kind="stable")
-        occ = [j for j in order if ok_t[j]]
-        for a, b in zip(occ[:-1], occ[1:]):          # adjacent occupied traps: a inside, b outside
-            gap = max(tr[b] - tr[a], 1.0)
-            close = np.exp(-abs(e_[a] - e_[b]) / EP_SCALE) if not np.isnan(e_[a] - e_[b]) else np.nan
-            pair_risk[(a, b)] = max(0.0, l_[a] - l_[b]) * close / gap if not np.isnan(l_[a] - l_[b]) else np.nan
-        tot = np.nansum(list(pair_risk.values())) if pair_risk and not all(np.isnan(list(pair_risk.values()))) \
-            else np.nan
-        for idx, j in enumerate(occ):
-            k = s + j
-            inside = occ[idx - 1] if idx > 0 else None
-            outside = occ[idx + 1] if idx + 1 < len(occ) else None
-            if not np.isnan(e_[j]):
-                nfi[k] = sum(1 for o in occ if tr[o] < tr[j] and not np.isnan(e_[o]) and e_[o] > e_[j])
-                nfo[k] = sum(1 for o in occ if tr[o] > tr[j] and not np.isnan(e_[o]) and e_[o] > e_[j])
-            if inside is not None:
-                in_lp[k], in_ep[k], in_slow[k] = l_[inside], e_[inside] - e_[j], sl[inside]
-            if outside is not None:
-                out_lp[k], out_ep[k] = l_[outside], e_[outside] - e_[j]
-            parts = [pair_risk[p] for p in ((inside, j), (j, outside)) if p in pair_risk]
-            parts = [x for x in parts if not np.isnan(x)]
-            risk[k] = sum(parts) if parts else (0.0 if len(occ) == 1 else np.nan)
-            race_risk[k] = tot
-            if tmax > 1 and not np.isnan(l_[j]):
-                draw[k] = l_[j] - 2.0 * (tr[j] - 1) / (tmax - 1)
-    f.update({"shp__n_faster_inside": nfi, "shp__n_faster_outside": nfo, "shp__in_nb_lp": in_lp,
-              "shp__out_nb_lp": out_lp, "shp__in_nb_ep_diff": in_ep, "shp__out_nb_ep_diff": out_ep,
-              "shp__in_nb_slow": in_slow, "shp__crowd_risk": risk, "shp__race_crowd": race_risk,
-              "shp__style_vs_draw": draw, "shp__risk_x_traffic_loss": risk * g["gapq"],
-              "shp__risk_x_early_trouble": risk * g["tre"]})
+    f = _shape_values(race, d["start_pos"].astype(float), g)
     wanted, skipped = shape_names(caps)
     f = {k: v for k, v in f.items() if k in wanted}
     ids = {"source": d["source"], "race_id": rid, "runner_id": d["runner_id"]}
