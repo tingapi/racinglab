@@ -1,5 +1,17 @@
 # Status
 
+**2026-12-14: comment variables compared with VariableFilter's (rebuilt on DBLab): `docs/COMMENTS_COMPARISON.html`.**
+- VF's method (lexicon parse, Beyer-style figure with projection variant, trouble-cost regression, 67 `cm_` variables)
+  rebuilt from its code in `tools/compare_vf/` (spec `VF_SPEC.md`; never in `src/`); tables `cmp.vf_cmt`, `cmp.vf_run`.
+  Parses 99.5% of DBLab comments; passes the as-at harness (two-year synthetic source and two live races).
+- Test: 112,002 benchmark races, leave one year out in 2017-2019, conditional logit and LightGBM (VF's settings).
+- **Results:** VF's figure beats speed_par (same five forms: 0.059 vs 0.044 alone, +0.0016 over Betfair, 3/3 years).
+  On the same (VF) figure the comment sets are level (VarLab +0.0034 / +0.0048, VF +0.0037 / +0.0044 over Betfair
+  + figure); VarLab's comment features beat VF's event rates; VF's trouble-corrected net figure adds +0.0006 /
+  +0.0014 on top of VarLab's comments. Packages: VF 0.1535 vs VarLab 0.1507; both 0.1543 / 0.1557.
+- **Open (the human's call):** rebuild speed_par with VF's ingredients (projection variant first); add a
+  trouble-cost net figure. `pandas` and `lightgbm` added as the optional `compare` dependencies.
+
 **2026-12-14: race shape (`shp`) vectorised: 30 s, was 273 s; values unchanged.**
 - `e4._shape_values` computes all 18 features for every race at once (neighbours are adjacent rows in race-trap
   order; faster-inside / outside by comparing runners k places apart). On the live store all 4,068,103 rows x 18

@@ -1,0 +1,58 @@
+<!-- VERDICT -->
+<div class="tiles">
+<div class="card tile"><div class="k">VF</div><div class="l">Better speed figure: +0.015 nats per race alone, +0.0016 over Betfair, all 3 years</div></div>
+<div class="card tile"><div class="k">Level</div><div class="l">Comment variables on the same (VF) figure: VarLab +0.0034, VF +0.0037 over Betfair + figure (interval spans 0)</div></div>
+<div class="card tile"><div class="k">VarLab</div><div class="l">Raw event information: VarLab's comment features beat VF's event rates by +0.0006 to +0.0010, all 3 years</div></div>
+<div class="card tile"><div class="k">Both</div><div class="l">They add to each other: VF's trouble-corrected figure adds +0.0006 to +0.0014 on top of VarLab's comments</div></div>
+</div>
+<p><b>As delivered, VariableFilter's package is better</b>: its figure with its comment variables beats VarLab's
+speed_par base with VarLab's comment features by about <b>0.003 nats per race</b> on top of Betfair, with either model.
+But almost all of that comes from <b>its speed figure</b>, not from how it reads comments:</p>
+<ol>
+<li><b>VF's Beyer-style figure is clearly better than speed_par.</b> In the same five forms, it scores 0.059 against
+0.044 alone (conditional logit) and adds 0.0016 more on top of Betfair, in every held-out year, with both models.</li>
+<li><b>On the same speed footing, the comment variables are level.</b> Measured on VF's figure, VarLab's comment
+features add +0.0034 (clogit) / +0.0048 (LightGBM) over Betfair, VF's +0.0037 / +0.0044: the differences are inside
+their intervals. On VarLab's weaker speed_par base VF's comments look better only because its net-figure variables
+carry VF's better figure with them.</li>
+<li><b>For what the comments themselves say, VarLab is ahead</b>: its features beat VF's event rates on every base
+and in every year (+0.0006 / +0.0010 over Betfair + figure, the clogit interval only just clear of 0; +0.007 / +0.011 without Betfair).</li>
+<li><b>VF's one distinctive idea is worth taking</b>: estimating what each kind of trouble costs and correcting the
+figure for it (the net figure). It adds +0.0006 / +0.0014 even on top of VarLab's comment features.</li>
+<li><b>The best set uses both</b>: Betfair + both speed figures + both comment sets reaches 0.1543 / 0.1557, against
+0.1507 for VarLab's offer and 0.1535 / 0.1533 for VF's.</li>
+</ol>
+<div class="note"><b>So for VarLab:</b> keep its comment features, and (1) rebuild speed_par with VF's ingredients,
+starting with the projection-based nightly variant, the log scale and the 12% clean band, testing each; (2) add a
+trouble-cost net figure. Both would be VarLab's own code built from this report's description (VF code stays out of
+<code>src/</code>); they are the human's call.</div>
+
+<!-- SPEED_NOTE -->
+<div class="note">The like-for-like row matters: speed_par in VF's own five forms (30 and 120-day means, 2-run mean,
+best of 6, last run, with race-centred copies) does <i>worse</i> than VarLab's 3-feature base, so VF's lead is the
+figure, not the number of forms. The likely sources are the nightly variant (VF judges how fast the track ran from how
+the rest of the meeting ran against their incoming ratings) and the clean-run rules; this comparison does not
+separate them.</div>
+
+<!-- CMT_NOTE -->
+<p class="sub">Read across a row: the base, then what each comment set adds to it. On VarLab's speed_par bases VF's
+set wins; on VF's figure the two are level (the interval for the difference spans 0). Both sets together always beat
+either one, so they hold different information.</p>
+
+<!-- SPLIT_NOTE -->
+<p>On VF's figure, VF's <b>event rates</b> add less than VarLab's comment features in every row and with both models:
+VarLab reads the comments better (more events, where in the race, context by track and trap, race shape, clean
+against in-traffic speed). VF's <b>net-figure part</b> is the part VarLab lacks: on VarLab's speed_par base it is
+worth as much as VarLab's whole comment set, and it still adds on top of VarLab's comments.</p>
+
+<!-- FIT_NOTE -->
+<p>The two models agree on every conclusion. LightGBM gets more out of the speed and comment sets on their own (the
+trees find shapes the linear model cannot), but once Betfair is in the gains are close, and the ranking of the sets
+does not change. Neither model favours one project: VarLab's features win the event-information comparison under
+VF's own model, and VF's figure wins under VarLab's.</p>
+
+<!-- EXTRA_CAVEATS -->
+<li><b>Untuned windows on both sides.</b> VF's half-lives (7, 30, 120 days) and VarLab's chosen decays were each set
+by their own project; neither was retuned here.</li>
+<li><b>The race-centred copies of VF's figure</b> add little under the conditional logit (a race-level shift cancels
+within a race; only the missing-value handling differs) but can help the trees; the like-for-like VarLab set gets the same copies.</li>

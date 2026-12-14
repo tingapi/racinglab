@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment variables: VarLab against VariableFilter</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --bar-track: #ececea;
+  --good: #008a17; --warn: #b77b00; --muted: #8a8a8a; --accent-bg: #eef4fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --bar-track: #262626;
+    --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --bar-track: #262626;
+  --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p, li { max-width: 78ch; }
+.lede { color: var(--text-secondary); margin: 0 0 22px; }
+.sub { color: var(--text-secondary); font-size: 12.5px; line-height: 1.35; }
+code { font: 12.5px ui-monospace, Consolas, monospace; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile .k { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-secondary); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.bar { width: 110px; height: 10px; background: var(--bar-track); border-radius: 4px; margin-top: 5px; }
+.bar span { display: block; height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 0; }
+.bar:hover span { filter: brightness(1.15); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 10px;
+  border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .03em; }
+.tag.strong { color: var(--good); } .tag.useful { color: var(--series-1); }
+.tag.minor { color: var(--warn); } .tag.weak { color: var(--muted); } .tag.benchmark { color: var(--text-secondary); }
+.note { background: var(--accent-bg); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.ladder td:first-child { white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .bar { width: 70px; } }
+.hbar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar .t { height: 12px; background: var(--bar-track); border-radius: 4px; }
+.hbar .t span { display: block; height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.hbar .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>Comment variables: VarLab against VariableFilter</h1>
+<p class="lede">Which method turns greyhound in-running comments into better predictive variables: VarLab's, or the
+one built in the VariableFilter project (VF) with its Beyer-style speed figure? VF's method was rebuilt from its code
+on DBLab data so that both are measured on the same races, the same years and the same models. Report of 14 December
+2026; all numbers are out of sample within the selection years 2017–2019 (2020 on is untouched, kept for ModelLab).</p>
+
+<h2>1. Verdict</h2>
+<div class="tiles">
+<div class="card tile"><div class="k">VF</div><div class="l">Better speed figure: +0.015 nats per race alone, +0.0016 over Betfair, all 3 years</div></div>
+<div class="card tile"><div class="k">Level</div><div class="l">Comment variables on the same (VF) figure: VarLab +0.0034, VF +0.0037 over Betfair + figure (interval spans 0)</div></div>
+<div class="card tile"><div class="k">VarLab</div><div class="l">Raw event information: VarLab's comment features beat VF's event rates by +0.0006 to +0.0010, all 3 years</div></div>
+<div class="card tile"><div class="k">Both</div><div class="l">They add to each other: VF's trouble-corrected figure adds +0.0006 to +0.0014 on top of VarLab's comments</div></div>
+</div>
+<p><b>As delivered, VariableFilter's package is better</b>: its figure with its comment variables beats VarLab's
+speed_par base with VarLab's comment features by about <b>0.003 nats per race</b> on top of Betfair, with either model.
+But almost all of that comes from <b>its speed figure</b>, not from how it reads comments:</p>
+<ol>
+<li><b>VF's Beyer-style figure is clearly better than speed_par.</b> In the same five forms, it scores 0.059 against
+0.044 alone (conditional logit) and adds 0.0016 more on top of Betfair, in every held-out year, with both models.</li>
+<li><b>On the same speed footing, the comment variables are level.</b> Measured on VF's figure, VarLab's comment
+features add +0.0034 (clogit) / +0.0048 (LightGBM) over Betfair, VF's +0.0037 / +0.0044: the differences are inside
+their intervals. On VarLab's weaker speed_par base VF's comments look better only because its net-figure variables
+carry VF's better figure with them.</li>
+<li><b>For what the comments themselves say, VarLab is ahead</b>: its features beat VF's event rates on every base
+and in every year (+0.0006 / +0.0010 over Betfair + figure, the clogit interval only just clear of 0; +0.007 / +0.011 without Betfair).</li>
+<li><b>VF's one distinctive idea is worth taking</b>: estimating what each kind of trouble costs and correcting the
+figure for it (the net figure). It adds +0.0006 / +0.0014 even on top of VarLab's comment features.</li>
+<li><b>The best set uses both</b>: Betfair + both speed figures + both comment sets reaches 0.1543 / 0.1557, against
+0.1507 for VarLab's offer and 0.1535 / 0.1533 for VF's.</li>
+</ol>
+<div class="note"><b>So for VarLab:</b> keep its comment features, and (1) rebuild speed_par with VF's ingredients,
+starting with the projection-based nightly variant, the log scale and the 12% clean band, testing each; (2) add a
+trouble-cost net figure. Both would be VarLab's own code built from this report's description (VF code stays out of
+<code>src/</code>); they are the human's call.</div>
+
+<h2>2. How the comparison was made</h2>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Same data</h3>
+<p>VF read the old database (<code>ukghdb_master</code>). Its old variable files could not be reused (isolation
+rule), so its code was read and the method rebuilt in <code>VarLab/tools/compare_vf/</code> on DBLab's GBGB data,
+2014–2019. VF's vocabulary fully parses <b>99.5%</b> of DBLab's comments, and 96.9% of runs get a clean
+figure, so the method transfers without loss. The rebuild (1,056,106 runner rows, 119 s) passes VarLab's
+as-at harness on a two-year synthetic source and on live races.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Same test</h3>
+<p>112,002 benchmark races (every runner with an SP and a Betfair price at 60 s). <b>Leave one year out</b>: fit on
+two of 2017–2019, score the third, all three ways. Score = log-likelihood of the winner per race on the held-out
+year, against picking at random (nats per race; higher is better). Each comment set is scored on the same bases
+with <b>both</b> VarLab's model (conditional logit) and VF's (LightGBM with VF's settings).</p>
+</div>
+</div>
+<div class="note">Changes from VF, all agreed beforehand (<code>tools/compare_vf/VF_SPEC.md</code> section 7): VF's own
+base model could not be rebuilt, so both sets sit on VarLab's bases; VF's trouble-cost fit and shrinkage targets
+use 2014–2016 (VF used 2014–2017 and all years), so no scored year leaks in; a new track × distance gets no par
+until a full earlier year exists.</div>
+
+<h2>3. Comment parsing</h2>
+<table>
+<tr><th></th><th>VarLab (<code>varlab.comments</code>)</th><th>VariableFilter (<code>comments/parse.py</code>)</th></tr>
+<tr><td>Unit</td><td>Each comma-separated token, parsed once (regex), stored in <code>cmt.token</code></td><td>The whole comment, scanned left to right by one regex</td></tr>
+<tr><td>Vocabulary</td><td>Break, pace, lead, running line, trouble, finish, clear run, flags (<code>docs/COMMENTS.md</code>)</td><td>About 80 stems in six families: break, line, interference, clear, race shape, health</td></tr>
+<tr><td>Severity</td><td>Badly / very as modifiers; severe trouble list (fell, checked, baulked ...)</td><td>Multipliers: very badly ×3, badly ×2, very ×2, slightly ×0.5</td></tr>
+<tr><td>Where</td><td>Bend notation to bend_min..bend_max; early (start, run-up, bends 1–2) and late (bend 3+, run-in)</td><td>Phase 1 start / run-up, 2 first bends, 3 later bends, 4 run-in; severity split across phases</td></tr>
+<tr><td>Interference</td><td>Counts: any, early, late, severe, fell</td><td>Severity sums by type (14) and by phase</td></tr>
+<tr><td>Race context</td><td>Race-level counts (trouble in the race, others' early trouble, clean race)</td><td>None</td></tr>
+</table>
+
+<h2>4. From events to variables</h2>
+<table>
+<tr><th></th><th>VarLab</th><th>VariableFilter</th></tr>
+<tr><td>Core idea</td><td>Many direct measures (rates of each event, line, pace) plus speed split into clean and
+in-traffic runs (<code>speed_par_q</code>), race shape from the draw (<code>shp</code>), sequences (<code>seq_rnr</code>)</td>
+<td>One central idea: <b>what trouble costs</b>. A regression of the speed figure on the events (dog × quarter fixed
+effects, trap × track) gives each run's time lost; the <b>net figure</b> = figure + time lost</td></tr>
+<tr><td>Aggregation</td><td>Decayed means at chosen half-lives (days and runs), pseudo-count shrinkage to the population</td><td>Decayed means at 7, 30, 120 days; rates shrunk with 3 pseudo-runs; last run; best of last 5; days since</td></tr>
+<tr><td>Context</td><td>By track, distance, grade, trap where support allows (<code>cmt_ctx</code>)</td><td>Trap fit only (wide runner drawn low, railer drawn high)</td></tr>
+<tr><td>Within race</td><td>Raw values; the model compares runners</td><td>Race-centred copies of the speed variables</td></tr>
+<tr><td>Count</td><td>151 comment-dependent features</td><td>53 comment variables (67 with its figure and run counts)</td></tr>
+<tr><td>As-at</td><td>Earlier days only; checked by the harness</td><td>Earlier days only (same rule); rebuilt version checked by the same harness</td></tr>
+</table>
+<div class="cols" style="margin-top:14px">
+<div class="card">
+<h3 style="margin-top:0">What trouble costs (VF, refitted on DBLab 2014–2016)</h3>
+<p class="sub">% of race time per unit of severity (1,123,415 clean runs; negative = slower). About 0.3% is one
+length at 480 m.</p>
+<table>
+<tr><th>Term</th><th class="num">Effect</th></tr>
+<tr><td><code>if_ko</code></td><td class="num">-5.07</td></tr>
+<tr><td><code>if_struck</code></td><td class="num">-1.40</td></tr>
+<tr><td><code>if_hit</code></td><td class="num">-1.12</td></tr>
+<tr><td><code>if_baulk</code></td><td class="num">-1.02</td></tr>
+<tr><td><code>if_stb</code></td><td class="num">-1.01</td></tr>
+<tr><td><code>if_blk</code></td><td class="num">-0.97</td></tr>
+<tr><td><code>if_imp</code></td><td class="num">-0.96</td></tr>
+<tr><td><code>brk_swv</code></td><td class="num">-0.93</td></tr>
+<tr><td><code>if_hitrls</code></td><td class="num">-0.85</td></tr>
+<tr><td><code>if_fcdw</code></td><td class="num">-0.79</td></tr>
+<tr><td><code>if_ck</code></td><td class="num">-0.73</td></tr>
+<tr><td><code>if_bmp</code></td><td class="num">-0.68</td></tr>
+<tr><td><code>brk_pkd</code></td><td class="num">-0.63</td></tr>
+<tr><td><code>if_crd</code></td><td class="num">-0.59</td></tr>
+<tr><td><code>if_mvdoff</code></td><td class="num">-0.53</td></tr>
+<tr><td><code>brk_lckep</code></td><td class="num">-0.47</td></tr>
+<tr><td><code>line_vwide</code></td><td class="num">-0.44</td></tr>
+<tr><td><code>brk_msdbrk</code></td><td class="num">-0.34</td></tr>
+<tr><td><code>brk_saw</code></td><td class="num">-0.32</td></tr>
+<tr><td><code>if_awk</code></td><td class="num">-0.29</td></tr>
+<tr><td><code>brk_modaway</code></td><td class="num">-0.10</td></tr>
+<tr><td><code>line_move_in</code></td><td class="num">-0.08</td></tr>
+<tr><td><code>line_move_out</code></td><td class="num">-0.06</td></tr>
+<tr><td><code>line_mid</code></td><td class="num">+0.02</td></tr>
+<tr><td><code>line_wide</code></td><td class="num">+0.06</td></tr>
+<tr><td><code>line_none</code></td><td class="num">+0.16</td></tr>
+<tr><td><code>brk_ep</code></td><td class="num">+0.27</td></tr>
+<tr><td><code>brk_qaw</code></td><td class="num">+0.42</td></tr>
+</table>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Reading the costs</h3>
+<p>Being knocked over costs about 5% of race time; checking, baulking, stumbling and being blocked about 1% (3–4
+lengths); crowding and bumping 0.6–0.7%. A quick break gains 0.4%, a slow one loses 0.3%. Running line barely
+matters once the dog's ability is held fixed, except very wide. Race-shape outcomes (led, ran on) are kept out,
+as VF did: they are consequences of the run, not causes.</p>
+</div>
+</div>
+
+<h2>5. Speed figures: Beyer-style against speed_par</h2>
+<table>
+<tr><th></th><th>VarLab <code>speed_par</code></th><th>VF figure (Beyer-style)</th></tr>
+<tr><td>Formula</td><td>100 × day-adjusted par time / the dog's time (100 = par)</td><td>−100 × (ln time − ln par − nightly variant): % faster than par (0 = par)</td></tr>
+<tr><td>Par</td><td>Per track × distance, with grade and allowance adjustment</td><td>Recency-weighted yearly median of clean times per track × distance (weights halve every 2 years), earlier years only</td></tr>
+<tr><td>Grade</td><td>In the par adjustment</td><td>Median residual by grade, earlier years</td></tr>
+<tr><td>Night</td><td>Day adjustment</td><td><b>Projection variant</b>: how much slower than their incoming ratings the rest of the meeting ran (leave-one-out), shrunk to a going-based prior</td></tr>
+<tr><td>Clean run</td><td>Time known; separate clean / traffic versions from comments</td><td>Timed, not hand-timed, eased, lame, fell; within 12% of par</td></tr>
+</table>
+<p>Run by run the two figures correlate <b>0.949</b>; as ratings (VF 30-day mean against VarLab's 4-run mean)
+<b>0.902</b>. Held-out signal:</p>
+<table>
+<tr><th>Speed set</th><th class="num">clogit</th><th class="num">LightGBM</th></tr>
+<tr><td>VarLab speed_par base</td><td class="num">0.0484</td><td class="num">0.0555</td></tr>
+<tr><td>VarLab speed_par in VF's forms</td><td class="num">0.0443</td><td class="num">0.0533</td></tr>
+<tr><td>VF Beyer figure</td><td class="num">0.0593</td><td class="num">0.0638</td></tr>
+<tr><td>VarLab speed_par in VF's forms + VF Beyer figure</td><td class="num">0.0639</td><td class="num">0.0725</td></tr>
+<tr><td>Betfair 60 s</td><td class="num">0.1462</td><td class="num">0.1463</td></tr>
+<tr><td>Betfair 60 s + VarLab speed_par base</td><td class="num">0.1482</td><td class="num">0.1478</td></tr>
+<tr><td>Betfair 60 s + VarLab speed_par in VF's forms</td><td class="num">0.1472</td><td class="num">0.1474</td></tr>
+<tr><td>Betfair 60 s + VF Beyer figure</td><td class="num">0.1488</td><td class="num">0.1486</td></tr>
+<tr><td>Betfair 60 s + VarLab speed_par in VF's forms + VF Beyer figure</td><td class="num">0.1492</td><td class="num">0.1494</td></tr>
+<tr><td><b>VF Beyer figure minus VarLab speed_par in VF's forms</b></td><td class="num">+0.0149<br><span class="sub">+0.0132 to +0.0166</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">+0.0105<br><span class="sub">+0.0090 to +0.0119</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
+<tr><td><b>Betfair 60 s + VF Beyer figure minus Betfair 60 s + VarLab speed_par in VF's forms</b></td><td class="num">+0.0016<br><span class="sub">+0.0012 to +0.0020</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">+0.0012<br><span class="sub">+0.0007 to +0.0016</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
+<tr><td><b>VF Beyer figure minus VarLab speed_par base</b></td><td class="num">+0.0108<br><span class="sub">+0.0093 to +0.0124</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">+0.0083<br><span class="sub">+0.0068 to +0.0098</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
+<tr><td><b>Betfair 60 s + VF Beyer figure minus Betfair 60 s + VarLab speed_par base</b></td><td class="num">+0.0006<br><span class="sub">+0.0002 to +0.0010</span><br><span class="sub">better in 2 of 3 years</span></td><td class="num">+0.0008<br><span class="sub">+0.0003 to +0.0012</span><br><span class="sub">better in 2 of 3 years</span></td></tr>
+</table>
+<p class="sub">VarLab base = 3 features (all-runs 30-day mean, 4-run mean, 4-run clean mean). VF figure = its 5 forms
+(7, 30, 120-day means, best of last 5, last run) and their race-centred copies (10).</p>
+<div class="note">The like-for-like row matters: speed_par in VF's own five forms (30 and 120-day means, 2-run mean,
+best of 6, last run, with race-centred copies) does <i>worse</i> than VarLab's 3-feature base, so VF's lead is the
+figure, not the number of forms. The likely sources are the nightly variant (VF judges how fast the track ran from how
+the rest of the meeting ran against their incoming ratings) and the clean-run rules; this comparison does not
+separate them.</div>
+
+<h2>6. Comment variables, head to head</h2>
+<p>Gain of each comment set over the base on the held-out years (nats per race). "VarLab minus VF" is the paired
+difference over the same races, with its 95% interval and the number of held-out years VarLab wins.</p>
+<h3>Conditional logit (VarLab's screen model)</h3>
+<table>
+<tr><th>Base</th><th class="num">Base</th><th class="num">+ VarLab</th><th class="num">+ VF</th><th class="num">+ both</th><th class="num">VarLab minus VF</th><th class="num">Years</th><th>Better</th></tr>
+<tr><td>No base</td><td class="num">0.0000</td><td class="num">+0.0514</td><td class="num">+0.0800</td><td class="num">+0.0920</td><td class="num">-0.0286<br><span class="sub">-0.0307 to -0.0265</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VarLab speed_par base</td><td class="num">0.0484</td><td class="num">+0.0207</td><td class="num">+0.0338</td><td class="num">+0.0436</td><td class="num">-0.0131<br><span class="sub">-0.0148 to -0.0114</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VarLab speed_par, VF's forms</td><td class="num">0.0443</td><td class="num">+0.0195</td><td class="num">+0.0390</td><td class="num">+0.0480</td><td class="num">-0.0195<br><span class="sub">-0.0214 to -0.0177</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VF Beyer figure</td><td class="num">0.0593</td><td class="num">+0.0233</td><td class="num">+0.0210</td><td class="num">+0.0329</td><td class="num">+0.0023<br><span class="sub">+0.0011 to +0.0036</span></td><td class="num">3 of 3</td><td>VarLab</td></tr>
+<tr><td>Betfair + speed_par base</td><td class="num">0.1482</td><td class="num">+0.0026</td><td class="num">+0.0045</td><td class="num">+0.0052</td><td class="num">-0.0020<br><span class="sub">-0.0026 to -0.0013</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>Betfair + speed_par, VF's forms</td><td class="num">0.1472</td><td class="num">+0.0024</td><td class="num">+0.0055</td><td class="num">+0.0061</td><td class="num">-0.0031<br><span class="sub">-0.0038 to -0.0024</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>Betfair + Beyer figure</td><td class="num">0.1488</td><td class="num">+0.0034</td><td class="num">+0.0037</td><td class="num">+0.0045</td><td class="num">-0.0003<br><span class="sub">-0.0009 to +0.0003</span></td><td class="num">0 of 3</td><td>neither (interval spans 0)</td></tr>
+</table>
+<h3>LightGBM (VF's model)</h3>
+<table>
+<tr><th>Base</th><th class="num">Base</th><th class="num">+ VarLab</th><th class="num">+ VF</th><th class="num">+ both</th><th class="num">VarLab minus VF</th><th class="num">Years</th><th>Better</th></tr>
+<tr><td>No base</td><td class="num">0.0000</td><td class="num">+0.0697</td><td class="num">+0.0930</td><td class="num">+0.1075</td><td class="num">-0.0233<br><span class="sub">-0.0255 to -0.0212</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VarLab speed_par base</td><td class="num">0.0555</td><td class="num">+0.0321</td><td class="num">+0.0391</td><td class="num">+0.0524</td><td class="num">-0.0071<br><span class="sub">-0.0089 to -0.0053</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VarLab speed_par, VF's forms</td><td class="num">0.0533</td><td class="num">+0.0319</td><td class="num">+0.0429</td><td class="num">+0.0555</td><td class="num">-0.0110<br><span class="sub">-0.0128 to -0.0092</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>VF Beyer figure</td><td class="num">0.0638</td><td class="num">+0.0366</td><td class="num">+0.0297</td><td class="num">+0.0443</td><td class="num">+0.0069<br><span class="sub">+0.0055 to +0.0084</span></td><td class="num">3 of 3</td><td>VarLab</td></tr>
+<tr><td>Betfair + speed_par base</td><td class="num">0.1478</td><td class="num">+0.0029</td><td class="num">+0.0051</td><td class="num">+0.0077</td><td class="num">-0.0022<br><span class="sub">-0.0030 to -0.0014</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>Betfair + speed_par, VF's forms</td><td class="num">0.1474</td><td class="num">+0.0032</td><td class="num">+0.0061</td><td class="num">+0.0074</td><td class="num">-0.0029<br><span class="sub">-0.0037 to -0.0022</span></td><td class="num">0 of 3</td><td>VF</td></tr>
+<tr><td>Betfair + Beyer figure</td><td class="num">0.1486</td><td class="num">+0.0048</td><td class="num">+0.0044</td><td class="num">+0.0069</td><td class="num">+0.0003<br><span class="sub">-0.0003 to +0.0010</span></td><td class="num">2 of 3</td><td>neither (interval spans 0)</td></tr>
+</table>
+<p class="sub">Read across a row: the base, then what each comment set adds to it. On VarLab's speed_par bases VF's
+set wins; on VF's figure the two are level (the interval for the difference spans 0). Both sets together always beat
+either one, so they hold different information.</p>
+
+<h3>Where VF's comment advantage comes from</h3>
+<p>VF's 53 comment variables split into its <b>net-figure part</b> (18: the figure corrected for trouble, time lost,
+net gap, built on the trouble costs of section 4) and its <b>event-rate part</b> (35: rates of trouble, breaks,
+leading, running line, last-run events, trap fit). Gains over each base (nats per race):</p>
+<table>
+<tr><th rowspan="2">Base</th><th colspan="4" class="num">clogit</th><th></th><th colspan="4" class="num">LightGBM</th></tr>
+<tr><th class="num">+ VarLab</th><th class="num">+ VF net</th><th class="num">+ VF rates</th><th class="num">+ VF all</th><th></th>
+<th class="num">+ VarLab</th><th class="num">+ VF net</th><th class="num">+ VF rates</th><th class="num">+ VF all</th></tr>
+<tr><td>VF Beyer figure</td><td class="num">+0.0233</td><td class="num">+0.0096</td><td class="num">+0.0165</td><td class="num">+0.0210</td><td></td><td class="num">+0.0366</td><td class="num">+0.0113</td><td class="num">+0.0259</td><td class="num">+0.0297</td></tr>
+<tr><td>Betfair + Beyer figure</td><td class="num">+0.0034</td><td class="num">+0.0017</td><td class="num">+0.0029</td><td class="num">+0.0037</td><td></td><td class="num">+0.0048</td><td class="num">+0.0022</td><td class="num">+0.0038</td><td class="num">+0.0044</td></tr>
+<tr><td>Betfair + speed_par base</td><td class="num">+0.0026</td><td class="num">+0.0026</td><td class="num">+0.0020</td><td class="num">+0.0045</td><td></td><td class="num">+0.0029</td><td class="num">+0.0031</td><td class="num">+0.0015</td><td class="num">+0.0051</td></tr>
+<tr><td colspan="10">clogit: VF net-figure part added to Betfair + Beyer + VarLab comments: +0.0006 <span class="sub">+0.0004 to +0.0008</span>, better in 3 of 3 years</td></tr>
+<tr><td colspan="10">clogit: VF event-rate part added to Betfair + Beyer + VarLab comments: +0.0006 <span class="sub">+0.0003 to +0.0009</span>, better in 3 of 3 years</td></tr>
+<tr><td colspan="10">lgbm: VF net-figure part added to Betfair + Beyer + VarLab comments: +0.0014 <span class="sub">+0.0009 to +0.0018</span>, better in 3 of 3 years</td></tr>
+<tr><td colspan="10">lgbm: VF event-rate part added to Betfair + Beyer + VarLab comments: +0.0010 <span class="sub">+0.0005 to +0.0014</span>, better in 3 of 3 years</td></tr>
+</table>
+<p>On VF's figure, VF's <b>event rates</b> add less than VarLab's comment features in every row and with both models:
+VarLab reads the comments better (more events, where in the race, context by track and trap, race shape, clean
+against in-traffic speed). VF's <b>net-figure part</b> is the part VarLab lacks: on VarLab's speed_par base it is
+worth as much as VarLab's whole comment set, and it still adds on top of VarLab's comments.</p>
+
+<h3>Each project's whole offer (comments with its own speed figure)</h3>
+<table>
+<tr><th>Comparison</th><th class="num">clogit</th><th class="num">LightGBM</th></tr>
+<tr><td>VarLab speed_par base + VarLab comments <i>vs</i> VF all cm_</td><td class="num">0.0691 vs 0.0910<br>-0.0219 <span class="sub">-0.0240 to -0.0199</span><br><span class="sub">VarLab better in 0 of 3 years</span></td><td class="num">0.0875 vs 0.0981<br>-0.0106 <span class="sub">-0.0125 to -0.0088</span><br><span class="sub">VarLab better in 0 of 3 years</span></td></tr>
+<tr><td>Betfair 60 s + VarLab speed_par base + VarLab comments <i>vs</i> Betfair 60 s + VF all cm_</td><td class="num">0.1507 vs 0.1535<br>-0.0027 <span class="sub">-0.0035 to -0.0020</span><br><span class="sub">VarLab better in 0 of 3 years</span></td><td class="num">0.1507 vs 0.1533<br>-0.0027 <span class="sub">-0.0035 to -0.0018</span><br><span class="sub">VarLab better in 1 of 3 years</span></td></tr>
+<tr><td>Both offers together: Betfair 60 s + VF all cm_ + VarLab speed_par base + VarLab comments</td><td class="num">0.1543<br><span class="sub">+0.0009 over the better one</span></td><td class="num">0.1557<br><span class="sub">+0.0023 over the better one</span></td></tr>
+</table>
+
+<h3>Year by year (the Betfair benchmark)</h3>
+<table>
+<tr><th>Model</th><th>Set</th><th class="num">2017</th><th class="num">2018</th><th class="num">2019</th></tr>
+<tr><td>clogit</td><td>Betfair 60 s + VarLab speed_par base</td><td class="num">0.1417</td><td class="num">0.1470</td><td class="num">0.1537</td></tr>
+<tr><td>clogit</td><td>Betfair 60 s + VarLab speed_par base + VarLab comments</td><td class="num">0.1449</td><td class="num">0.1498</td><td class="num">0.1556</td></tr>
+<tr><td>clogit</td><td>Betfair 60 s + VarLab speed_par base + VF comments</td><td class="num">0.1484</td><td class="num">0.1520</td><td class="num">0.1563</td></tr>
+<tr><td>clogit</td><td>Betfair 60 s + VarLab speed_par base + VarLab comments + VF comments</td><td class="num">0.1493</td><td class="num">0.1528</td><td class="num">0.1567</td></tr>
+<tr><td>lgbm</td><td>Betfair 60 s + VarLab speed_par base</td><td class="num">0.1417</td><td class="num">0.1464</td><td class="num">0.1534</td></tr>
+<tr><td>lgbm</td><td>Betfair 60 s + VarLab speed_par base + VarLab comments</td><td class="num">0.1454</td><td class="num">0.1498</td><td class="num">0.1551</td></tr>
+<tr><td>lgbm</td><td>Betfair 60 s + VarLab speed_par base + VF comments</td><td class="num">0.1502</td><td class="num">0.1521</td><td class="num">0.1555</td></tr>
+<tr><td>lgbm</td><td>Betfair 60 s + VarLab speed_par base + VarLab comments + VF comments</td><td class="num">0.1524</td><td class="num">0.1549</td><td class="num">0.1582</td></tr>
+</table>
+
+<h2>7. Fitting and measurement</h2>
+<table>
+<tr><th></th><th>VarLab</th><th>VariableFilter</th></tr>
+<tr><td>Model</td><td>Within-race conditional logit (linear, standardised, missing = mean)</td><td>LightGBM with a softmax-within-race objective, the market as a starting score</td></tr>
+<tr><td>Signal unit</td><td>Nats per race (log-likelihood gain over uniform)</td><td>Pseudo-R² gain (the same log-likelihood, divided by the null)</td></tr>
+<tr><td>Selection</td><td>In-sample screen with an optimism allowance (columns / 2 races)</td><td>Out-of-fold, earlier years fit, next year scored; race bootstrap</td></tr>
+<tr><td>Here</td><td colspan="2">Both: out of sample, leave one year out within 2017–2019, the same races; LightGBM with VF's settings
+(15 leaves, ≥ 2,000 rows a leaf, bagging 0.8, L2 10, feature fraction 0.5) at learning rate 0.05 with early stopping
+on 15% of the training races (median 359 (range 1-1130) rounds)</td></tr>
+</table>
+<p>The two models agree on every conclusion. LightGBM gets more out of the speed and comment sets on their own (the
+trees find shapes the linear model cannot), but once Betfair is in the gains are close, and the ranking of the sets
+does not change. Neither model favours one project: VarLab's features win the event-information comparison under
+VF's own model, and VF's figure wins under VarLab's.</p>
+
+<h2>8. Caveats</h2>
+<ul>
+<li><b>A rebuild, not VF's files.</b> VF's method was rebuilt from its code on DBLab data; small differences in its
+old data (cleaning, missing comments) are not reproduced. Its parse rate and figure coverage here are high, so the
+method itself is what is measured.</li>
+<li><b>Not VF's base model.</b> VF's gains were measured on its live candidate model, which already held 28 older
+comment variables; here both sets sit on VarLab's bases. The question answered is which method's variables add more
+on the same footing.</li>
+<li><b>Three held-out years</b> (2020 on is kept for ModelLab): intervals are wide for small differences.</li>
+<li><b>Untuned windows on both sides.</b> VF's half-lives (7, 30, 120 days) and VarLab's chosen decays were each set
+by their own project; neither was retuned here.</li>
+<li><b>The race-centred copies of VF's figure</b> add little under the conditional logit (a race-level shift cancels
+within a race; only the missing-value handling differs) but can help the trees; the like-for-like VarLab set gets the same copies.</li>
+</ul>
+
+<footer>Generated by <code>tools/compare_vf/make_report.py</code> from <code>outputs/reports/compare_vf.json</code>
+and the per-race results in <code>outputs/reports/compare_vf_ll/</code>. Method: <code>tools/compare_vf/</code>
+(<code>VF_SPEC.md</code>, <code>vf_parse.py</code>, <code>vf_build.py</code>, <code>compare.py</code>).</footer>
+</main>
+</div>
+</body>
+</html>
