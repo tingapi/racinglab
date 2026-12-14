@@ -10,7 +10,7 @@ Names come from ``constants.DAYS_SINCE_EVENTS`` / ``LAST_RUN_RULES`` (fixed in l
 the country/sport (``context.all_time_columns``), as legacy's ``'<column>_hist' in daysSinceData.columns`` tests. The
 ``<P>_npp`` last-run flags loop over the all-time ``*_npp`` columns.
 
-**Rewrites (ARCHITECTURE §3.4, amendment D1, human 2026-11-28):** when ``ru_runnerweight`` is an all-time column,
+**Rewrites (ARCHITECTURE §3.4, amendment D1, human 2026-11-28):** when ``ru_weight_kg`` is an all-time column,
 legacy fills ``ru_nrwp`` (computed at stage 4, V006) with the last run's weight position where it is NaN, and recomputes
 its three distance splits (Static:845-850). Those four names are rewrite nodes here (new nodes if stage 4 did not make
 them). Stage-4 readers (``ru_winner_by_ru_nrwp``) keep the unfilled value, later stages and the output see the fill.

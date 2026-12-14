@@ -17,7 +17,7 @@ def add_normalised_position(df: pd.DataFrame, field_to_normalise: str, field_to_
     Legacy: ``legacy/Python Projects/PyVarCalculator/PyVarCalculatorFunctions.py:AddNormalisedPosition`` (lines 15-35).
     Units: dimensionless, in [-0.5, 0.5] (+0.5 = lowest value in the race), float64. DISC ids: none.
 
-    Per race (grouped by ``ra_csr_raceid``, NaN keys dropped as in pandas defaults), with ``a`` the average-method rank,
+    Per race (grouped by ``ra_race_id``, NaN keys dropped as in pandas defaults), with ``a`` the average-method rank,
     ``lo`` the race minimum of the min-method rank and ``hi`` the race maximum of the max-method rank::
 
         y = 0.5 - ((lo - a) / (lo - hi))

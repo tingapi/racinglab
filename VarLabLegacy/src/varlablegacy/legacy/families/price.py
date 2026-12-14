@@ -51,7 +51,7 @@ def legacy_price_request(layout: PriceLayout, request: Sequence[str] | None) -> 
 
     Legacy computes a name when it is a substring of a requested name (``any(name in x for x in request)``), with
     these rules from the code: the screened raw columns and missing pools always (levels 1-2 run on every available
-    column); the three ``_by_ra_grade_eq_`` columns together (Price:252); a tote part's ``prob_norm`` also for its
+    column); the three ``_by_ra_grade_group_eq_`` columns together (Price:252); a tote part's ``prob_norm`` also for its
     ``_tot_all_`` name (Price:146); a ``_tot_all_`` total only when a part's ``prob_norm`` exists (Price:169).
     Every other condition in the code tests a substring of the name it guards, so it is implied."""
     if not request:

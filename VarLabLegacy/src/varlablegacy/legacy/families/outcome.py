@@ -2,8 +2,8 @@
 
 - :class:`OutcomeFamily`: generates every name legacy ``CalcOutcomeVariables`` (levels 1-3) can produce for the schema
   (``kernels.outcome.outcome_layout``, legacy order, schema conditions) and runs the vectorised kernel once for the
-  plan's closure. Two raw columns are **rewritten** (ARCHITECTURE §3.4 C03 amendment): ``ru_finishingposition`` (DNF
-  fill, V004) and ``ru_secondstofinish`` (fill from the race time + median-speed screen, V006).
+  plan's closure. Two raw columns are **rewritten** (ARCHITECTURE §3.4 C03 amendment): ``ru_position`` (DNF
+  fill, V004) and ``ru_run_time`` (fill from the race time + median-speed screen, V006).
 - The V022 / V023 call sites of these levels run inside the kernel. The ``<x>_by_ra_distancegroup_eq_<g>`` sites of
   V006 are rows of ``DistanceGroupSplitFamily(Stage.OUTCOME)`` (``config/distance_group_splits.csv``).
 - The level-1 row step (inner merge on the race id) is in ``families.base.apply_batch_rows``.

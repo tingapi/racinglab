@@ -202,7 +202,7 @@ def add_race_aggregates_and_screen(df: pd.DataFrame, aggregates: AggregateTuples
     Legacy: ``legacy/Python Projects/PyVarCalculator/PyVarCalculatorFunctions.py:AddRaceAggregatesAndScreen`` (38-45).
     Units: those of the aggregated column. DISC ids: DISC-002 (via ``get_higher_level_aggregates``).
 
-    Only the requested names are joined, in request order, after ``df``'s columns (left join on ``ra_csr_raceid``).
+    Only the requested names are joined, in request order, after ``df``'s columns (left join on ``ra_race_id``).
     An empty request returns ``df`` itself. A requested column missing from ``df`` raises ``KeyError`` and an output
     name already in ``df`` raises ``ValueError``, as legacy does.
 

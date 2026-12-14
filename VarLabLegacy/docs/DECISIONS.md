@@ -32,3 +32,7 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   Creds / `mysql` deny rules restored in `.claude/settings.json` (mapping exception closed).
 - 2026-12-14: Legacy grade groups and comment flags are kept for now; whether to move to optimised versions is
   an open question (docs/QUESTIONS.md Q1, Q2) (the human).
+- 2026-12-14: Gate V3a decision 3 refined (the human): the code parses its own names (ru_ / ra_ / element prefixes,
+  price grammar, substring metric matching), so inputs keep their grammar prefix with the DBLab field in the body
+  (`ru_startingtrap` -> `ru_trap`, `ra_csr_raceid` -> `ra_race_id`, `ru_runnerweight` -> `ru_weight_kg` ...); names
+  the code invented (`ru_com_*`, `ru_exc_*`) stay. 18 names renamed; 86 of the 818 variable names change.

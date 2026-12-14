@@ -91,7 +91,7 @@ def roll_competitor_aggregates(result: PeriodResult, prior: Sequence[pd.DataFram
     from varlablegacy.legacy.families.competitor import base_metric
     from varlablegacy.legacy.families.historic import metric_source
 
-    # pair metric sources (``<m>_{comp,beat,lost}``); the forced ``rw0_max_me_local_meetingdateid`` reads the date,
+    # pair metric sources (``<m>_{comp,beat,lost}``); the forced ``rw0_max_me_race_date_id`` reads the date,
     # which ``pair_data`` carries as a grouping key
     sources = {metric_source(m) for m in sum_m + count_m + max_m + min_m}
     wanted = {base_metric(x) for x in sources if x.endswith(_PAIR_SUFFIXES)}
@@ -239,7 +239,7 @@ def carry_state(result: PeriodResult, prior: PriorState, registry: Registry, ctx
 
 def apply_state_limits(state: RolledState, run_start: date) -> RolledState:
     """V034 (legacy lines 244-247): all-time by ``MaxDaysInAllTimeData`` on the meeting date, aggregates and
-    competitor aggregates by ``MaxDaysInAggregateHistory`` on ``rw0_max_me_local_meetingdateid``."""
+    competitor aggregates by ``MaxDaysInAggregateHistory`` on ``rw0_max_me_race_date_id``."""
     agg_col = k.END_OF_PERIOD_FORCED_MAX_METRIC
     return RolledState(
         all_time=apply_date_limits(state.all_time, run_start, k.MAX_DAYS_IN_ALL_TIME_DATA, k.MEETING_DATE_ID),

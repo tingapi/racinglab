@@ -12,7 +12,7 @@ a column of the period ``BatchFrame``, so assembly is a column selection:
   requested columns present, in batch order;
 * requested columns the batch does not hold are logged (legacy's error line) and added as float32 NaN, sorted by name
   (legacy appends them in ``set`` order: hash-seed dependent; gate A decision 3 compares columns by name);
-* rows: the window ``[start, end]`` on ``me_local_meetingdateid``, index labels kept (legacy ``.loc``, no reset).
+* rows: the window ``[start, end]`` on ``me_race_date_id``, index labels kept (legacy ``.loc``, no reset).
 
 Units: as the selected columns. No DISC ids.
 """
@@ -66,7 +66,7 @@ def output_columns(columns: Sequence[str], info: Sequence[str], model: Sequence[
 
 
 def window_mask(batch: BatchFrame, start: date, end: date) -> np.ndarray:
-    """Legacy final ``.loc`` on ``me_local_meetingdateid`` within ``[start, end]`` (Service lines 138, 54)."""
+    """Legacy final ``.loc`` on ``me_race_date_id`` within ``[start, end]`` (Service lines 138, 54)."""
     d = batch.column(k.MEETING_DATE_ID)
     return ((d >= date_id(start)) & (d <= date_id(end))).to_numpy()
 

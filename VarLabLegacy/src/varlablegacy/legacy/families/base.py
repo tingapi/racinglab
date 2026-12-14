@@ -38,7 +38,7 @@ def apply_batch_rows(frame: pd.DataFrame, ctx: RunContext) -> pd.DataFrame:
     2. V003 ``kernels.base.group_rows_by_key`` on (runner, date): the row order of L3's inner merge (Static:112), which
        groups duplicate runner/date rows (G1 Gate A, approved 2026-11-27). The base values computed in between
        (V001, V002) are row-order independent, so applying it here gives legacy's final order.
-    3. V004 (G2 Gate A, 2026-11-28): when ``ru_finishingposition`` is present, ``group_rows_by_key`` on the race id: the
+    3. V004 (G2 Gate A, 2026-11-28): when ``ru_position`` is present, ``group_rows_by_key`` on the race id: the
        row order of outcome L1's inner merge with the race maximum (Static:135; rows grouped by race, first appearance,
        verified in the legacy venv). Stages 2-3 in between are row-order independent within a race and the grouping
        is stable, so the order equals legacy's. Its NaN race ids are already dropped by step 1 (no starter count).
@@ -189,7 +189,7 @@ class TrapPositionFamily:
     """V002 (``PyVarCalculatorStatic.py:_CalcBaseVariablesLevelTwo``, lines 74-102). Rules, row values and the
     multiplied columns come from ``constants`` (fixed in legacy code). ``ru_ntp`` itself is a V022 config row.
 
-    Flags need ``ru_ntp`` (present only when ``ru_startingtrap`` is). The row block needs ``ru_startingrow`` and the
+    Flags need ``ru_ntp`` (present only when ``ru_trap`` is). The row block needs ``ru_startingrow`` and the
     flags (legacy reads them unchecked: ``KeyError`` without a starting trap)."""
 
     name = "trap_position"

@@ -127,7 +127,7 @@ class Session:
 
     def __post_init__(self) -> None:
         # legacy builds its config with isPostRace = isResulter (wcfInterface.py:87): a resulter session uses the
-        # post-race config (InfoColumns gain ru_finishingposition/ru_nap/ru_nfp/ru_floorspeed + final prices,
+        # post-race config (InfoColumns gain ru_position/ru_nap/ru_nfp/ru_floorspeed + final prices,
         # Utils.py:861; US/OZ tote mapping and _xxx_ -> _fin_ variable names). Found in V033a.
         if self.ctx.is_post_race != self.is_resulter:
             self.ctx = replace(self.ctx, is_post_race=self.is_resulter)

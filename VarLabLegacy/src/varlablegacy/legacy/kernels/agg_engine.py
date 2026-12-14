@@ -501,7 +501,7 @@ def calc_prior_metrics(joined: pd.DataFrame, derivative_level: int, grouped_fiel
                        date_offset: int, rollup: bool) -> pd.DataFrame:
     """V013: decayed aggregates of an already joined frame (legacy ``_CalcPriorMetrics``, lines 1329-1378).
 
-    ``joined`` has the group fields, ``me_local_meetingdateid_right`` and float32 metric columns. Returns the
+    ``joined`` has the group fields, ``me_race_date_id_right`` and float32 metric columns. Returns the
     sum/count/max/min (+ mean unless ``rollup``) per group, index = group fields (sorted), no prefix.
     """
     metrics = list(sum_m) + list(count_m) + list(max_m) + list(min_m)
@@ -836,7 +836,7 @@ def add_prior_totals(derivative_level: int, primary: str, secondaries: Sequence[
 
 # ============================================================================ V012: end-of-period roll-up
 def end_of_period_metric_lists(results: Sequence[PriorTotalsResult]) -> Metrics:
-    """Union of the period's metric lists + the forced ``rw0_max_me_local_meetingdateid`` (legacy lines 1152-1155)."""
+    """Union of the period's metric lists + the forced ``rw0_max_me_race_date_id`` (legacy lines 1152-1155)."""
     def union(attr: str) -> list[str]:
         return list(dict.fromkeys(x for r in results for lst in getattr(r, attr) for x in lst))
     return (union("sum_metrics"), union("count_metrics"), union("max_metrics") + [END_OF_PERIOD_FORCED_MAX_METRIC],

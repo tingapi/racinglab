@@ -90,7 +90,7 @@ def distance_group(distance: pd.Series, groupings: Sequence[tuple[float, str]]) 
 
 
 def age_years(date_id: pd.Series, dob: pd.Series, days_per_year: int) -> np.ndarray:
-    """V001 ``ru_act_runnerage`` = ``(me_local_meetingdateid - ru_runnerdob) / 365`` (Static:65), in years.
+    """V001 ``ru_act_runnerage`` = ``(me_race_date_id - ru_dog_born_month_id) / 365`` (Static:65), in years.
     float32 inputs stay float32 (checked bit-identical with legacy on every golden)."""
     return ((date_id - dob) / days_per_year).to_numpy()
 
