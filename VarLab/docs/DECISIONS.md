@@ -64,3 +64,7 @@ One dated line per decision, newest last.
 - 2026-12-13: Transforms (step 7): the core subset is chosen from the data (top by one-feature gain, within-race
   |corr| <= 0.85, runner-level tables only) and frozen in features/core_set.py; transforms use all declared runners
   as the field (as step 4). Rank, minus the field mean and z-score for each core feature.
+- 2026-12-13: Questions to revisit later recorded in FEATURE_FRAMEWORK section 6: grade groups, distance groups, owner cleanliness, half-lives in combination (the human).
+- 2026-12-13: Cross search thresholds: support share >= 0.10 and median runs >= 1 (undecayed); variation tau2 / within-cell variance >= 0.005 (best measure); added value >= 0.0003 nats / race net; an anchor node is built only if all its anchor parents were kept; measures NFP, win, time_rel, figure, early_rel.
+- 2026-12-13: Connection crosses (trainer, owner, sire, dam) use other dogs' runs only, half-lives in days only, and must add beyond the dog's own form (the human).
+- 2026-12-14: Trainer x track kept by hand in the cross set (adds +0.0005 beyond the dog's form; fails variation narrowly) (the human).

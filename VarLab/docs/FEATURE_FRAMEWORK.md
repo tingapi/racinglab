@@ -171,3 +171,17 @@ bounds fitted the same way).
 4. **Field-relative (kind B):** match-up, head to head, race shape.
 5. **Global solves (kind C):** run ratings, Massey, PageRank, sequential ratings.
 6. **Market (kind D)** and within-race transforms.
+
+## 6. Questions to revisit (the human, 2026-12-13)
+
+To take up when the flow reaches a natural point for each (noted during the cross search, 2a):
+
+1. **Grade groups:** do grades need grouping (grade_raw is per track: A1 at one track is not A1 at another) to show
+   more meaningful effects and trends? Natural point: before the next cross search or the grade-change features.
+2. **Distance groups:** do distances need grouping (sprint / standard / middle / stayer, or the existing dist_band)
+   to show more meaningful effects and trends? Same point.
+3. **Owners:** is owner_id clean (one owner per dog), or can it hold messy human-name combinations, e.g. syndicates
+   or partnerships, that split or merge the same owner? Check before owner features are relied on.
+4. **Half-lives in combination:** examine several half-lives of the same variable together (e.g. NFP at 7 days
+   with NFP at 365 days, recent against long-term form), beyond the current delta features and the second decay
+   the cross search allows. Natural point: the stage-2 half-life search or ModelLab's assessment.

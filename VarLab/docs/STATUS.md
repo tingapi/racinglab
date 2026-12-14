@@ -1,5 +1,27 @@
 # Status
 
+**2026-12-13: cross and depth search (FEATURE_FRAMEWORK 2a) run; not yet built into features.**
+- `varlab.features.lattice` (tests `tests/test_lattice.py`): anchors runner, trainer, owner, sire, dam (no breeder in
+  GBGB) x subsets of track, distance, grade, trap, up to depth 4 (raised to 5 when a depth-4 node passes); pure
+  context crosses all built. Targets: 1.04M runners, 176k selection-year races. Checks: support (share >= 0.10,
+  median runs >= 1, undecayed), variation (method-of-moments tau2 / within-cell var >= 0.005), added value over all
+  parents >= 0.0003 nats / race net of optimism. Connections use other dogs' runs only and must also add beyond the
+  dog's own form (linear predictor of the kept runner nodes). Results: `outputs/reports/lattice_stage1.csv`,
+  `lattice_stage2.csv` (first run, connections including the dog's own runs: `*_v1.csv`).
+- **Runner:** 13 nodes kept: all of depth 2 and 3, and depth 4 runner x track x distance x grade and runner x track
+  x distance x trap; the two depth-4 nodes with grade and trap fail variation (about 4 runs per cell), so the only
+  depth-5 node is not built: depth stops at 4. Best adds: grade +0.0044, distance +0.0022, track +0.0015.
+- **Connections:** with the dog's own runs included, dam / owner crosses looked strong (dam x track +0.012); with
+  them out and the dog's form in the base, only the anchors remain: trainer +0.0035, dam +0.0015, owner +0.0015,
+  sire +0.0014; every connection x context cross adds <= 0.0002 except trainer x track (+0.0005, fails variation
+  narrowly at 0.0040; kept by hand, the human 2026-12-14: lattice.MANUAL_KEEP).
+- **Half-lives (stage 2, 14 / 30 / 60 / 120 / 365 / 730 days, none, 2 / 4 / 8 runs):** win rate wants a long memory
+  (365, 730 days, none); figures and times a short one (30 days, 2 runs lead); 14 days and 730 days rarely best.
+  130 features chosen, 18 nodes (`features/cross_set.py`: best decay per node x measure, plus a second if it adds >= 0.0003).
+- Questions to revisit later: FEATURE_FRAMEWORK section 6.
+
+**Next:** the human's review; then build the chosen crosses as feature tables (with the as-at harness).
+
 **2026-12-13: pilot step 7 done: within-race transforms of 80 core features; 240 more features (1,044).**
 - **Core subset, data-driven** (`varlab.features.core`, result in `features/core_set.py`, in git): all 804 features
   screened (`outputs/reports/screen_all.csv`); candidates = runner-level tables (shp, h2h, mkt_m060 are already
