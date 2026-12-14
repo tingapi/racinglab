@@ -1,0 +1,16 @@
+row_id,sports,element,base_var,half_life,max_days_hist,weight_floor,tolerance
+mu01,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_logcapmetresbehind,7,56,0.005,1e-6
+mu02,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_logcapmetresbehind,90,450,0.005,1e-6
+mu03,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_nfp,1,8,0.005,1e-6
+mu04,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_nfp,7,56,0.005,1e-6
+mu05,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_nfp,90,450,0.005,1e-6
+mu06,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,hr_rw30_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed_plus_ky_mea_hr_rw30_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed_minus_ky_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed,90,450,0.005,1e-6
+mu07,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_one_exc_fin_win_div_prob_norm_log,90,450,0.005,1e-6
+mu08,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_two_exc_fin_win_div_prob_norm_log,90,450,0.005,1e-6
+mu09,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_all_exc_fin_win_div_prob_norm_log,90,450,0.005,1e-6
+mu10,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_exc_one_inc_liv_win_mid_pri_0_prob_norm_log,90,450,0.005,1e-6
+mu11,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_exc_one_inc_ltd_win_pri_prob_norm_log,90,450,0.005,1e-6
+mu12,HarnessRacing,Jockey,ru_logcapmetresbehind,90,450,0.005,1e-6
+mu13,HarnessRacing,Jockey,ru_nfp,90,450,0.005,1e-6
+mu14,HarnessRacing,Jockey,hr_rw30_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed_plus_ky_mea_hr_rw30_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed_minus_ky_mea_ru_floorspeed_divby_hdk_rw120_mea_ra_max_ru_floorspeed,90,450,0.005,1e-6
+mu15,HarnessRacing,Jockey,ru_tot_all_exc_fin_win_div_prob_norm_log,90,450,0.005,1e-6

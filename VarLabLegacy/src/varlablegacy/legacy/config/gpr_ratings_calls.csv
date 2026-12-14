@@ -1,0 +1,8 @@
+row_id,sports,element,base_var,half_life,mode,function,increases_with_quality,nfp_var,max_days_hist,weight_floor,tau,prior_lambda
+gp01,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_logcapmetresbehind,180,beaten,exp,False,ru_nfp,900,0.005,8,0.25
+gp02,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_nfp,90,beaten,,True,ru_nfp,450,0.005,0,1
+gp03,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_one_exc_fin_win_div_prob_norm_log,90,relprob,exp,True,ru_nfp,450,0.005,0,0.25
+gp04,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_two_exc_fin_win_div_prob_norm_log,90,relprob,exp,True,ru_nfp,450,0.005,0,0.25
+gp05,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_tot_all_exc_fin_win_div_prob_norm_log,90,relprob,exp,True,ru_nfp,450,0.005,0,0.25
+gp06,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_exc_one_inc_liv_win_mid_pri_0_prob_norm_log,90,relprob,exp,True,ru_nfp,450,0.005,0,0.25
+gp07,GreyhoundRacing/HarnessRacing/HorseRacing,Runner,ru_exc_one_inc_ltd_win_pri_prob_norm_log,90,relprob,exp,True,ru_nfp,450,0.005,0,0.25

@@ -1,0 +1,4 @@
+row_id,calc_type,derivative_level,primary,secondaries,max_depth,half_lives,results_from,sports
+c1_jockey,Competitor,1,Jockey,,1,30,,HarnessRacing
+c1_runner,Competitor,1,Runner,,1,7/30/120,,
+c1_trainer,Competitor,1,Trainer,,1,120,,

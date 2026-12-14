@@ -1,5 +1,16 @@
 # Status
 
+**2026-12-14: V2 done, at gate V2.**
+- Legacy variable code copied from Cyber `ccc6c99` into `src/varlablegacy/legacy/` per `docs/COPY_MANIFEST.md`
+  (68 kept, 3 partial, 5 dropped; `legacy/PROVENANCE.md`).
+- Checks: every kept file equals its source after the import rename alone; all 57 modules import; the default
+  registry builds (18 families); no MySQL, replay, legacy-pickle or archive code left (only comments, legacy SQL text
+  in `adapters/db.py`, and the unreachable lazy `var_records` import in `plan/output.py`, removed in V3).
+- Not yet runnable on DBLab: the code still expects legacy MySQL column names (V3).
+
+**Next (V3):** input inventory, read-only MySQL probe (`tools/mapping/`), `mapping/inputs.csv` + `docs/MAPPING.md`,
+coverage, then gate V3a.
+
 **2026-12-14: Step 0 (this folder's part) and V1 done; gate V1 approved by the human.**
 - Folder rules (`CLAUDE.md`), settings with the agreed exceptions (`.claude/settings.json`), docs skeleton.
 - V1: VarLab base forked (see DECISIONS); trimmed CLI (`check`, `build-canon`, `build-market`); store layout test.

@@ -3,7 +3,7 @@ name = "varlablegacy"
 version = "0.1.0"
 description = "Legacy race/runner variables (ported code) built from DBLab's GBGB results database (read only)"
 requires-python = ">=3.12"
-dependencies = ["duckdb>=2.0", "pyarrow", "numpy", "pandas", "numba", "scipy"]
+dependencies = ["duckdb>=2.0", "pyarrow", "numpy", "pandas", "numba", "scipy", "python-dateutil"]
 
 [project.optional-dependencies]
 test = ["pytest"]
@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-varlablegacy = ["sources/*/*.sql"]
+varlablegacy = ["sources/*/*.sql", "legacy/py.typed", "legacy/config/*.csv", "legacy/config/MasterVariableLists/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

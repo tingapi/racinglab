@@ -1,0 +1,5 @@
+value,stage,legacy_site
+ru_nrap,BASE,PyVarCalculatorStatic.py:69
+ru_nap,OUTCOME,PyVarCalculatorStatic.py:231
+ru_nhp,OUTCOME,PyVarCalculatorStatic.py:285
+ru_nrwp,OUTCOME,PyVarCalculatorStatic.py:296

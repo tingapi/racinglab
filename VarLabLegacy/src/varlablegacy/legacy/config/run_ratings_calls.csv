@@ -1,0 +1,3 @@
+row_id,dimensions,half_life,max_days_hist,tolerance,shrink_cap,center,recency_weight_obs,sports
+rr_runrate,Runner/Trainer/Dam/Sire/Track+Distance+Trap,90,450,1e-6,16,True,True,GreyhoundRacing/HorseRacing
+rr_runrate_harness,Runner/Trainer/Dam/Sire/Track+Distance+Trap/Jockey,90,450,1e-6,16,True,True,HarnessRacing

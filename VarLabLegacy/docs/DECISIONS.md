@@ -19,3 +19,9 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   `config`, `source`, `contract`, `canonical` + `sources/dblab_gbgb`, `market`, `asat`, `store`, and the matching
   tests. Each file carries a provenance header; package renamed `varlablegacy`; env vars `VLL_SRC_DB`,
   `VLL_DATA_NOTES`, `VLL_DB`; `source.connect(db=...)`. No runtime dependency on VarLab.
+- 2026-12-14: V2: copy manifest approved (the human) and applied: Cyber `src/newcalc` at commit `ccc6c99` (clean tree)
+  -> `src/varlablegacy/legacy/`: 68 files unchanged except `newcalc.` imports renamed, 3 partial (`adapters/db.py`
+  without the MySQL / replay readers, `adapters/state_store.py` without the legacy-pickle importer, `api.py` without
+  the output archive and `t_varrecords` path), 5 dropped; nothing outside `src/newcalc` (plan, docs, tests,
+  goldens, tools). Environment-variable names (`NEWCALC_*`) and metadata labels kept. Provenance and sha256 per
+  file in `src/varlablegacy/legacy/PROVENANCE.md`.

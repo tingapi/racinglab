@@ -1,0 +1,3 @@
+input,output,stage,legacy_site
+ru_act_runnerage,ru_nrap,BASE,PyVarCalculatorStatic.py:66
+ru_startingtrap,ru_ntp,BASE,PyVarCalculatorStatic.py:82
