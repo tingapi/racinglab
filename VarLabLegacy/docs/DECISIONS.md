@@ -1,0 +1,21 @@
+# Decisions
+
+One dated line per decision, newest last. Cross-cutting ones are also in the root `docs/DECISIONS.md`.
+
+- 2026-12-14: Component created (the human): the legacy variable code ported in `E:\Claude\Migrate\Cyber`, run on
+  DBLab's data instead of the legacy MySQL; output a DuckDB with VarLab's structure for ModelLab. Replaces the planned
+  LegacyCalc and its gates L1 / L2; Cyber's roadmap is not carried over; gates are internal (V1–V5) with no golden or
+  parity comparison (the goldens came from a different source).
+- 2026-12-14: Copy scope: only code that generates variables; no comparisons, golden checks, parity tools, MySQL or
+  Replay readers, archive writers.
+- 2026-12-14: Exceptions to the isolation rules (the human): read `E:\Claude\Migrate\Cyber` read-only, permanently;
+  read `E:\Claude\Creds` and run Cyber's database queries read-only against the legacy MySQL, for field mapping only
+  (V3), from `tools/mapping/`; secrets never printed. Creds / `mysql` denies return after gate V3a.
+- 2026-12-14: As-at rules are VarLab's: past races from the next day only (`race_date < D`); the current race's
+  exchange market only at or before the decision lead (default 60 s), never `off`. Enforced by the forked harness.
+- 2026-12-14: Feature names are those the legacy grammar generates; tables and catalog follow VarLab's store layout,
+  key `(source, race_id, runner_id)`.
+- 2026-12-14: V1: VarLab's base forked at commit `bc77045` (its `src/` and `tests/` unchanged since `c50df65`):
+  `config`, `source`, `contract`, `canonical` + `sources/dblab_gbgb`, `market`, `asat`, `store`, and the matching
+  tests. Each file carries a provenance header; package renamed `varlablegacy`; env vars `VLL_SRC_DB`,
+  `VLL_DATA_NOTES`, `VLL_DB`; `source.connect(db=...)`. No runtime dependency on VarLab.

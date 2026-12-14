@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(//E:/Claude/Migrate/**)",
+      "Edit(//e/Claude/Migrate/**)",
+      "Read(//E:/Claude/VariableFilter/**)",
+      "Read(//e/Claude/VariableFilter/**)",
+      "Edit(//E:/Claude/VariableFilter/**)",
+      "Edit(//e/Claude/VariableFilter/**)",
+      "Read(//C:/Github/csrm/**)",
+      "Read(//c/Github/csrm/**)",
+      "Edit(//C:/Github/csrm/**)",
+      "Edit(//c/Github/csrm/**)",
+      "Read(//E:/woofwoof/**)",
+      "Read(//e/woofwoof/**)",
+      "Edit(//E:/woofwoof/**)",
+      "Edit(//e/woofwoof/**)",
+      "Read(//J:/woofwoof/**)",
+      "Read(//j/woofwoof/**)",
+      "Edit(//J:/woofwoof/**)",
+      "Edit(//j/woofwoof/**)",
+      "Read(//BANACHTEN/Storage/**)",
+      "Edit(//BANACHTEN/Storage/**)",
+      "Edit(//E:/Claude/Creds/**)",
+      "Edit(//e/Claude/Creds/**)",
+      "Bash(*VariableFilter*)",
+      "Bash(*Github/csrm*)",
+      "Bash(*Github\\csrm*)",
+      "Bash(*woofwoof*)"
+    ]
+  }
+}
