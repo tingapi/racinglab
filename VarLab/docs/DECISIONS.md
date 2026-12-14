@@ -70,3 +70,5 @@ One dated line per decision, newest last.
 - 2026-12-14: Trainer x track kept by hand in the cross set (adds +0.0005 beyond the dog's form; fails variation narrowly) (the human).
 - 2026-12-14: The speed figure 'fig' is renamed 'speed_par' everywhere (code, feature and table names, store, docs): 100 x day-adjusted par time / the dog's time, 100 = par, higher = faster. 'Figure' was ambiguous (the human). Lines above use the old name.
 - 2026-12-14: E8 builds the cross set as six tables (xs_rnr, xs_trn, xs_own, xs_sir, xs_dam, xs_ctx): mean per chosen decay, offset from the shrink parent, run count; connection keys prefixed oth_ (other dogs' runs).
+- 2026-12-14: Run-rating least squares solved exactly (normal equations + preconditioned CG) instead of lsqr capped at 200 iterations; weekly solves run in parallel worker processes.
+- 2026-12-14: PageRank and Keener (table prk) on the Massey pairs, reported per game: PageRank against its coin-flip expectation for the runner's games; Keener against relative games. Raw versions dropped (they measure meetings, not ability).

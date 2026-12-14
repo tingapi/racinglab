@@ -89,6 +89,71 @@ def test_lsq_recovers_runner_order():
     assert rf[1] > rf[2] > rf[3] > rf[4]
 
 
+def test_lsq_solver_matches_lsqr():
+    from scipy.sparse import random as sprandom
+    from scipy.sparse.linalg import lsqr
+    A = sprandom(400, 60, density=0.05, random_state=1, format="csr")
+    y = np.random.default_rng(1).normal(size=400)
+    x = e5._solve_damped(A, y, 1.0, rtol=1e-12)
+    np.testing.assert_allclose(x, lsqr(A, y, damp=1.0, atol=1e-14, btol=1e-14, iter_lim=10000)[0], atol=1e-8)
+
+
+def _chain_rows():
+    # weeks 0-2: A (1) beats B (2); B beats C (3). Target race 99 on day 23 (Tuesday, week 3).
+    rows = []
+    for k in range(6):
+        day = 3 * k
+        rows += [(10 + k, 1, day, 0.5, 101, 0.0, 1), (10 + k, 2, day, -0.5, 100, 0.2, 2),
+                 (30 + k, 2, day + 1, 0.5, 100, 0.0, 1), (30 + k, 3, day + 1, -0.5, 99, 0.2, 2)]
+    rows += [(98, 3, 22, 0.5, 105, 0.0, 1), (98, 1, 22, -0.5, 95, 0.5, 2)]   # Monday of week 3: not seen
+    rows += [(99, 1, 23, None, None, None, 1), (99, 2, 23, None, None, None, 2), (99, 3, 23, None, None, None, 3),
+             (99, 4, 23, None, None, None, 4)]                                # runner 4: no pairs in the window
+    return rows
+
+
+def test_pagerank_and_keener_order_runners_and_ignore_their_own_week():
+    con = _feat_con(_chain_rows())
+    ids, f, _ = e5.compute_prk(con, "ev", "runs", [99])
+    for k in ("prk__pagerank_pg", "prk__keener_pg"):
+        r = dict(zip(ids["runner_id"].tolist(), f[k].tolist()))
+        assert r[1] > r[2] > r[3] and np.isnan(r[4]), k
+    con.execute("DELETE FROM runs WHERE race_id = 98")
+    _, f2, _ = e5.compute_prk(con, "ev", "runs", [99])
+    for k in f:
+        np.testing.assert_allclose(f[k], f2[k])
+
+
+def test_pagerank_and_keener_by_hand():
+    from scipy.sparse import csr_matrix
+    # a cycle (0 beats 1, 1 beats 2, 2 beats 0, equal weight): everyone equal
+    S = csr_matrix(np.array([[0, 1.0, 0], [0, 0, 1.0], [1.0, 0, 0]]))
+    np.testing.assert_allclose(e5.pagerank(S.T.tocsr()), [1 / 3] * 3)
+    np.testing.assert_allclose(e5.keener(S), [1 / 3] * 3)
+    # 0 beat 1 twice: PageRank with one edge 1 -> 0 and 0 dangling
+    S = csr_matrix(np.array([[0, 2.0], [0, 0]]))
+    pr = e5.pagerank(S.T.tocsr())
+    a = e5.PR_ALPHA                       # x0 = a x0 / 2 + a x1 + (1 - a) / 2 and x1 = a x0 / 2 + (1 - a) / 2
+    assert pr[0] > pr[1] and abs(pr.sum() - 1) < 1e-9
+    assert pr[1] == pytest.approx(a * pr[0] / 2 + (1 - a) / 2)
+    assert e5._keener_h(np.array([0.5, 0.75, 0.25])) == pytest.approx([0.5, 0.5 + 0.5 * np.sqrt(0.5),
+                                                                       0.5 - 0.5 * np.sqrt(0.5)])
+
+
+def test_parallel_weeks_equal_serial(monkeypatch):
+    rows = _chain_rows()
+    rows += [(200 + k, d, 30 + 7 * k, 0.5 - (d - 1) * 0.5, 100 - d, 0.1 * d, d) for k in range(8) for d in (1, 2, 3)]
+    rows += [(300 + k, d, 31 + 7 * k, None, None, None, d) for k in range(8) for d in (1, 2, 3)]
+    con = _feat_con(rows)
+    targets = [99] + [300 + k for k in range(8)]
+    serial = {t: e5.compute(con, t, "ev", "runs", targets)[1] for t in ("lsq", "prk")}
+    monkeypatch.setattr(e5, "PAR_MIN_WEEKS", 1)
+    monkeypatch.setattr(e5, "WORKERS", 2)
+    for t in ("lsq", "prk"):
+        par = e5.compute(con, t, "ev", "runs", targets)[1]
+        for k in serial[t]:
+            np.testing.assert_allclose(par[k], serial[t][k], equal_nan=True)
+
+
 def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)

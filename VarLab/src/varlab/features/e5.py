@@ -11,24 +11,46 @@ Monday M uses runs of days before M only, and serves every race of that week.
           p_i = sum weight x (NFP_i - NFP_j); a second solve on speed_par differences. Weights: half-life MASSEY_HL
           days, window WINDOW days.
   lsq     run ratings (the human's design): rnr + trap-on-the-day + sire + dam = target, one row per run, solved
-          by damped least squares (scipy lsqr); targets: seconds behind the winner (capped, lower better: reported
-          negated so higher = better) and the speed vs par. Today's trap effect is the window mean of the
-          track x trap's day effects (today's own needs today's results).
+          by damped least squares: the normal equations (A'A + damp^2 I) x = A'b by Jacobi-preconditioned
+          conjugate gradients to LSQ_RTOL (exact; until 2026-12-14 lsqr stopped at 200 iterations, about 0.8% off);
+          targets: seconds behind the winner (capped, lower better: reported negated so higher = better) and the
+          speed vs par. Today's trap effect is the window mean of the track x trap's day effects (today's own
+          needs today's results).
+  prk     PageRank and Keener ratings on who beat whom over the same pairs, window and half-life as Massey: a pair
+          met with weight w gives the winner w (a dead heat w / 2 each). PageRank: each runner passes its rating to
+          those who beat it, in proportion to the weight (damping PR_ALPHA; a runner never beaten passes it to
+          all). Keener: the Perron vector of a_ij = h((S_ij + 1) / (S_ij + S_ji + 2)) / games_i, S_ij = decayed
+          wins of i over j, h(x) = 0.5 + 0.5 sign(x - 0.5) sqrt(|2x - 1|), with a small teleport (KEENER_EPS) so
+          that it is unique. Both reported per game, games = decayed meetings: PageRank against what its games
+          would give with coin-flip results, log(rating / ((1 - PR_ALPHA) / runners + PR_ALPHA x games / all
+          games)); Keener log(rating x runners) - log(games / mean games). Raw, both mostly count meetings (PageRank's within-race correlation with log
+          meetings is 0.72, its signal 0.0007 against 0.031 per game), and Keener's Perron vector concentrates on
+          a few runners (1% hold 63% of the mass) on this uneven schedule (2026-12-14).
+
+Weekly solves are independent of each other, so a long build runs the weeks in worker processes (WORKERS); a
+short run (the as-at harness) runs them in this process. The results are the same either way.
 """
+import os
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 from numba import njit
 from scipy.sparse import coo_matrix, csr_matrix, diags
-from scipy.sparse.linalg import cg, lsqr
+from scipy.sparse.linalg import cg
 
 from . import e1
 
 DAY0 = e1.DAY0
-ELO_TBL, MASSEY_TBL, LSQ_TBL = "elo", "massey", "lsq"
+ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL = "elo", "massey", "lsq", "prk"
 R0, RD0, RD_MIN = 1500.0, 350.0, 30.0
 C_PER_DAY = float(np.sqrt((RD0 ** 2 - 50.0 ** 2) / 730.0))   # RD back to RD0 after about two years off
 TRIAL_W = 0.5
 WINDOW, MASSEY_HL, LSQ_HL = 730, 365.0, 365.0
 MASSEY_RIDGE, LSQ_DAMP = 1.0, 1.0
+LSQ_RTOL = 1e-7
+PR_ALPHA, KEENER_EPS, PRK_TOL, PRK_ITERS = 0.85, 1e-4, 1e-10, 1000
+WORKERS = min(16, max(1, (os.cpu_count() or 2) // 2))
+PAR_MIN_WEEKS = 26                                            # fewer weeks: run in this process
 MONDAY0 = 2                                                   # day 2 after 2000-01-01 is Monday 2000-01-03
 
 
@@ -166,20 +188,35 @@ def _weeks(t_day):
     return np.unique(ws), ws
 
 
+_STATE = {}
+
+
+def _init(state):
+    _STATE.clear()
+    _STATE.update(state)
+
+
+def _run_weeks(fn, state, weeks, log=None, label=""):
+    """[fn(wk) for wk in weeks], fn reading the shared `state` (_STATE); in worker processes for long runs."""
+    if len(weeks) < PAR_MIN_WEEKS or WORKERS <= 1:
+        _init(state)
+        return [fn(int(wk)) for wk in weeks]
+    out = []
+    with ProcessPoolExecutor(max_workers=WORKERS, initializer=_init, initargs=(state,)) as ex:
+        for k, r in enumerate(ex.map(fn, [int(w) for w in weeks], chunksize=4)):
+            out.append(r)
+            if log and k % 52 == 51:
+                log(f"  {label} {k + 1} / {len(weeks)} weeks")
+    return out
+
+
 def compute_massey(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, log=None):
     t = _targets(con, events, race_ids)
     if len(t["race_id"]) == 0:
         return ({}, {}, []) if not on_chunk else (None, None, [])
     weeks, t_ws = _weeks(np.asarray(t["day"]))
     lo = int(weeks.min()) - WINDOW
-    p = con.execute(f"""
-        WITH r AS (SELECT race_id, runner_id, race_date, nfp, speed_par FROM {runs}
-                   WHERE race_kind = 'race' AND nfp IS NOT NULL AND (race_date - {DAY0}) >= {lo}
-                     AND (race_date - {DAY0}) < {int(weeks.max())})
-        SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
-               a.nfp - b.nfp AS d_nfp, a.speed_par - b.speed_par AS d_speed_par
-        FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
-        ORDER BY day""").fetchnumpy()
+    p = _pairs(con, runs, lo, int(weeks.max()))
     players, inv = np.unique(np.concatenate([np.asarray(p["i"]), np.asarray(p["j"]), np.asarray(t["runner_id"])]),
                              return_inverse=True)
     n_p, n = len(p["i"]), len(players)
@@ -226,6 +263,65 @@ MASSEY_FEATURES = {
 }
 
 
+def _solve_damped(A, b, damp, rtol=LSQ_RTOL):
+    """argmin ||A x - b||^2 + damp^2 ||x||^2 via (A'A + damp^2 I) x = A'b, Jacobi-preconditioned CG from 0."""
+    N = (A.T @ A).tocsr()
+    N = N + diags(np.full(N.shape[0], damp * damp))
+    g = A.T @ b
+    x, _ = cg(N, g, M=diags(1.0 / N.diagonal()), rtol=rtol, maxiter=20000)
+    return x
+
+
+def _lsq_week(wk):
+    S = _STATE
+    hday, hp, trapday, vt_t = S["hday"], S["hp"], S["trapday"], S["vt_t"]
+    (n_r, r_h, r_t, _), (n_s, s_h, s_t_idx, s_unk), (n_d, d_h, d_t_idx, d_unk) = (
+        S["ent"][c] for c in ("runner_id", "sire_id", "dam_id"))
+    a, b = np.searchsorted(hday, wk - WINDOW), np.searchsorted(hday, wk)
+    tw = np.flatnonzero(S["t_ws"] == wk)
+    if b <= a:
+        return tw, {}
+    sel = slice(a, b)
+    td_u, td_inv = np.unique(trapday[sel], return_inverse=True)
+    n_td = len(td_u)
+    rows = b - a
+    w = np.sqrt(2.0 ** (-(wk - hday[sel]) / LSQ_HL))
+    cols = [r_h[sel], n_r + td_inv, n_r + n_td + s_h[sel], n_r + n_td + n_s + d_h[sel]]
+    valid = [np.ones(rows, bool), (hp[sel] >= 0), np.ones(rows, bool), np.ones(rows, bool)]
+    if s_unk:
+        valid[2] = s_h[sel] != 0                         # index 0 is the 'unknown' (-1) entity
+    if d_unk:
+        valid[3] = d_h[sel] != 0
+    rr = np.concatenate([np.arange(rows)[v] for v in valid])
+    cc = np.concatenate([c[v] for c, v in zip(cols, valid)])
+    vv = np.concatenate([w[v] for v in valid])
+    A = csr_matrix((vv, (rr, cc)), shape=(rows, n_r + n_td + n_s + n_d))
+    td_vt = td_u // 100000                               # track x trap of each trap-day column
+    uvt, vt_inv = np.unique(td_vt, return_inverse=True)
+    pos = np.searchsorted(uvt, vt_t[tw])
+    pos_c = np.minimum(pos, len(uvt) - 1)
+    hit = (pos < len(uvt)) & (uvt[pos_c] == vt_t[tw])
+    out = {}
+    for y in ("bhd", "speed_par"):
+        yv = S["y"][y][sel]
+        ok = ~np.isnan(yv)
+        mu = np.average(yv[ok], weights=w[ok] ** 2) if ok.any() else 0.0
+        rhs = np.where(ok, (yv - mu) * w, 0.0)
+        Ay = A if ok.all() else csr_matrix(A.multiply(ok[:, None]))
+        x = _solve_damped(Ay, rhs, LSQ_DAMP)
+        rnr, td = x[:n_r], x[n_r:n_r + n_td]
+        sire, dam = x[n_r + n_td:n_r + n_td + n_s], x[n_r + n_td + n_s:]
+        trap_mean = np.bincount(vt_inv, td, len(uvt)) / np.maximum(np.bincount(vt_inv, minlength=len(uvt)), 1)
+        trap_t = np.where(hit, trap_mean[pos_c], 0.0)
+        r_v = rnr[r_t[tw]]
+        si, di = s_t_idx[tw], d_t_idx[tw]
+        s_v = np.where((si != 0) | (not s_unk), sire[si], 0.0)
+        d_v = np.where((di != 0) | (not d_unk), dam[di], 0.0)
+        out.update({f"lsq__{y}__rnr": r_v, f"lsq__{y}__sire": s_v, f"lsq__{y}__dam": d_v,
+                    f"lsq__{y}__trap": trap_t, f"lsq__{y}__total": r_v + s_v + d_v + trap_t})
+    return tw, out
+
+
 def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, log=None):
     t = _targets(con, events, race_ids, extra=", venue_id, start_pos, sire_id, dam_id")
     if len(t["race_id"]) == 0:
@@ -250,64 +346,130 @@ def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
     vt_h, vt_t = hv * 100 + hp, tv * 100 + tp            # track x trap
     names = [f"lsq__{y}__{part}" for y in ("bhd", "speed_par") for part in ("rnr", "sire", "dam", "trap", "total")]
     out = {k: np.full(len(tv), np.nan) for k in names}
-    x0s = {}
-    n_r, n_s, n_d = (len(ent[c][0]) for c in ("runner_id", "sire_id", "dam_id"))
-    for wk in weeks:
-        a, b = np.searchsorted(hday, wk - WINDOW), np.searchsorted(hday, wk)
-        tw = np.flatnonzero(t_ws == wk)
-        if b <= a:
-            continue
-        sel = slice(a, b)
-        td_u, td_inv = np.unique(trapday[sel], return_inverse=True)
-        n_td = len(td_u)
-        rows = b - a
-        w = np.sqrt(2.0 ** (-(wk - hday[sel]) / LSQ_HL))
-        cols = [ent["runner_id"][1][sel], n_r + td_inv, n_r + n_td + ent["sire_id"][1][sel],
-                n_r + n_td + n_s + ent["dam_id"][1][sel]]
-        valid = [np.ones(rows, bool), (hp[sel] >= 0), np.ones(rows, bool), np.ones(rows, bool)]
-        if ent["sire_id"][3]:
-            valid[2] = ent["sire_id"][1][sel] != 0      # index 0 is the 'unknown' (-1) entity
-        if ent["dam_id"][3]:
-            valid[3] = ent["dam_id"][1][sel] != 0
-        rr = np.concatenate([np.arange(rows)[v] for v in valid])
-        cc = np.concatenate([c[v] for c, v in zip(cols, valid)])
-        vv = np.concatenate([w[v] for v in valid])
-        A = csr_matrix((vv, (rr, cc)), shape=(rows, n_r + n_td + n_s + n_d))
-        td_vt = td_u // 100000                               # track x trap of each trap-day column
-        uvt, vt_inv = np.unique(td_vt, return_inverse=True)
-        pos = np.searchsorted(uvt, vt_t[tw])
-        pos_c = np.minimum(pos, len(uvt) - 1)
-        hit = (pos < len(uvt)) & (uvt[pos_c] == vt_t[tw])
-        for y in ("bhd", "speed_par"):
-            yv = _np(h[f"y_{y}"]).astype(np.float64)[sel]
-            ok = ~np.isnan(yv)
-            mu = np.average(yv[ok], weights=w[ok] ** 2) if ok.any() else 0.0
-            rhs = np.where(ok, (yv - mu) * w, 0.0)
-            Ay = A if ok.all() else csr_matrix(A.multiply(ok[:, None]))
-            prev = x0s.get(y)                                # warm start: runner / sire / dam from last week
-            x0 = None if prev is None else np.concatenate([prev[0], np.zeros(n_td), prev[1], prev[2]])
-            x = lsqr(Ay, rhs, damp=LSQ_DAMP, x0=x0, atol=1e-6, btol=1e-6, iter_lim=200)[0]
-            rnr, td = x[:n_r], x[n_r:n_r + n_td]
-            sire, dam = x[n_r + n_td:n_r + n_td + n_s], x[n_r + n_td + n_s:]
-            x0s[y] = (rnr, sire, dam)
-            trap_mean = np.bincount(vt_inv, td, len(uvt)) / np.maximum(np.bincount(vt_inv, minlength=len(uvt)), 1)
-            trap_t = np.where(hit, trap_mean[pos_c], 0.0)
-            r_t = rnr[ent["runner_id"][2][tw]]
-            si, di = ent["sire_id"][2][tw], ent["dam_id"][2][tw]
-            s_t = np.where((si != 0) | (not ent["sire_id"][3]), sire[si], 0.0)
-            d_t = np.where((di != 0) | (not ent["dam_id"][3]), dam[di], 0.0)
-            out[f"lsq__{y}__rnr"][tw] = r_t
-            out[f"lsq__{y}__sire"][tw] = s_t
-            out[f"lsq__{y}__dam"][tw] = d_t
-            out[f"lsq__{y}__trap"][tw] = trap_t
-            out[f"lsq__{y}__total"][tw] = r_t + s_t + d_t + trap_t
-        if log and wk % 364 == MONDAY0 % 364:
-            log(f"  lsq week {wk}")
+    state = dict(hday=hday, hp=hp, trapday=trapday, vt_t=vt_t, t_ws=t_ws,
+                 ent={c: (len(ent[c][0]), ent[c][1], ent[c][2], ent[c][3]) for c in ent},
+                 y={y: _np(h[f"y_{y}"]).astype(np.float64) for y in ("bhd", "speed_par")})
+    for tw, vals in _run_weeks(_lsq_week, state, weeks, log, "lsq"):
+        for k, v in vals.items():
+            out[k][tw] = v
     ids = {"source": t["source"], "race_id": t["race_id"], "runner_id": t["runner_id"]}
     if on_chunk:
         on_chunk(ids, out)
         return None, None, []
     return ids, out, []
+
+
+def _pairs(con, runs, lo, hi):
+    """Pairs met in races of days [lo, hi): (i, j, day, d_nfp, d_speed_par), i < j, ordered by day."""
+    return con.execute(f"""
+        WITH r AS (SELECT race_id, runner_id, race_date, nfp, speed_par FROM {runs}
+                   WHERE race_kind = 'race' AND nfp IS NOT NULL AND (race_date - {DAY0}) >= {lo}
+                     AND (race_date - {DAY0}) < {hi})
+        SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
+               a.nfp - b.nfp AS d_nfp, a.speed_par - b.speed_par AS d_speed_par
+        FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
+        ORDER BY day""").fetchnumpy()
+
+
+def _keener_h(x):
+    return 0.5 + 0.5 * np.sign(x - 0.5) * np.sqrt(np.abs(2 * x - 1))
+
+
+def pagerank(W, alpha=PR_ALPHA, tol=PRK_TOL, iters=PRK_ITERS):
+    """Stationary vector of: follow W's rows (a loser's weight to its winners), else jump uniformly. W: n x n."""
+    n = W.shape[0]
+    out = np.asarray(W.sum(1)).ravel()
+    P = diags(np.where(out > 0, 1.0 / np.where(out > 0, out, 1), 0.0)) @ W
+    PT = P.T.tocsr()
+    dangling = out == 0
+    x = np.full(n, 1.0 / n)
+    for _ in range(iters):
+        nx = alpha * (PT @ x + x[dangling].sum() / n) + (1 - alpha) / n
+        if np.abs(nx - x).sum() < tol:
+            return nx
+        x = nx
+    return x
+
+
+def keener(S, eps=KEENER_EPS, tol=PRK_TOL, iters=PRK_ITERS):
+    """Perron vector of the Keener matrix from decayed wins S (S_ij: i over j), with teleport eps; sums to 1."""
+    n = S.shape[0]
+    St = S.T.tocsr()
+    met = (S + St).tocoo()                                  # pattern of pairs met (either way)
+    i, j = met.row, met.col
+    sij = np.asarray(S[i, j]).ravel()
+    sji = np.asarray(St[i, j]).ravel()
+    a = _keener_h((sij + 1.0) / (sij + sji + 2.0))
+    games = np.bincount(i, sij + sji, n)
+    a = a / np.where(games[i] > 0, games[i], 1.0)
+    A = csr_matrix((a, (i, j)), shape=(n, n))
+    x = np.full(n, 1.0 / n)
+    for _ in range(iters):
+        nx = A @ x + eps * x.sum() / n
+        nx /= nx.sum()
+        if np.abs(nx - x).sum() < tol:
+            return nx
+        x = nx
+    return x
+
+
+def _prk_week(wk):
+    S = _STATE
+    pday, pi, pj, d, tj, t_ws, n = S["pday"], S["pi"], S["pj"], S["d"], S["tj"], S["t_ws"], S["n"]
+    a, b = np.searchsorted(pday, wk - WINDOW), np.searchsorted(pday, wk)
+    tw = np.flatnonzero(t_ws == wk)
+    if b <= a:
+        return tw, {}
+    sel = slice(a, b)
+    w = 2.0 ** (-(wk - pday[sel]) / MASSEY_HL)
+    ii, jj, dd = pi[sel], pj[sel], d[sel]
+    wi = np.where(dd > 0, w, np.where(dd == 0, 0.5 * w, 0.0))     # i's wins over j
+    wj = w - wi
+    act = np.unique(np.concatenate([ii, jj]))                     # runners in the window
+    loc = np.full(n, -1)
+    loc[act] = np.arange(len(act))
+    li, lj, m = loc[ii], loc[jj], len(act)
+    S_ = coo_matrix((np.concatenate([wi, wj]), (np.concatenate([li, lj]), np.concatenate([lj, li]))),
+                    shape=(m, m)).tocsr()                          # S_[x, y]: x's wins over y
+    pr = pagerank(S_.T.tocsr())                                    # losers pass to winners
+    ke = keener(S_)
+    games = np.bincount(li, w, m) + np.bincount(lj, w, m)          # decayed meetings
+    expect_pr = (1 - PR_ALPHA) / m + PR_ALPHA * games / games.sum()   # PageRank with coin-flip results
+    tl = loc[tj[tw]]
+    ok = tl >= 0
+    tc = np.maximum(tl, 0)
+    pr_pg = np.log(np.maximum(pr[tc], 1e-300) / expect_pr[tc])
+    ke_pg = np.log(np.maximum(ke[tc], 1e-300) * m) - np.log(games[tc] / games.mean())
+    return tw, {"prk__pagerank_pg": np.where(ok, pr_pg, np.nan), "prk__keener_pg": np.where(ok, ke_pg, np.nan)}
+
+
+def compute_prk(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, log=None):
+    t = _targets(con, events, race_ids)
+    if len(t["race_id"]) == 0:
+        return ({}, {}, []) if not on_chunk else (None, None, [])
+    weeks, t_ws = _weeks(np.asarray(t["day"]))
+    p = _pairs(con, runs, int(weeks.min()) - WINDOW, int(weeks.max()))
+    players, inv = np.unique(np.concatenate([np.asarray(p["i"]), np.asarray(p["j"]), np.asarray(t["runner_id"])]),
+                             return_inverse=True)
+    n_p = len(p["i"])
+    state = dict(pday=np.asarray(p["day"], np.int64), pi=inv[:n_p], pj=inv[n_p:2 * n_p], tj=inv[2 * n_p:],
+                 d=_np(p["d_nfp"]).astype(np.float64), t_ws=t_ws, n=len(players))
+    out = {k: np.full(len(t["race_id"]), np.nan) for k in PRK_FEATURES}
+    for tw, vals in _run_weeks(_prk_week, state, weeks, log, "prk"):
+        for k, v in vals.items():
+            out[k][tw] = v
+    ids = {"source": t["source"], "race_id": t["race_id"], "runner_id": t["runner_id"]}
+    if on_chunk:
+        on_chunk(ids, out)
+        return None, None, []
+    return ids, out, []
+
+
+PRK_FEATURES = {
+    "prk__pagerank_pg": "PageRank on who beat whom (weekly, 2-year window, half-life 365 d), per game: "
+                        "log(rating x runners) - log(games / mean games)",
+    "prk__keener_pg": "Keener rating (Perron vector of smoothed win shares per game, same pairs), per game, as above",
+}
 
 
 LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds behind the winner (negated)' if y == 'bhd' else 'the speed vs par'}: {part}"
@@ -317,16 +479,16 @@ LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds beh
 # ---------------------------------------------------------------- entry points
 
 def tables():
-    return [ELO_TBL, MASSEY_TBL, LSQ_TBL]
+    return [ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL]
 
 
 def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=None):
-    fn = {ELO_TBL: compute_elo, MASSEY_TBL: compute_massey, LSQ_TBL: compute_lsq}[tbl]
+    fn = {ELO_TBL: compute_elo, MASSEY_TBL: compute_massey, LSQ_TBL: compute_lsq, PRK_TBL: compute_prk}[tbl]
     return fn(con, events, runs, race_ids, caps, on_chunk)
 
 
 def catalog(tbl, caps):
-    feats = {ELO_TBL: ELO_FEATURES, MASSEY_TBL: MASSEY_FEATURES, LSQ_TBL: LSQ_FEATURES}[tbl]
+    feats = {ELO_TBL: ELO_FEATURES, MASSEY_TBL: MASSEY_FEATURES, LSQ_TBL: LSQ_FEATURES, PRK_TBL: PRK_FEATURES}[tbl]
     need = {LSQ_TBL: ("start", "conn.sire", "conn.dam")}.get(tbl, ())
     return [dict(name=n, family="ratings", key="rnr", agg="solve", description=d, capabilities=need)
             for n, d in feats.items()]

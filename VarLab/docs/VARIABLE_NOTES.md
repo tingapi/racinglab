@@ -110,7 +110,7 @@ The conventions every VarLab variable follows. The register of individual variab
 - Crossing risk: for adjacent occupied traps (inside a, outside b): max(0, line_a - line_b) x exp(-|ep_a - ep_b| / 2)
   / trap gap; a runner's risk is the sum over its two neighbours. Line 0 rails .. 2 wide; ep = early speed_par.
 
-## Ratings (feat.elo, massey, lsq; 2026-12-12; docs/PILOT.md step 5)
+## Ratings (feat.elo, massey, lsq, prk; 2026-12-12; docs/PILOT.md step 5)
 - `varlab.features.e5`. **Glicko** (`elo`): Glicko-1 per runner from finishing order (NFP), every pair in a race a game
   weighted 1 / (n - 1); state updated after each day, a target reads the state at the start of its day; RD grows by
   c = 12.8 per sqrt(day) off (back to 350 after about two years), floor 30. Variants: races only; races + trials at
@@ -120,9 +120,18 @@ The conventions every VarLab variable follows. The register of individual variab
   **Massey** (`massey`): (M + I) r = p over pairs met (M_ii = decayed meetings, M_ij = -weight, p_i = sum of weight
   x NFP difference); a second right-hand side on speed_par differences; scipy conjugate gradients. **Run ratings**
   (`lsq`, the human's design): runner + trap-on-the-day + sire + dam = target (seconds behind the winner, negated so
-  higher is better; and the speed_par), damped least squares (scipy lsqr, damp 1); today's trap term = the window mean
+  higher is better; and the speed_par), damped least squares (damp 1), solved exactly since 2026-12-14 (normal equations,
+  Jacobi-preconditioned CG to 1e-7; lsqr had stopped at 200 iterations, short of convergence); today's trap term = the window mean
   of the track x trap's day effects. Features: runner, sire, dam, trap and their total, for each target.
-- Not in the pilot yet: the PageRank / Keener ranking (primer); it can reuse the weekly pair matrix.
+- **PageRank / Keener** (`prk`, 2026-12-14): same weekly pairs, window and half-life as Massey; a pair met with weight w
+  gives the winner w (dead heat w / 2 each). PageRank: each runner passes its rating to those who beat it (damping
+  0.85; never beaten: to all). Keener: Perron vector of h((S_ij + 1) / (S_ij + S_ji + 2)) / games_i with a small
+  teleport. **Reported per game:** raw PageRank mostly counts meetings (within-race corr 0.72 with log meetings; 0.0007
+  nats alone), so `prk__pagerank_pg` = log(PageRank / what its games give with coin-flip results, (1 - 0.85) /
+  runners + 0.85 x games / all games): 0.035 alone, the best weekly solve. Keener's vector concentrates on a few
+  runners on this uneven schedule (1% hold 63% of the mass, converged), so `prk__keener_pg` is weak (0.008).
+- **Weekly solves run in parallel** (worker processes, `e5.WORKERS`; one process for short runs such as the harness;
+  results identical, tested). Build: lsq 424 s (was 9,049 s), prk 269 s.
 
 ## Market (feat.mkt_m060, vsm; 2026-12-13; docs/PILOT.md step 6)
 - `varlab.features.e6`, reading the exchange views only through `varlab.market`. Built for decision lead 60 s; a
