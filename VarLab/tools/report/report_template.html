@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VarLab pilot: what the first 1,044 features tell us</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --bar-track: #ececea;
+  --good: #008a17; --warn: #b77b00; --muted: #8a8a8a; --accent-bg: #eef4fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --bar-track: #262626;
+    --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --bar-track: #262626;
+  --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p, li { max-width: 78ch; }
+.lede { color: var(--text-secondary); margin: 0 0 22px; }
+.sub { color: var(--text-secondary); font-size: 12.5px; line-height: 1.35; }
+code { font: 12.5px ui-monospace, Consolas, monospace; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile .k { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-secondary); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.bar { width: 110px; height: 10px; background: var(--bar-track); border-radius: 4px; margin-top: 5px; }
+.bar span { display: block; height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 0; }
+.bar:hover span { filter: brightness(1.15); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 10px;
+  border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .03em; }
+.tag.strong { color: var(--good); } .tag.useful { color: var(--series-1); }
+.tag.minor { color: var(--warn); } .tag.weak { color: var(--muted); } .tag.benchmark { color: var(--text-secondary); }
+.note { background: var(--accent-bg); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.ladder td:first-child { white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .bar { width: 70px; } }
+.hbar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar .t { height: 12px; background: var(--bar-track); border-radius: 4px; }
+.hbar .t span { display: block; height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.hbar .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>VarLab pilot: what the first 1,541 features tell us</h1>
+<p class="lede">Greyhound race and runner features built from DBLab's GBGB results and Betfair prices, for win and
+place probability models. Report of 14 December 2026, covering pilot steps 1 to 7 and the cross and depth search. Every number is from the
+selection years 2017–2019; 2020 onward is untouched, kept for ModelLab.</p>
+
+<div class="tiles">
+  <div class="card tile"><div class="k">1,541</div><div class="l">features in 31 tables: 7 pilot steps and the cross search</div></div>
+  <div class="card tile"><div class="k">4.07M</div><div class="l">race entries with features, 2014–2026, all as-at</div></div>
+  <div class="card tile"><div class="k">0.1462</div><div class="l">Betfair mid at 60 s, alone (nats / race, benchmark)</div></div>
+  <div class="card tile"><div class="k">0.1556</div><div class="l">Betfair + speed_par + core 80 + transforms: <b>+0.0094</b></div></div>
+</div>
+
+<div class="note"><b>In one paragraph.</b> The speed-vs-par, rating and form features we build add about <b>0.009 nats per race</b>
+over the Betfair price 60 seconds before the off, or about 0.008 after allowing for in-sample fit. In other words
+the winner gets roughly 0.8–0.9% more probability on average. That is small against the market's own 0.146, but it
+is information the market had not priced in. The families that keep adding even with everything else in are <b>historic form</b>
+(above all runner × grade), <b>last runs</b>, <b>run style and trouble from comments</b> (weak alone, but the market
+seems to miss it) and <b>race shape</b>. <b>Speed vs par, ratings, match-up, geometry and the past market</b> are
+strong, but a few features from each carry the family. Today's market beyond its mid price, connections, head to
+head and race-level context add little in a linear screen. Context is there for interactions.
+<br><br><b>Cross search (14 Dec).</b> Chosen from the data, the dog's own form crossed with grade, distance, track and
+trap (up to four dimensions) is the strongest new table: it adds <b>+0.0012 net</b> even over Betfair and the core 80.
+Trainer, owner, sire and dam add a little each, but only once the dog's own runs are taken out of them; their crosses
+with track, distance, grade or trap add nothing beyond the dog's own form.</div>
+
+<h2>1. How signal is measured</h2>
+<ul>
+  <li><b>Unit: nats per race.</b> The gain in log-likelihood per race of a within-race conditional logit for the
+  winner, against equal chances for every runner. A gain g means the winner gets e<sup>g</sup> times the
+  probability on average, so +0.01 is about 1% more. The logit sees only differences between runners in a race, so
+  a race-level feature (going, track, overround) scores 0 on its own by construction.</li>
+  <li><b>Data:</b> selection years 2017–2019 only, races with one winner and at least two runners. Each feature is
+  standardised, and a missing value is set to the mean, so coverage counts.</li>
+  <li><b>Benchmark races:</b> 112,000 races where every runner has a bookmaker SP and a Betfair back and lay price
+  at 60 s, so every comparison uses the same races.</li>
+  <li><b>Benchmark:</b> the Betfair win mid-price at 60 s before the scheduled off (<code>@bf</code>), as you asked.
+  Bookmaker SP (0.1432) is set at the off, so it is kept for reference only.</li>
+  <li><b>Three readings per family:</b> on its own; added to Betfair + the speed_par base (three speed_par features); and
+  added to Betfair + the 80 core features, which shows what a family adds once the best of everything else is
+  in.</li>
+  <li><b>In-sample optimism:</b> about (number of coefficients) / (2 × races), so 0.0004 for 100 features. It is
+  allowed for where it matters. ModelLab's walk-forward on 2020 onward is the real test.</li>
+</ul>
+
+<h3>The ladder</h3>
+<table class="ladder">
+<tr><th>Model (benchmark races)</th><th class="num">nats / race</th><th class="num">step</th></tr>
+<tr><td>Bookmaker SP (reference)</td><td class="num">0.1432</td><td class="num"></td></tr>
+<tr><td>Betfair mid at 60 s</td><td class="num">0.1462</td><td class="num"></td></tr>
+<tr><td>+ speed_par base (3 speed_par features)</td><td class="num">0.1482</td><td class="num">+0.0020</td></tr>
+<tr><td>+ core 80 (data-chosen, all families)</td><td class="num">0.1538</td><td class="num">+0.0056</td></tr>
+<tr><td>+ rank and z-score of the core 80 (160)*</td><td class="num">0.1556</td><td class="num">+0.0018</td></tr>
+</table>
+<p class="sub">* Fitted on Betfair + core 80 + transforms (without the separate speed_par base; the best speed_par feature is in the core). The last two steps add 240 coefficients, about 0.0011 of optimism, so the net gain over Betfair is about
++0.008.</p>
+
+<h2>2. Which families are promising</h2>
+<p>Each family is the full table of features. The bars are relative within each column; hover a bar to see its
+value. References: Betfair + speed_par base = {{REF_BASE}}, Betfair + core 80 = {{REF_CORE}}.</p>
+<table>
+<tr><th>Family</th><th class="num">n</th><th class="num" colspan="2">alone</th>
+<th class="num" colspan="2">+ over BF + speed_par</th><th class="num" colspan="2">+ over BF + core 80</th><th>verdict</th></tr>
+{{FAMILY_ROWS}}
+</table>
+<p class="sub">Gains in the two "+" columns are net of in-sample optimism (coefficients ÷ 2 × 112,000 races; hover a bar for the value before it). Strong: at least +0.0010 beyond the core 80. Useful: at least +0.0010 beyond Betfair + speed_par. Minor: at least +0.0003. These are linear, in-sample screens. Non-linear families (days since, layoffs, change events) and race-level context, which only work through interactions, are understated here and are for a tree model to use.</p>
+
+{{FAMILY_NOTES}}
+
+<h2>3. Selection criteria</h2>
+<h3>What has been used so far</h3>
+<ol>
+  <li><b>As-at first, always.</b> A feature is stored only if it passes the as-at harness on synthetic sources and on
+  live race days. The harness computes the feature twice, once from all data and once from only what was knowable
+  (earlier days; today's own market only up to the decision lead), and any difference is a leak. Every family has a
+  planted leak test that the harness must catch.</li>
+  <li><b>Screen on the selection years only</b> (2017–2019), with the three readings above.</li>
+  <li><b>Core subset for transforms (step 7), chosen from the data:</b>
+    <ul>
+      <li>screen all 804 features;</li>
+      <li>keep runner-level features with a gain of at least 0.002 (race shape, head to head and today's market are
+      already relative to the field);</li>
+      <li>take them greedily by gain, skipping any whose correlation with a feature already taken is above 0.85,
+      measured within races (each feature minus its race mean) on 40,000 sampled races.</li>
+    </ul>
+    That gave 80 features from 14 tables. The list is frozen in <code>features/core_set.py</code>.</li>
+  <li><b>Nothing is dropped yet.</b> The pilot keeps everything that passes as-at, and the final selection is
+  ModelLab's, on later years.</li>
+</ol>
+<p>Crosses and their depth were then chosen from the data: see section 4.</p>
+
+<h2>4. Cross and depth search</h2>
+<p>Which crosses to build, and how deep, was chosen from the data on the selection years (FEATURE_FRAMEWORK 2a).
+<b>Anchors</b> are the entities: runner, trainer, owner, sire and dam (breeder is not in the GBGB data). <b>Contexts</b>
+are track, distance, grade and trap. A node is an anchor with a set of contexts (runner × track × trap), or contexts
+alone (track × trap). Its parents are the nodes one dimension shorter: runner × track × trap has parents runner ×
+track, runner × trap and track × trap. Targets: 1.04 million runners in 176,000 races (2017–2019).</p>
+
+<h3>The three tests</h3>
+<p>Level by level from depth 1, a node is tried only if all its parents with the same anchor were kept, and kept
+only if it passes all three tests. The ceiling starts at depth 4 and rises by one while a node at the ceiling passes.</p>
+<table>
+<tr><th>Test</th><th>Question</th><th>How</th><th>Bar</th></tr>
+<tr><td>Support</td><td>Is there enough history at decision time?</td><td>share of runners with any past run in their cell; median number of those runs</td><td>share ≥ 10%, median ≥ 1 run</td></tr>
+<tr><td>Variation</td><td>Do the cells really differ from the parent?</td><td>random-effects variance of each cell's own mean about its parent's value (method of moments), against the variance of single runs; about 0 means noise</td><td>ratio ≥ 0.005, best of the five measures</td></tr>
+<tr><td>Added value</td><td>Does it predict beyond its parents?</td><td>within-race conditional logit: all parents' features plus the node's, against the parents' alone; net of in-sample optimism</td><td>≥ +0.0003 nats / race</td></tr>
+</table>
+<p class="sub">Measures: NFP, win, time relative to the race median, speed_par, early time relative. Each node's value is
+shrunk toward one parent (pseudo-count 3 runs), so a sparse cell falls back to its parent instead of being noisy.</p>
+
+<h3>Runner: depth stops at 4</h3>
+<table>
+<tr><th>Runner cross</th><th class="num">depth</th><th class="num">share with history</th><th class="num">median runs</th><th class="num">variation</th><th class="num">added (net)</th><th></th><th>Kept</th></tr>
+<tr><td>runner</td><td class="num">1</td><td class="num">98%</td><td class="num">31</td><td class="num">0.8345</td><td class="num">+0.0471</td><td></td><td><span class="tag strong">yes</span><div class="sub">the anchor itself</div></td></tr>
+<tr><td>× distance</td><td class="num">2</td><td class="num">95%</td><td class="num">20</td><td class="num">0.1084</td><td class="num">+0.0022</td><td><div class="bar" title="× distance: +0.0022 nats / race over its parents"><span style="width:51.2%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× grade</td><td class="num">2</td><td class="num">88%</td><td class="num">8</td><td class="num">0.2375</td><td class="num">+0.0043</td><td><div class="bar" title="× grade: +0.0043 nats / race over its parents"><span style="width:100.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track</td><td class="num">2</td><td class="num">96%</td><td class="num">24</td><td class="num">0.0556</td><td class="num">+0.0015</td><td><div class="bar" title="× track: +0.0015 nats / race over its parents"><span style="width:34.9%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× trap</td><td class="num">2</td><td class="num">92%</td><td class="num">12</td><td class="num">0.0600</td><td class="num">+0.0009</td><td><div class="bar" title="× trap: +0.0009 nats / race over its parents"><span style="width:20.9%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × grade</td><td class="num">3</td><td class="num">86%</td><td class="num">7</td><td class="num">0.1682</td><td class="num">+0.0004</td><td><div class="bar" title="× distance × grade: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × trap</td><td class="num">3</td><td class="num">86%</td><td class="num">9</td><td class="num">0.0348</td><td class="num">+0.0006</td><td><div class="bar" title="× distance × trap: +0.0006 nats / race over its parents"><span style="width:14.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× grade × trap</td><td class="num">3</td><td class="num">76%</td><td class="num">4</td><td class="num">0.0217</td><td class="num">+0.0008</td><td><div class="bar" title="× grade × trap: +0.0008 nats / race over its parents"><span style="width:18.6%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance</td><td class="num">3</td><td class="num">94%</td><td class="num">19</td><td class="num">0.0098</td><td class="num">+0.0004</td><td><div class="bar" title="× track × distance: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × grade</td><td class="num">3</td><td class="num">86%</td><td class="num">7</td><td class="num">0.1841</td><td class="num">+0.0003</td><td><div class="bar" title="× track × grade: +0.0003 nats / race over its parents"><span style="width:7.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × trap</td><td class="num">3</td><td class="num">89%</td><td class="num">10</td><td class="num">0.0300</td><td class="num">+0.0004</td><td><div class="bar" title="× track × trap: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance × grade</td><td class="num">4</td><td class="num">85%</td><td class="num">6</td><td class="num">0.1494</td><td class="num">+0.0008</td><td><div class="bar" title="× track × distance × grade: +0.0008 nats / race over its parents"><span style="width:18.6%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance × trap</td><td class="num">4</td><td class="num">86%</td><td class="num">8</td><td class="num">0.0244</td><td class="num">+0.0006</td><td><div class="bar" title="× track × distance × trap: +0.0006 nats / race over its parents"><span style="width:14.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × grade × trap</td><td class="num">4</td><td class="num">72%</td><td class="num">4</td><td class="num">-0.0015</td><td class="num">+0.0010</td><td><div class="bar" title="× distance × grade × trap: +0.0010 nats / race over its parents"><span style="width:23.3%"></span></div></td><td><span class="tag weak">no</span><div class="sub">variation</div></td></tr>
+<tr><td>× track × grade × trap</td><td class="num">4</td><td class="num">73%</td><td class="num">4</td><td class="num">0.0045</td><td class="num">+0.0007</td><td><div class="bar" title="× track × grade × trap: +0.0007 nats / race over its parents"><span style="width:16.3%"></span></div></td><td><span class="tag weak">no</span><div class="sub">variation</div></td></tr>
+<tr><td>× track × distance × grade × trap</td><td class="num">5</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td></td><td><span class="tag weak">no</span><div class="sub">not tried: parents failed</div></td></tr>
+</table><p class="sub">Support and variation on undecayed history; added value against all parents. The runner itself is scored against nothing (+0.047 alone). The bar scale is capped at runner × grade (+0.0043).</p>
+<p>Every cross of the dog with one or two contexts passes. Two four-way crosses pass: runner × track × distance × grade
+and runner × track × distance × trap. The two with both grade and trap fail the variation test: with about 4 runs per
+cell, the differences between cells are noise. That raised the ceiling to 5, but the only depth-5 node has two failed
+parents, so the dog's lattice stops at depth 4.</p>
+
+<h3>Trainer, owner, sire and dam: the dog's own runs had to come out</h3>
+<p>The first run made dam and owner crosses look very strong. The cause was a design flaw: a dam's history was every
+run by her offspring, <i>including the dog in today's race</i>, so dam × grade was largely the dog's own grade form under
+another name. Two fixes, both now in place: connections use <b>other dogs' runs only</b>, and their added-value base
+also holds the dog's own form (the fitted runner crosses as one column).</p>
+<table>
+<tr><th>Node</th><th class="num">first run (own runs in)</th><th class="num">fixed: beyond the dog's own form</th><th>Kept</th></tr>
+<tr><td>trainer</td><td class="num">+0.0094</td><td class="num"><b>+0.0035</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>dam</td><td class="num">+0.0114</td><td class="num"><b>+0.0015</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>owner</td><td class="num">+0.0148</td><td class="num"><b>+0.0015</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>sire</td><td class="num">+0.0039</td><td class="num"><b>+0.0014</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>trainer × track</td><td class="num">+0.0014</td><td class="num">+0.0005</td><td><span class="tag useful">by hand</span><div class="sub">fails variation narrowly (0.0040); kept at your call</div></td></tr>
+<tr><td>dam × track</td><td class="num">+0.0116</td><td class="num">+0.0001</td><td><span class="tag weak">no</span></td></tr>
+<tr><td>owner × grade</td><td class="num">+0.0089</td><td class="num">+0.0002</td><td><span class="tag weak">no</span></td></tr>
+</table>
+<p>With the fix, every connection × context cross adds 0.0002 or less beyond the dog's own form. Taking the dog's
+runs out also shows how thin some cells are: only 65% of dogs have any other dog's run in their dam × track cell
+(98% with their own runs counted).</p>
+
+<h3>What was built</h3>
+<p>18 nodes and 130 measure × half-life choices (<code>features/cross_set.py</code>), built as six tables (E8): the dog ×
+context crosses (<code>xs_rnr</code>), trainer, owner, sire and dam from other dogs' runs (<code>xs_trn</code>,
+<code>xs_own</code>, <code>xs_sir</code>, <code>xs_dam</code>; feature names start <code>oth_</code>), and all 15 context-only
+crosses (<code>xs_ctx</code>). Each node gives the mean at each chosen half-life, its offset from the parent (how this dog
+does at this track against its overall level) and a run count: 497 features, all through the as-at harness. Their
+screen is in the family table in section 2: <b>dog × context is strong</b> (+0.0031 net over Betfair + speed_par,
++0.0012 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
+zero in a linear screen.</p>
+
+<h2>5. How half-lives were decided</h2>
+<h3>The rules</h3>
+<ul>
+  <li><b>Recency by half-life, not hard windows</b> (your primer): a run's weight halves every h days.</li>
+  <li><b>Half-lives in runs as well</b> (agreed 11 Dec): weight halves every h of the dog's own runs. Runs adapt to
+  how often a dog races, while days capture fitness and time away. This had not been tested before.</li>
+  <li><b>Agreed sets:</b> days 14, 30, 60, 120, 365 and none; runs 2, 4, 8 and none. For compute, the pilot built a
+  subset: <b>30, 120 and 365 days, none, and 4 runs</b>, with 14 or 60 days in a few groups.</li>
+  <li><b>Shrinkage:</b> each decayed mean is pulled toward a prior with a pseudo-count of 3 runs. The prior is the
+  parent cross's value (runner × track toward runner), or for top-level keys a fixed prior from the warm-up years
+  2014–2016. A dog with little history is close to average, not extreme.</li>
+  <li><b>As-at:</b> decay is applied when a value is read, at the target's day. A day's runs count only from the
+  next day.</li>
+  <li><b>Ratings</b> use their own windows (Massey and least squares: 2 years, 365-day half-life; Glicko: its
+  uncertainty grows while a dog is idle). These are not tuned yet.</li>
+</ul>
+
+<h3>What the data says</h3>
+<p>97 groups (same key, measure and aggregate, two or more half-lives, best gain at least 0.002) are compared
+below.</p>
+<div class="cols">
+<div class="card">
+<b>Which half-life won its group</b><div class="sub">number of groups out of 97</div>
+<div class="hbar" title="365 days: best in 38 groups"><span>365 days</span><div class="t"><span style="width:100%"></span></div><span class="v">38</span></div>
+<div class="hbar" title="4 runs: best in 26 groups"><span>4 runs</span><div class="t"><span style="width:68.4%"></span></div><span class="v">26</span></div>
+<div class="hbar" title="no decay: best in 14 groups"><span>no decay</span><div class="t"><span style="width:36.8%"></span></div><span class="v">14</span></div>
+<div class="hbar" title="30 days: best in 8 groups"><span>30 days</span><div class="t"><span style="width:21.1%"></span></div><span class="v">8</span></div>
+<div class="hbar" title="120 days: best in 8 groups"><span>120 days</span><div class="t"><span style="width:21.1%"></span></div><span class="v">8</span></div>
+<div class="hbar" title="delta 30 d - 365 d: best in 3 groups"><span>30 d − 365 d</span><div class="t"><span style="width:7.9%"></span></div><span class="v">3</span></div>
+</div>
+<div class="card">
+<b>How close each half-life gets to its group's best</b><div class="sub">mean of gain ÷ best gain in the group</div>
+<div class="hbar" title="365 days: 0.90 of best (94 groups)"><span>365 days</span><div class="t"><span style="width:89.5%"></span></div><span class="v">0.90</span></div>
+<div class="hbar" title="120 days: 0.86 of best (78 groups)"><span>120 days</span><div class="t"><span style="width:85.7%"></span></div><span class="v">0.86</span></div>
+<div class="hbar" title="4 runs: 0.86 of best (63 groups)"><span>4 runs</span><div class="t"><span style="width:85.5%"></span></div><span class="v">0.86</span></div>
+<div class="hbar" title="no decay: 0.85 of best (85 groups)"><span>no decay</span><div class="t"><span style="width:85.3%"></span></div><span class="v">0.85</span></div>
+<div class="hbar" title="30 days: 0.74 of best (59 groups)"><span>30 days</span><div class="t"><span style="width:73.7%"></span></div><span class="v">0.74</span></div>
+</div>
+</div>
+<table style="margin-top:14px">
+<tr><th>Measure</th><th>Best half-life (groups won)</th><th>Reading</th></tr>
+<tr><td>NFP, win, top 3 (placing)</td><td>365 days (13), no decay (5), 4 runs (7)</td><td>Placing ability is stable, so a long memory works best.</td></tr>
+<tr><td>Speed vs par, seconds behind, late pace</td><td>4 runs (12)</td><td>Speed is best measured by the dog's last few runs, whatever the gap between them.</td></tr>
+<tr><td>Early speed_par, early pace, run style</td><td>365 days / none</td><td>Early pace is a trait of the dog, so a long memory works best.</td></tr>
+<tr><td>Slow breaks</td><td>30 days (5)</td><td>A recent bad habit matters more than an old one.</td></tr>
+<tr><td>Trainer, sire, dam</td><td>mostly 365 days</td><td>Connections change slowly.</td></tr>
+</table>
+<h3>The full half-life set on the chosen crosses</h3>
+<p>The cross search then tried every agreed half-life on each kept node and measure: 14, 30, 60, 120, 365 and 730
+days, no decay, and 2, 4 and 8 runs (connections: days only, because a half-life in runs of a whole kennel is not a
+dog's recent form). The best is kept, plus the second best if it adds at least +0.0003.</p>
+<div class="cols">
+<div class="card"><b>Runner crosses: best half-life</b><div class="sub">number of node × measure groups out of 65</div><div class="hbar" title="2 runs: best in 19 groups"><span>2 runs</span><div class="t"><span style="width:100.0%"></span></div><span class="v">19</span></div><div class="hbar" title="no decay: best in 18 groups"><span>no decay</span><div class="t"><span style="width:94.7%"></span></div><span class="v">18</span></div><div class="hbar" title="4 runs: best in 11 groups"><span>4 runs</span><div class="t"><span style="width:57.9%"></span></div><span class="v">11</span></div><div class="hbar" title="8 runs: best in 6 groups"><span>8 runs</span><div class="t"><span style="width:31.6%"></span></div><span class="v">6</span></div><div class="hbar" title="730 days: best in 5 groups"><span>730 days</span><div class="t"><span style="width:26.3%"></span></div><span class="v">5</span></div><div class="hbar" title="365 days: best in 4 groups"><span>365 days</span><div class="t"><span style="width:21.1%"></span></div><span class="v">4</span></div><div class="hbar" title="60 days: best in 2 groups"><span>60 days</span><div class="t"><span style="width:10.5%"></span></div><span class="v">2</span></div></div>
+<div class="card"><b>Trainer, owner, sire, dam: best half-life</b><div class="sub">out of 25 (other dogs' runs; days only)</div><div class="hbar" title="120 days: best in 9 groups"><span>120 days</span><div class="t"><span style="width:100.0%"></span></div><span class="v">9</span></div><div class="hbar" title="365 days: best in 7 groups"><span>365 days</span><div class="t"><span style="width:77.8%"></span></div><span class="v">7</span></div><div class="hbar" title="no decay: best in 3 groups"><span>no decay</span><div class="t"><span style="width:33.3%"></span></div><span class="v">3</span></div><div class="hbar" title="730 days: best in 3 groups"><span>730 days</span><div class="t"><span style="width:33.3%"></span></div><span class="v">3</span></div><div class="hbar" title="14 days: best in 2 groups"><span>14 days</span><div class="t"><span style="width:22.2%"></span></div><span class="v">2</span></div><div class="hbar" title="60 days: best in 1 groups"><span>60 days</span><div class="t"><span style="width:11.1%"></span></div><span class="v">1</span></div></div>
+</div>
+<table style="margin-top:14px">
+<tr><th>Measure</th><th>Runner crosses (groups won)</th><th>Connections</th><th>Reading</th></tr>
+<tr><td>speed_par</td><td><b>2 runs (10 of 13)</b>, 4 runs (2)</td><td>120 days (4 of 5)</td><td>A dog's speed is its last couple of runs; the pilot's 4 runs was the shortest it had.</td></tr>
+<tr><td>time relative</td><td>2 runs (5), 4 runs (4), 8 runs (3)</td><td>120 / 365 days</td><td>Short memory, in runs.</td></tr>
+<tr><td>NFP</td><td>4 runs (5), 2 runs (4), 365 days (3)</td><td>120 / 365 days</td><td>Mixed: recent runs or a year.</td></tr>
+<tr><td>win</td><td><b>no decay (11 of 13)</b>, 730 days (2)</td><td>365 days (3 of 5)</td><td>Winning ability is the most stable of all.</td></tr>
+<tr><td>early time relative</td><td>no decay (7), 730 days (3)</td><td>no decay (3 of 5)</td><td>Early pace is a fixed trait.</td></tr>
+</table>
+<div class="note"><b>Reading:</b> half-lives in runs beat days for a dog's speed and times, which is new. The pattern is
+clear: <b>speed from the last 2 runs, ability to win and early pace from the whole career</b>. 14 and 30 days were
+rarely best; on average they reach only 0.60 and 0.69 of the group's best. Whether two half-lives of the same measure
+help together (recent against long-term form) is an open question to revisit (FEATURE_FRAMEWORK section 6).</div>
+
+<h3>Which keys carried most in the pilot</h3>
+<table>
+<tr><th>Measure</th><th class="num">runner</th><th class="num">× grade</th><th class="num">× track</th><th class="num">× track × distance</th><th class="num">× trap</th><th>Reading</th></tr>
+<tr><td>time relative to median</td><td class="num">0.0122</td><td class="num"><b>0.0204</b></td><td class="num">0.0130</td><td class="num">0.0124</td><td class="num">0.0109</td><td>Runner × grade is clearly best for raw time and placing; times and placings mean more against the same grade of opponent.</td></tr>
+<tr><td>NFP</td><td class="num">0.0104</td><td class="num"><b>0.0178</b></td><td class="num">0.0111</td><td class="num">0.0103</td><td class="num">0.0092</td><td></td></tr>
+<tr><td>speed vs par</td><td class="num">0.0315</td><td class="num">–</td><td class="num">0.0326</td><td class="num"><b>0.0329</b></td><td class="num">–</td><td>Speed vs par already allow for track, distance and grade, so crosses add little.</td></tr>
+<tr><td>clean speed_par</td><td class="num">0.0236</td><td class="num">–</td><td class="num"><b>0.0246</b></td><td class="num">–</td><td class="num">–</td><td></td></tr>
+<tr><td>trainer win rate</td><td class="num">0.0065 (trainer)</td><td class="num">–</td><td class="num"><b>0.0070</b></td><td class="num">–</td><td class="num">–</td><td>Trainer × track beats trainer.</td></tr>
+</table>
+<p class="sub">Best one-feature gain (nats) for that key over its decays. A dash means not built.</p>
+
+<h2>6. Findings worth knowing</h2>
+<ul>
+  <li><b>Speed vs par.</b> Speed vs par (pars by track, distance and grade, plus a day allowance) were the step change:
+  the best single feature went from 0.020 (time relative to the median) to 0.037. Trials help when added to races.
+  The trial offset depends on field size: −0.41, −0.35 and −0.24 for 1, 2 and 3+ runners.</li>
+  <li><b>Comments.</b> Weak alone (best 0.003), but a clean-run speed_par adds to the all-runs speed_par. Given the speed_par,
+  early trouble gets a positive weight: dogs that often meet trouble are better than their speed_par say. That is the
+  "ability in traffic" idea in your primer.</li>
+  <li><b>Ratings and match-up overlap.</b> Match-up adds +0.0025 and the ratings +0.0028 over Betfair + speed_par, but
+  together only +0.0036.</li>
+  <li><b>Market.</b> At 60 s the mid price holds nearly everything the rest of the market knows: back, lay, place,
+  exacta and drift together add +0.0006. The dog's past market adds more (+0.0016). How fancied it was in its last
+  4 races is the best of these, and a dog that drew late money in past races runs better than its price.</li>
+  <li><b>Experience.</b> Given rating, more runs is a negative (age).</li>
+  <li><b>Geometry.</b> The away time is taken one lap before the finish. Lap lengths were fitted from the data where
+  the published ones disagreed (5 tracks), and the findings went back to DBLab.</li>
+</ul>
+
+<h2>7. Caveats and open items</h2>
+<ul>
+  <li>All numbers are in-sample on 2017–2019 and come from a linear screen. The final judgement is ModelLab's, on
+  2020 onward, with tree models that can use interactions and non-linear features.</li>
+  <li>Betfair coverage in the selection years is 50–70% of races (91% by 2026). Market features are missing where
+  the race was not priced.</li>
+  <li>Not built yet: PageRank / Keener ratings.</li>
+  <li>Cross search: its bars (10% support, variation 0.005, +0.0003) were set before the run and are a judgement; the
+  variation test is easy to pass for grade crosses, because results differ by grade for every dog, so for those the
+  added-value test does the real filtering. Trainer × track was kept by hand.</li>
+  <li>Open questions recorded for later (FEATURE_FRAMEWORK section 6): should grades be grouped (grade names are
+  per track)? should distances be grouped? is the owner field clean, or do syndicates and name variants split and
+  merge owners? do two half-lives of one measure help together?</li>
+  <li>Build times: run-rating least squares takes 2.5 h (needs speeding up), race shape 4.5 min, everything else a
+  few minutes.</li>
+  <li><code>best6__lap_speed</code> looks driven by outliers and needs checking.</li>
+</ul>
+
+<h2>8. Suggested next steps</h2>
+<ol>
+  <li>Take up the open questions when the flow reaches them: grade and distance groups before the next cross search,
+  the owner check before owner features are relied on.</li>
+  <li>Speed up least squares, then add PageRank / Keener using the weekly pair matrix.</li>
+  <li>Publish <code>features.catalog</code> as VarLab's contract for ModelLab, whose walk-forward on 2020 onward is the
+  real test.</li>
+</ol>
+
+<footer>Sources: VarLab <code>outputs/varlab.duckdb</code> (feat.*, feat.catalog), screens in
+<code>outputs/reports/screen_all.csv</code> and <code>family_screen.csv</code>; cross search in
+<code>lattice_stage1.csv</code> and <code>lattice_stage2.csv</code>; decisions in
+<code>docs/DECISIONS.md</code>, state in <code>docs/STATUS.md</code>, methods in <code>docs/VARIABLE_NOTES.md</code>
+and <code>docs/FEATURE_FRAMEWORK.md</code>.</footer>
+</main>
+</div>
+</body>
+</html>

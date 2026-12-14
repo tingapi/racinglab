@@ -1,0 +1,38 @@
+<h3>Reading the table</h3>
+<div class="cols">
+<div class="card"><b>Strong: they keep adding even with the core 80 in</b>
+<ul>
+<li><b>Historic form</b> (+0.0039, beyond core +0.0021). Most of this comes from runner × grade, the best key for
+time and placing.</li>
+<li><b>Last runs, days since and change</b> (+0.0021 / +0.0015). Partly non-linear (layoffs, first time at a
+track), so a tree model may get more.</li>
+<li><b>Comments: style and trouble</b> (+0.0024 / +0.0014). The surprise: almost nothing alone (0.011), yet one of
+the largest additions once the market and speed_par are in. The market does not seem to price run style and
+trouble fully.</li>
+<li><b>Race shape</b> (+0.0014 / +0.0012). Today's field and draw. It is not in the core, being relative to the
+field already.</li>
+<li><b>Within-race transforms</b> (+0.0010 net beyond the core).</li>
+<li><b>Crosses: dog × context</b> (+0.0031 / +0.0012), from the cross search (section 4). The dog's form against
+grade, distance, track and trap, at the half-lives the search chose: speed_par over the last 2 runs, win rate over the
+whole career.</li>
+</ul></div>
+<div class="card"><b>Useful: strong alone, but their best few features carry the family</b>
+<ul>
+<li><b>Ratings</b> (Glicko, Massey, least squares: +0.0011 to +0.0013 each). Strongest alone after the market and
+speed_par (Glicko 0.057), but almost nothing left beyond their core members. One or two rating features are
+enough.</li>
+<li><b>Speed vs par and clean speed_par</b> (+0.0010 to +0.0019). They form the base, and most of what is left
+is in the core.</li>
+<li><b>Match-up</b> (+0.0025) and <b>runner × track geometry</b> (+0.0023). Large additions over the speed_par base,
+mostly covered by the core.</li>
+<li><b>Past market</b> (+0.0015). How fancied the dog was in its last races.</li>
+</ul></div>
+</div>
+<div class="card" style="margin-top:16px"><b>Minor and weak</b>: trainer, sire and dam (+0.0003 to +0.0005), and
+their cross-search versions from other dogs' runs only (sire +0.0006, dam +0.0004, trainer +0.0003, owner +0.0002;
+they add a little beyond the dog's own form, which the old tables partly repeat); the context-only crosses (about 0
+in a linear screen, like other race-level context); trials
+(+0.0005 to +0.0007; they matter most for debutants, a small share of runners), and comments × trap or track.
+<b>Head to head</b> adds almost nothing once match-up is in (it is the same information on fewer pairs).
+<b>Race-level context</b> (day allowance, geometry, trap bias) scores 0 by construction in a within-race model. It
+is there for interactions, for example a railer drawn wide at a tight track.</div>
