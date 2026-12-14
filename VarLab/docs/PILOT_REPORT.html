@@ -72,26 +72,30 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
 <div class="viz-root">
 <main>
 
-<h1>VarLab pilot: what the first 1,044 features tell us</h1>
+<h1>VarLab pilot: what the first 1,541 features tell us</h1>
 <p class="lede">Greyhound race and runner features built from DBLab's GBGB results and Betfair prices, for win and
-place probability models. Report of 13 December 2026, covering pilot steps 1 to 7. Every number is from the
+place probability models. Report of 14 December 2026, covering pilot steps 1 to 7 and the cross and depth search. Every number is from the
 selection years 2017–2019; 2020 onward is untouched, kept for ModelLab.</p>
 
 <div class="tiles">
-  <div class="card tile"><div class="k">1,044</div><div class="l">features in 25 tables, 7 pilot steps</div></div>
+  <div class="card tile"><div class="k">1,541</div><div class="l">features in 31 tables: 7 pilot steps and the cross search</div></div>
   <div class="card tile"><div class="k">4.07M</div><div class="l">race entries with features, 2014–2026, all as-at</div></div>
   <div class="card tile"><div class="k">0.1462</div><div class="l">Betfair mid at 60 s, alone (nats / race, benchmark)</div></div>
   <div class="card tile"><div class="k">0.1556</div><div class="l">Betfair + speed_par + core 80 + transforms: <b>+0.0094</b></div></div>
 </div>
 
-<div class="note"><b>In one paragraph.</b> The speed_par, ratings and form we build add about <b>0.009 nats per race</b>
+<div class="note"><b>In one paragraph.</b> The speed-vs-par, rating and form features we build add about <b>0.009 nats per race</b>
 over the Betfair price 60 seconds before the off, or about 0.008 after allowing for in-sample fit. In other words
 the winner gets roughly 0.8–0.9% more probability on average. That is small against the market's own 0.146, but it
 is information the market had not priced in. The families that keep adding even with everything else in are <b>historic form</b>
 (above all runner × grade), <b>last runs</b>, <b>run style and trouble from comments</b> (weak alone, but the market
 seems to miss it) and <b>race shape</b>. <b>Speed vs par, ratings, match-up, geometry and the past market</b> are
 strong, but a few features from each carry the family. Today's market beyond its mid price, connections, head to
-head and race-level context add little in a linear screen. Context is there for interactions.</div>
+head and race-level context add little in a linear screen. Context is there for interactions.
+<br><br><b>Cross search (14 Dec).</b> Chosen from the data, the dog's own form crossed with grade, distance, track and
+trap (up to four dimensions) is the strongest new table: it adds <b>+0.0012 net</b> even over Betfair and the core 80.
+Trainer, owner, sire and dam add a little each, but only once the dog's own runs are taken out of them; their crosses
+with track, distance, grade or trap add nothing beyond the dog's own form.</div>
 
 <h2>1. How signal is measured</h2>
 <ul>
@@ -145,6 +149,13 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">+0.0021</td><td><div class="bar" title="Historic form: +0.0021 net (+0.0032 before optimism) over BF + core 80"><span style="width:100.0%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
+<td><b>Crosses: dog × context</b><div class="sub">13 chosen crosses of the dog with track / distance / grade / trap, up to depth 4; chosen half-lives, offset from parent · <code>feat.xs_rnr</code> · cross search</div></td>
+<td class="num">192<div class="sub">0 in core</div></td>
+<td class="num">0.0647</td><td><div class="bar" title="Crosses: dog × context: 0.0647 nats alone"><span style="width:58.9%"></span></div></td>
+<td class="num">+0.0031</td><td><div class="bar" title="Crosses: dog × context: +0.0031 net (+0.0039 before optimism) over BF + speed_par"><span style="width:46.6%"></span></div></td>
+<td class="num">+0.0012</td><td><div class="bar" title="Crosses: dog × context: +0.0012 net (+0.0021 before optimism) over BF + core 80"><span style="width:58.2%"></span></div></td>
+<td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
+<tr>
 <td><b>Match-up</b><div class="sub">quality of opponents faced, beaten and beaten by · <code>feat.mup</code> · step 4</div></td>
 <td class="num">18<div class="sub">3 in core</div></td>
 <td class="num">0.0385</td><td><div class="bar" title="Match-up: 0.0385 nats alone"><span style="width:35.1%"></span></div></td>
@@ -180,7 +191,7 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">+0.0004</td><td><div class="bar" title="Speed vs par incl. trials: +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:18.9%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
-<td><b>Speed vs par</b><div class="sub">Beyer-like speed_par: mean / max by runner × track / distance, decays · <code>feat.hist_speed_par</code> · step 2</div></td>
+<td><b>Speed vs par</b><div class="sub">speed vs par: mean / max by runner × track / distance, decays · <code>feat.hist_speed_par</code> · step 2</div></td>
 <td class="num">109<div class="sub">6 in core</div></td>
 <td class="num">0.0464</td><td><div class="bar" title="Speed vs par: 0.0464 nats alone"><span style="width:42.2%"></span></div></td>
 <td class="num">+0.0017</td><td><div class="bar" title="Speed vs par: +0.0017 net (+0.0022 before optimism) over BF + speed_par"><span style="width:25.6%"></span></div></td>
@@ -243,6 +254,13 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">+0.0002</td><td><div class="bar" title="Trial speed_par: +0.0002 net (+0.0002 before optimism) over BF + core 80"><span style="width:8.7%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
+<td><b>Crosses: sire (other dogs)</b><div class="sub">sire from the sire&#x27;s other offspring · <code>feat.xs_sir</code> · cross search</div></td>
+<td class="num">6<div class="sub">0 in core</div></td>
+<td class="num">0.0034</td><td><div class="bar" title="Crosses: sire (other dogs): 0.0034 nats alone"><span style="width:3.1%"></span></div></td>
+<td class="num">+0.0006</td><td><div class="bar" title="Crosses: sire (other dogs): +0.0006 net (+0.0006 before optimism) over BF + speed_par"><span style="width:9.4%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Crosses: sire (other dogs): +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:16.8%"></span></div></td>
+<td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
+<tr>
 <td><b>Trainer</b><div class="sub">trainer and trainer × track: win, NFP, speed_par, recent strike rate · <code>feat.conn_trn</code> · step 1</div></td>
 <td class="num">32<div class="sub">7 in core</div></td>
 <td class="num">0.0107</td><td><div class="bar" title="Trainer: 0.0107 nats alone"><span style="width:9.7%"></span></div></td>
@@ -271,12 +289,33 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">+0.0001</td><td><div class="bar" title="Trials (placing, timing): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:6.2%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
+<td><b>Crosses: dam (other dogs)</b><div class="sub">dam from the dam&#x27;s other offspring · <code>feat.xs_dam</code> · cross search</div></td>
+<td class="num">6<div class="sub">0 in core</div></td>
+<td class="num">0.0034</td><td><div class="bar" title="Crosses: dam (other dogs): 0.0034 nats alone"><span style="width:3.1%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Crosses: dam (other dogs): +0.0004 net (+0.0004 before optimism) over BF + speed_par"><span style="width:5.7%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Crosses: dam (other dogs): +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.4%"></span></div></td>
+<td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
+<tr>
 <td><b>Dam</b><div class="sub">dam&#x27;s runners: win, NFP, speed_par · <code>feat.conn_dam</code> · step 1</div></td>
 <td class="num">12<div class="sub">3 in core</div></td>
 <td class="num">0.0078</td><td><div class="bar" title="Dam: 0.0078 nats alone"><span style="width:7.1%"></span></div></td>
 <td class="num">+0.0003</td><td><div class="bar" title="Dam: +0.0003 net (+0.0004 before optimism) over BF + speed_par"><span style="width:4.8%"></span></div></td>
 <td class="num">+0.0001</td><td><div class="bar" title="Dam: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.8%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
+<tr>
+<td><b>Crosses: trainer (other dogs)</b><div class="sub">trainer and trainer × track from the trainer&#x27;s other dogs&#x27; runs · <code>feat.xs_trn</code> · cross search</div></td>
+<td class="num">17<div class="sub">0 in core</div></td>
+<td class="num">0.0083</td><td><div class="bar" title="Crosses: trainer (other dogs): 0.0083 nats alone"><span style="width:7.6%"></span></div></td>
+<td class="num">+0.0003</td><td><div class="bar" title="Crosses: trainer (other dogs): +0.0003 net (+0.0004 before optimism) over BF + speed_par"><span style="width:4.3%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Crosses: trainer (other dogs): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:4.7%"></span></div></td>
+<td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
+<tr>
+<td><b>Crosses: owner (other dogs)</b><div class="sub">owner from the owner&#x27;s other dogs&#x27; runs · <code>feat.xs_own</code> · cross search</div></td>
+<td class="num">6<div class="sub">0 in core</div></td>
+<td class="num">0.0035</td><td><div class="bar" title="Crosses: owner (other dogs): 0.0035 nats alone"><span style="width:3.2%"></span></div></td>
+<td class="num">+0.0002</td><td><div class="bar" title="Crosses: owner (other dogs): +0.0002 net (+0.0003 before optimism) over BF + speed_par"><span style="width:3.7%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Crosses: owner (other dogs): +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.0%"></span></div></td>
+<td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
 <tr>
 <td><b>Context: track × distance × trap</b><div class="sub">trap bias · <code>feat.ctx_trk</code> · step 1</div></td>
 <td class="num">6<div class="sub">0 in core</div></td>
@@ -305,6 +344,13 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">-0.0000</td><td><div class="bar" title="Context: geometry: -0.0000 net (+0.0000 before optimism) over BF + speed_par"><span style="width:0.0%"></span></div></td>
 <td class="num">-0.0000</td><td><div class="bar" title="Context: geometry: -0.0000 net (+0.0000 before optimism) over BF + core 80"><span style="width:0.0%"></span></div></td>
 <td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
+<tr>
+<td><b>Crosses: context only</b><div class="sub">all 15 crosses of track, distance, grade and trap (mostly race-level) · <code>feat.xs_ctx</code> · cross search</div></td>
+<td class="num">270<div class="sub">0 in core</div></td>
+<td class="num">0.0028</td><td><div class="bar" title="Crosses: context only: 0.0028 nats alone"><span style="width:2.5%"></span></div></td>
+<td class="num">-0.0003</td><td><div class="bar" title="Crosses: context only: -0.0003 net (+0.0010 before optimism) over BF + speed_par"><span style="width:0.0%"></span></div></td>
+<td class="num">-0.0002</td><td><div class="bar" title="Crosses: context only: -0.0002 net (+0.0010 before optimism) over BF + core 80"><span style="width:0.0%"></span></div></td>
+<td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
 </table>
 <p class="sub">Gains in the two "+" columns are net of in-sample optimism (coefficients ÷ 2 × 112,000 races; hover a bar for the value before it). Strong: at least +0.0010 beyond the core 80. Useful: at least +0.0010 beyond Betfair + speed_par. Minor: at least +0.0003. These are linear, in-sample screens. Non-linear families (days since, layoffs, change events) and race-level context, which only work through interactions, are understated here and are for a tree model to use.</p>
 
@@ -322,6 +368,9 @@ trouble fully.</li>
 <li><b>Race shape</b> (+0.0014 / +0.0012). Today's field and draw. It is not in the core, being relative to the
 field already.</li>
 <li><b>Within-race transforms</b> (+0.0010 net beyond the core).</li>
+<li><b>Crosses: dog × context</b> (+0.0031 / +0.0012), from the cross search (section 4). The dog's form against
+grade, distance, track and trap, at the half-lives the search chose: speed_par over the last 2 runs, win rate over the
+whole career.</li>
 </ul></div>
 <div class="card"><b>Useful: strong alone, but their best few features carry the family</b>
 <ul>
@@ -335,7 +384,10 @@ mostly covered by the core.</li>
 <li><b>Past market</b> (+0.0015). How fancied the dog was in its last races.</li>
 </ul></div>
 </div>
-<div class="card" style="margin-top:16px"><b>Minor and weak</b>: trainer, sire and dam (+0.0003 to +0.0005), trials
+<div class="card" style="margin-top:16px"><b>Minor and weak</b>: trainer, sire and dam (+0.0003 to +0.0005), and
+their cross-search versions from other dogs' runs only (sire +0.0006, dam +0.0004, trainer +0.0003, owner +0.0002;
+they add a little beyond the dog's own form, which the old tables partly repeat); the context-only crosses (about 0
+in a linear screen, like other race-level context); trials
 (+0.0005 to +0.0007; they matter most for debutants, a small share of runners), and comments × trap or track.
 <b>Head to head</b> adds almost nothing once match-up is in (it is the same information on fewer pairs).
 <b>Race-level context</b> (day allowance, geometry, trap bias) scores 0 by construction in a within-race model. It
@@ -362,19 +414,82 @@ is there for interactions, for example a railer drawn wide at a tight track.</di
   <li><b>Nothing is dropped yet.</b> The pilot keeps everything that passes as-at, and the final selection is
   ModelLab's, on later years.</li>
 </ol>
-<h3>Agreed, not yet run: choosing crosses and depth</h3>
-<p>Crosses form a lattice. Runner × track × trap has parents runner × track, runner × trap and track × trap. A child
-one level deeper is built and kept only if it passes all three tests:</p>
-<table>
-<tr><th>Test</th><th>Question</th><th>How</th></tr>
-<tr><td>Support</td><td>Is there enough history at decision time?</td><td>typical decay-weighted count of prior runs; share of runners with any</td></tr>
-<tr><td>Variation</td><td>Do the cells really differ from the parent?</td><td>random-effects variance of the cells' offsets from the parent; about 0 means noise</td></tr>
-<tr><td>Added value</td><td>Does it predict beyond its parents?</td><td>conditional logit, parents + child, gain on the selection years</td></tr>
-</table>
-<p>Depth is decided per branch (start with a ceiling of 4). Each cross is shrunk toward its parent, so a sparse deep
-cross falls back to its parent instead of being noisy.</p>
+<p>Crosses and their depth were then chosen from the data: see section 4.</p>
 
-<h2>4. How half-lives were decided</h2>
+<h2>4. Cross and depth search</h2>
+<p>Which crosses to build, and how deep, was chosen from the data on the selection years (FEATURE_FRAMEWORK 2a).
+<b>Anchors</b> are the entities: runner, trainer, owner, sire and dam (breeder is not in the GBGB data). <b>Contexts</b>
+are track, distance, grade and trap. A node is an anchor with a set of contexts (runner × track × trap), or contexts
+alone (track × trap). Its parents are the nodes one dimension shorter: runner × track × trap has parents runner ×
+track, runner × trap and track × trap. Targets: 1.04 million runners in 176,000 races (2017–2019).</p>
+
+<h3>The three tests</h3>
+<p>Level by level from depth 1, a node is tried only if all its parents with the same anchor were kept, and kept
+only if it passes all three tests. The ceiling starts at depth 4 and rises by one while a node at the ceiling passes.</p>
+<table>
+<tr><th>Test</th><th>Question</th><th>How</th><th>Bar</th></tr>
+<tr><td>Support</td><td>Is there enough history at decision time?</td><td>share of runners with any past run in their cell; median number of those runs</td><td>share ≥ 10%, median ≥ 1 run</td></tr>
+<tr><td>Variation</td><td>Do the cells really differ from the parent?</td><td>random-effects variance of each cell's own mean about its parent's value (method of moments), against the variance of single runs; about 0 means noise</td><td>ratio ≥ 0.005, best of the five measures</td></tr>
+<tr><td>Added value</td><td>Does it predict beyond its parents?</td><td>within-race conditional logit: all parents' features plus the node's, against the parents' alone; net of in-sample optimism</td><td>≥ +0.0003 nats / race</td></tr>
+</table>
+<p class="sub">Measures: NFP, win, time relative to the race median, speed_par, early time relative. Each node's value is
+shrunk toward one parent (pseudo-count 3 runs), so a sparse cell falls back to its parent instead of being noisy.</p>
+
+<h3>Runner: depth stops at 4</h3>
+<table>
+<tr><th>Runner cross</th><th class="num">depth</th><th class="num">share with history</th><th class="num">median runs</th><th class="num">variation</th><th class="num">added (net)</th><th></th><th>Kept</th></tr>
+<tr><td>runner</td><td class="num">1</td><td class="num">98%</td><td class="num">31</td><td class="num">0.8345</td><td class="num">+0.0471</td><td></td><td><span class="tag strong">yes</span><div class="sub">the anchor itself</div></td></tr>
+<tr><td>× distance</td><td class="num">2</td><td class="num">95%</td><td class="num">20</td><td class="num">0.1084</td><td class="num">+0.0022</td><td><div class="bar" title="× distance: +0.0022 nats / race over its parents"><span style="width:51.2%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× grade</td><td class="num">2</td><td class="num">88%</td><td class="num">8</td><td class="num">0.2375</td><td class="num">+0.0043</td><td><div class="bar" title="× grade: +0.0043 nats / race over its parents"><span style="width:100.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track</td><td class="num">2</td><td class="num">96%</td><td class="num">24</td><td class="num">0.0556</td><td class="num">+0.0015</td><td><div class="bar" title="× track: +0.0015 nats / race over its parents"><span style="width:34.9%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× trap</td><td class="num">2</td><td class="num">92%</td><td class="num">12</td><td class="num">0.0600</td><td class="num">+0.0009</td><td><div class="bar" title="× trap: +0.0009 nats / race over its parents"><span style="width:20.9%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × grade</td><td class="num">3</td><td class="num">86%</td><td class="num">7</td><td class="num">0.1682</td><td class="num">+0.0004</td><td><div class="bar" title="× distance × grade: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × trap</td><td class="num">3</td><td class="num">86%</td><td class="num">9</td><td class="num">0.0348</td><td class="num">+0.0006</td><td><div class="bar" title="× distance × trap: +0.0006 nats / race over its parents"><span style="width:14.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× grade × trap</td><td class="num">3</td><td class="num">76%</td><td class="num">4</td><td class="num">0.0217</td><td class="num">+0.0008</td><td><div class="bar" title="× grade × trap: +0.0008 nats / race over its parents"><span style="width:18.6%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance</td><td class="num">3</td><td class="num">94%</td><td class="num">19</td><td class="num">0.0098</td><td class="num">+0.0004</td><td><div class="bar" title="× track × distance: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × grade</td><td class="num">3</td><td class="num">86%</td><td class="num">7</td><td class="num">0.1841</td><td class="num">+0.0003</td><td><div class="bar" title="× track × grade: +0.0003 nats / race over its parents"><span style="width:7.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × trap</td><td class="num">3</td><td class="num">89%</td><td class="num">10</td><td class="num">0.0300</td><td class="num">+0.0004</td><td><div class="bar" title="× track × trap: +0.0004 nats / race over its parents"><span style="width:9.3%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance × grade</td><td class="num">4</td><td class="num">85%</td><td class="num">6</td><td class="num">0.1494</td><td class="num">+0.0008</td><td><div class="bar" title="× track × distance × grade: +0.0008 nats / race over its parents"><span style="width:18.6%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× track × distance × trap</td><td class="num">4</td><td class="num">86%</td><td class="num">8</td><td class="num">0.0244</td><td class="num">+0.0006</td><td><div class="bar" title="× track × distance × trap: +0.0006 nats / race over its parents"><span style="width:14.0%"></span></div></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>× distance × grade × trap</td><td class="num">4</td><td class="num">72%</td><td class="num">4</td><td class="num">-0.0015</td><td class="num">+0.0010</td><td><div class="bar" title="× distance × grade × trap: +0.0010 nats / race over its parents"><span style="width:23.3%"></span></div></td><td><span class="tag weak">no</span><div class="sub">variation</div></td></tr>
+<tr><td>× track × grade × trap</td><td class="num">4</td><td class="num">73%</td><td class="num">4</td><td class="num">0.0045</td><td class="num">+0.0007</td><td><div class="bar" title="× track × grade × trap: +0.0007 nats / race over its parents"><span style="width:16.3%"></span></div></td><td><span class="tag weak">no</span><div class="sub">variation</div></td></tr>
+<tr><td>× track × distance × grade × trap</td><td class="num">5</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td></td><td><span class="tag weak">no</span><div class="sub">not tried: parents failed</div></td></tr>
+</table><p class="sub">Support and variation on undecayed history; added value against all parents. The runner itself is scored against nothing (+0.047 alone). The bar scale is capped at runner × grade (+0.0043).</p>
+<p>Every cross of the dog with one or two contexts passes. Two four-way crosses pass: runner × track × distance × grade
+and runner × track × distance × trap. The two with both grade and trap fail the variation test: with about 4 runs per
+cell, the differences between cells are noise. That raised the ceiling to 5, but the only depth-5 node has two failed
+parents, so the dog's lattice stops at depth 4.</p>
+
+<h3>Trainer, owner, sire and dam: the dog's own runs had to come out</h3>
+<p>The first run made dam and owner crosses look very strong. The cause was a design flaw: a dam's history was every
+run by her offspring, <i>including the dog in today's race</i>, so dam × grade was largely the dog's own grade form under
+another name. Two fixes, both now in place: connections use <b>other dogs' runs only</b>, and their added-value base
+also holds the dog's own form (the fitted runner crosses as one column).</p>
+<table>
+<tr><th>Node</th><th class="num">first run (own runs in)</th><th class="num">fixed: beyond the dog's own form</th><th>Kept</th></tr>
+<tr><td>trainer</td><td class="num">+0.0094</td><td class="num"><b>+0.0035</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>dam</td><td class="num">+0.0114</td><td class="num"><b>+0.0015</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>owner</td><td class="num">+0.0148</td><td class="num"><b>+0.0015</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>sire</td><td class="num">+0.0039</td><td class="num"><b>+0.0014</b></td><td><span class="tag strong">yes</span></td></tr>
+<tr><td>trainer × track</td><td class="num">+0.0014</td><td class="num">+0.0005</td><td><span class="tag useful">by hand</span><div class="sub">fails variation narrowly (0.0040); kept at your call</div></td></tr>
+<tr><td>dam × track</td><td class="num">+0.0116</td><td class="num">+0.0001</td><td><span class="tag weak">no</span></td></tr>
+<tr><td>owner × grade</td><td class="num">+0.0089</td><td class="num">+0.0002</td><td><span class="tag weak">no</span></td></tr>
+</table>
+<p>With the fix, every connection × context cross adds 0.0002 or less beyond the dog's own form. Taking the dog's
+runs out also shows how thin some cells are: only 65% of dogs have any other dog's run in their dam × track cell
+(98% with their own runs counted).</p>
+
+<h3>What was built</h3>
+<p>18 nodes and 130 measure × half-life choices (<code>features/cross_set.py</code>), built as six tables (E8): the dog ×
+context crosses (<code>xs_rnr</code>), trainer, owner, sire and dam from other dogs' runs (<code>xs_trn</code>,
+<code>xs_own</code>, <code>xs_sir</code>, <code>xs_dam</code>; feature names start <code>oth_</code>), and all 15 context-only
+crosses (<code>xs_ctx</code>). Each node gives the mean at each chosen half-life, its offset from the parent (how this dog
+does at this track against its overall level) and a run count: 497 features, all through the as-at harness. Their
+screen is in the family table in section 2: <b>dog × context is strong</b> (+0.0031 net over Betfair + speed_par,
++0.0012 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
+zero in a linear screen.</p>
+
+<h2>5. How half-lives were decided</h2>
 <h3>The rules</h3>
 <ul>
   <li><b>Recency by half-life, not hard windows</b> (your primer): a run's weight halves every h days.</li>
@@ -421,11 +536,28 @@ below.</p>
 <tr><td>Slow breaks</td><td>30 days (5)</td><td>A recent bad habit matters more than an old one.</td></tr>
 <tr><td>Trainer, sire, dam</td><td>mostly 365 days</td><td>Connections change slowly.</td></tr>
 </table>
-<div class="note"><b>Next step for half-lives:</b> around each winner, add the neighbours that were agreed but
-not built (2 and 8 runs; 60 and 730 days), as part of the cross search. Half-lives in runs worked well for speed, and
-that is new. ModelLab compares the final choice on later years.</div>
+<h3>The full half-life set on the chosen crosses</h3>
+<p>The cross search then tried every agreed half-life on each kept node and measure: 14, 30, 60, 120, 365 and 730
+days, no decay, and 2, 4 and 8 runs (connections: days only, because a half-life in runs of a whole kennel is not a
+dog's recent form). The best is kept, plus the second best if it adds at least +0.0003.</p>
+<div class="cols">
+<div class="card"><b>Runner crosses: best half-life</b><div class="sub">number of node × measure groups out of 65</div><div class="hbar" title="2 runs: best in 19 groups"><span>2 runs</span><div class="t"><span style="width:100.0%"></span></div><span class="v">19</span></div><div class="hbar" title="no decay: best in 18 groups"><span>no decay</span><div class="t"><span style="width:94.7%"></span></div><span class="v">18</span></div><div class="hbar" title="4 runs: best in 11 groups"><span>4 runs</span><div class="t"><span style="width:57.9%"></span></div><span class="v">11</span></div><div class="hbar" title="8 runs: best in 6 groups"><span>8 runs</span><div class="t"><span style="width:31.6%"></span></div><span class="v">6</span></div><div class="hbar" title="730 days: best in 5 groups"><span>730 days</span><div class="t"><span style="width:26.3%"></span></div><span class="v">5</span></div><div class="hbar" title="365 days: best in 4 groups"><span>365 days</span><div class="t"><span style="width:21.1%"></span></div><span class="v">4</span></div><div class="hbar" title="60 days: best in 2 groups"><span>60 days</span><div class="t"><span style="width:10.5%"></span></div><span class="v">2</span></div></div>
+<div class="card"><b>Trainer, owner, sire, dam: best half-life</b><div class="sub">out of 25 (other dogs' runs; days only)</div><div class="hbar" title="120 days: best in 9 groups"><span>120 days</span><div class="t"><span style="width:100.0%"></span></div><span class="v">9</span></div><div class="hbar" title="365 days: best in 7 groups"><span>365 days</span><div class="t"><span style="width:77.8%"></span></div><span class="v">7</span></div><div class="hbar" title="no decay: best in 3 groups"><span>no decay</span><div class="t"><span style="width:33.3%"></span></div><span class="v">3</span></div><div class="hbar" title="730 days: best in 3 groups"><span>730 days</span><div class="t"><span style="width:33.3%"></span></div><span class="v">3</span></div><div class="hbar" title="14 days: best in 2 groups"><span>14 days</span><div class="t"><span style="width:22.2%"></span></div><span class="v">2</span></div><div class="hbar" title="60 days: best in 1 groups"><span>60 days</span><div class="t"><span style="width:11.1%"></span></div><span class="v">1</span></div></div>
+</div>
+<table style="margin-top:14px">
+<tr><th>Measure</th><th>Runner crosses (groups won)</th><th>Connections</th><th>Reading</th></tr>
+<tr><td>speed_par</td><td><b>2 runs (10 of 13)</b>, 4 runs (2)</td><td>120 days (4 of 5)</td><td>A dog's speed is its last couple of runs; the pilot's 4 runs was the shortest it had.</td></tr>
+<tr><td>time relative</td><td>2 runs (5), 4 runs (4), 8 runs (3)</td><td>120 / 365 days</td><td>Short memory, in runs.</td></tr>
+<tr><td>NFP</td><td>4 runs (5), 2 runs (4), 365 days (3)</td><td>120 / 365 days</td><td>Mixed: recent runs or a year.</td></tr>
+<tr><td>win</td><td><b>no decay (11 of 13)</b>, 730 days (2)</td><td>365 days (3 of 5)</td><td>Winning ability is the most stable of all.</td></tr>
+<tr><td>early time relative</td><td>no decay (7), 730 days (3)</td><td>no decay (3 of 5)</td><td>Early pace is a fixed trait.</td></tr>
+</table>
+<div class="note"><b>Reading:</b> half-lives in runs beat days for a dog's speed and times, which is new. The pattern is
+clear: <b>speed from the last 2 runs, ability to win and early pace from the whole career</b>. 14 and 30 days were
+rarely best; on average they reach only 0.60 and 0.69 of the group's best. Whether two half-lives of the same measure
+help together (recent against long-term form) is an open question to revisit (FEATURE_FRAMEWORK section 6).</div>
 
-<h3>Which keys (crosses) carried most</h3>
+<h3>Which keys carried most in the pilot</h3>
 <table>
 <tr><th>Measure</th><th class="num">runner</th><th class="num">× grade</th><th class="num">× track</th><th class="num">× track × distance</th><th class="num">× trap</th><th>Reading</th></tr>
 <tr><td>time relative to median</td><td class="num">0.0122</td><td class="num"><b>0.0204</b></td><td class="num">0.0130</td><td class="num">0.0124</td><td class="num">0.0109</td><td>Runner × grade is clearly best for raw time and placing; times and placings mean more against the same grade of opponent.</td></tr>
@@ -436,7 +568,7 @@ that is new. ModelLab compares the final choice on later years.</div>
 </table>
 <p class="sub">Best one-feature gain (nats) for that key over its decays. A dash means not built.</p>
 
-<h2>5. Findings worth knowing</h2>
+<h2>6. Findings worth knowing</h2>
 <ul>
   <li><b>Speed vs par.</b> Speed vs par (pars by track, distance and grade, plus a day allowance) were the step change:
   the best single feature went from 0.020 (time relative to the median) to 0.037. Trials help when added to races.
@@ -454,29 +586,36 @@ that is new. ModelLab compares the final choice on later years.</div>
   the published ones disagreed (5 tracks), and the findings went back to DBLab.</li>
 </ul>
 
-<h2>6. Caveats and open items</h2>
+<h2>7. Caveats and open items</h2>
 <ul>
   <li>All numbers are in-sample on 2017–2019 and come from a linear screen. The final judgement is ModelLab's, on
   2020 onward, with tree models that can use interactions and non-linear features.</li>
   <li>Betfair coverage in the selection years is 50–70% of races (91% by 2026). Market features are missing where
   the race was not priced.</li>
-  <li>Not built yet: PageRank / Keener ratings, and the cross search with the wider half-life sets.</li>
+  <li>Not built yet: PageRank / Keener ratings.</li>
+  <li>Cross search: its bars (10% support, variation 0.005, +0.0003) were set before the run and are a judgement; the
+  variation test is easy to pass for grade crosses, because results differ by grade for every dog, so for those the
+  added-value test does the real filtering. Trainer × track was kept by hand.</li>
+  <li>Open questions recorded for later (FEATURE_FRAMEWORK section 6): should grades be grouped (grade names are
+  per track)? should distances be grouped? is the owner field clean, or do syndicates and name variants split and
+  merge owners? do two half-lives of one measure help together?</li>
   <li>Build times: run-rating least squares takes 2.5 h (needs speeding up), race shape 4.5 min, everything else a
   few minutes.</li>
   <li><code>best6__lap_speed</code> looks driven by outliers and needs checking.</li>
 </ul>
 
-<h2>7. Suggested next steps</h2>
+<h2>8. Suggested next steps</h2>
 <ol>
-  <li>Cross and depth search (section 3) with the wider half-life sets, starting from the strongest branches:
-  runner × grade, runner × track, trainer × track.</li>
+  <li>Take up the open questions when the flow reaches them: grade and distance groups before the next cross search,
+  the owner check before owner features are relied on.</li>
   <li>Speed up least squares, then add PageRank / Keener using the weekly pair matrix.</li>
   <li>Publish <code>features.catalog</code> as VarLab's contract for ModelLab, whose walk-forward on 2020 onward is the
   real test.</li>
 </ol>
 
 <footer>Sources: VarLab <code>outputs/varlab.duckdb</code> (feat.*, feat.catalog), screens in
-<code>outputs/reports/screen_all.csv</code> and <code>family_screen.csv</code>; decisions in
+<code>outputs/reports/screen_all.csv</code> and <code>family_screen.csv</code>; cross search in
+<code>lattice_stage1.csv</code> and <code>lattice_stage2.csv</code>; decisions in
 <code>docs/DECISIONS.md</code>, state in <code>docs/STATUS.md</code>, methods in <code>docs/VARIABLE_NOTES.md</code>
 and <code>docs/FEATURE_FRAMEWORK.md</code>.</footer>
 </main>
