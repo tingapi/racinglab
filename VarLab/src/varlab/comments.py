@@ -331,22 +331,22 @@ def build(con, events="canon.event", table="meas.cmt", log=print):
 FEAT_SQL = """
 CREATE OR REPLACE TABLE {table} AS
 SELECT f.*, c.* EXCLUDE (race_id, runner_id),
-    -- figures qualified by the comments (the human, 2026-12-12): clean = no trouble noted for the runner, and not
+    -- speed_par qualified by the comments (the human, 2026-12-12): clean = no trouble noted for the runner, and not
     -- hand-timed; clean_race = no trouble noted for anyone in the race; traffic = trouble noted for the runner
-    CASE WHEN c.tr_any IS FALSE AND NOT coalesce(c.hand_timed, FALSE) THEN f.fig END AS fig_clean,
-    CASE WHEN c.race_clean AND NOT coalesce(c.hand_timed, FALSE) THEN f.fig END AS fig_cleanrace,
-    CASE WHEN c.tr_any THEN f.fig END AS fig_traffic,
+    CASE WHEN c.tr_any IS FALSE AND NOT coalesce(c.hand_timed, FALSE) THEN f.speed_par END AS speed_par_clean,
+    CASE WHEN c.race_clean AND NOT coalesce(c.hand_timed, FALSE) THEN f.speed_par END AS speed_par_cleanrace,
+    CASE WHEN c.tr_any THEN f.speed_par END AS speed_par_traffic,
     CASE WHEN c.tr_any IS FALSE THEN f.nfp END AS nfp_clean,
     CASE WHEN c.tr_any THEN f.nfp END AS nfp_traffic
-FROM {fig} f LEFT JOIN {cmt} c USING (race_id, runner_id)
+FROM {speed_par} f LEFT JOIN {cmt} c USING (race_id, runner_id)
 ORDER BY f.event_seq, f.start_pos, f.runner_id
 """
 
 
-def combine(con, fig="meas.fig", cmt="meas.cmt", table="meas.feat", log=print):
-    """meas.feat = meas.fig + comment measures + comment-qualified figures: what features are built from."""
-    con.execute(FEAT_SQL.format(table=table, fig=fig, cmt=cmt))
-    n = con.execute(f"SELECT count(*), count(fig_clean), count(fig_traffic), count(fig_cleanrace) FROM {table}"
+def combine(con, speed_par="meas.speed_par", cmt="meas.cmt", table="meas.feat", log=print):
+    """meas.feat = meas.speed_par + comment measures + comment-qualified speed vs par: what features are built from."""
+    con.execute(FEAT_SQL.format(table=table, speed_par=speed_par, cmt=cmt))
+    n = con.execute(f"SELECT count(*), count(speed_par_clean), count(speed_par_traffic), count(speed_par_cleanrace) FROM {table}"
                     ).fetchone()
-    log(f"{table}: {n[0]:,} runs; fig_clean {n[1]:,}, fig_traffic {n[2]:,}, fig_cleanrace {n[3]:,}")
+    log(f"{table}: {n[0]:,} runs; speed_par_clean {n[1]:,}, speed_par_traffic {n[2]:,}, speed_par_cleanrace {n[3]:,}")
     return n[0]

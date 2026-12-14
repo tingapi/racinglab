@@ -16,7 +16,7 @@
   sire +0.0014; every connection x context cross adds <= 0.0002 except trainer x track (+0.0005, fails variation
   narrowly at 0.0040; kept by hand, the human 2026-12-14: lattice.MANUAL_KEEP).
 - **Half-lives (stage 2, 14 / 30 / 60 / 120 / 365 / 730 days, none, 2 / 4 / 8 runs):** win rate wants a long memory
-  (365, 730 days, none); figures and times a short one (30 days, 2 runs lead); 14 days and 730 days rarely best.
+  (365, 730 days, none); speed_par and times a short one (30 days, 2 runs lead); 14 days and 730 days rarely best.
   130 features chosen, 18 nodes (`features/cross_set.py`: best decay per node x measure, plus a second if it adds >= 0.0003).
 - Questions to revisit later: FEATURE_FRAMEWORK section 6.
 
@@ -26,14 +26,14 @@
 - **Core subset, data-driven** (`varlab.features.core`, result in `features/core_set.py`, in git): all 804 features
   screened (`outputs/reports/screen_all.csv`); candidates = runner-level tables (shp, h2h, mkt_m060 are already
   field-relative) with gain >= 0.002; greedy by gain, keeping a feature unless its within-race correlation with one
-  already kept exceeds 0.85 (40k sampled races). 80 picked from 14 tables: hist_rnr 24, fig_q 10, seq_rnr 10,
-  conn_trn 7, hist_fig 6, vsm 4, lsq 3, mup 3, trial_fig 3, conn_dam 3, elo 2, any_fig 2, geo_rnr 2, massey 1.
+  already kept exceeds 0.85 (40k sampled races). 80 picked from 14 tables: hist_rnr 24, speed_par_q 10, seq_rnr 10,
+  conn_trn 7, hist_speed_par 6, vsm 4, lsq 3, mup 3, trial_speed_par 3, conn_dam 3, elo 2, any_speed_par 2, geo_rnr 2, massey 1.
 - `feat.trf` (`varlab.features.e7`): percentile rank, minus the field mean, z-score in today's field (all declared
   runners). Build 359 s. The harness recomputes every input from the truncated inputs (live: 3 min per race);
   a field taken from who ran (a result) is caught.
 - **Screen:** alone, transforms score a little below the raw feature (rank -0.0015, z -0.0006 on average;
   minus-the-mean equals the raw feature in a within-race linear model, it is for tree models). Jointly: the 80 core
-  features add +0.0056 over BF + figure base (0.1482 -> 0.1538); rank + z added to the core add +0.0074 without the
+  features add +0.0056 over BF + speed_par base (0.1482 -> 0.1538); rank + z added to the core add +0.0074 without the
   market and **+0.0020 over BF + core (0.1535 -> 0.1556)**, of which about 0.0007 is in-sample optimism (160 more
   coefficients over 112k races): the per-race scaling carries some signal a linear model cannot get from raw values.
 - **Tests:** 158 (157 pass, 1 live skip at times).
@@ -46,7 +46,7 @@ speed-up (2.5 h) and shp vectorisation, and the data-driven cross search (FEATUR
   depth share, matched, drift from m120 / m090, volatility, place, Betdaq, exacta-implied win / top two) and
   `feat.vsm` 29 (past races against their market at m060: how fancied, win / place residuals, NFP vs market rank,
   steam, late money to the off; runner and trainer decayed means; last priced run). Build 61 s + 35 s.
-- **Screen** (benchmark races, BF + figure base 0.1482): today's market adds little beyond the mid price
+- **Screen** (benchmark races, BF + speed_par base 0.1482): today's market adds little beyond the mid price
   (all 19: +0.0006; back / lay / spread +0.0003; drift +0.0001; place + exacta +0.0001), so the mid at 60 s
   already carries it. Past market adds more: runner +0.0013, trainer +0.0003, all vsm +0.0016; mkt + vsm +0.0022.
   Alone, the best vsm feature is how fancied the dog was in its last 4 races (0.015). Win residuals are ~0 (the
@@ -60,17 +60,17 @@ then PageRank / Keener, the lsq speed-up (2.5 h) and the shp vectorisation.
 **2026-12-12: pilot step 5 done: E5 ratings (Glicko, Massey, run-rating least squares); 21 more features (756).**
 - **Benchmark changed** (the human): the main benchmark is now the Betfair win mid-price at 60 s
   (`canon.market_m060`); bookmaker SP is kept for reference. Benchmark races = every runner has SP and a Betfair
-  back and lay at m060 (112k races, 2017-2019): SP 0.1432, BF 0.1462, BF + figure base 0.1482.
+  back and lay at m060 (112k races, 2017-2019): SP 0.1432, BF 0.1462, BF + speed_par base 0.1482.
 - `feat.elo` 8 (Glicko, sequential per race: rating, RD, games, r - 2 RD; races only / races + trials at half
-  weight), `feat.massey` 3 (weekly re-solve, 730-day window, 365-day half-life: NFP and figure margins; meetings),
-  `feat.lsq` 10 (weekly re-solve: runner + trap-for-the-day + sire + dam = metres behind, and the same on figures;
+  weight), `feat.massey` 3 (weekly re-solve, 730-day window, 365-day half-life: NFP and speed_par margins; meetings),
+  `feat.lsq` 10 (weekly re-solve: runner + trap-for-the-day + sire + dam = metres behind, and the same on speed_par;
   each part and the total). Weekly re-solves approved by the human; a week's races use the solve of the
   previous Monday.
 - **Build:** elo 9 s, massey 1,445 s, **lsq 9,049 s (2.5 h): too slow**, to speed up (fewer lsqr iterations with the
   warm start, a smaller damped system, or solving on changed components only) before the full set is rebuilt often.
-- **Screen** (alone, best feature): `elo__r__all` 0.0388, `massey__fig` 0.0337, `lsq__fig__total` 0.0272; the lsq
+- **Screen** (alone, best feature): `elo__r__all` 0.0388, `massey__speed_par` 0.0337, `lsq__speed_par__total` 0.0272; the lsq
   parts alone are weak (0.0004-0.0039), the total carries it. Games count and meetings get negative coefficients
-  (more runs = older dog). Sets (alone / + figure base / BF + base -> + new):
+  (more runs = older dog). Sets (alone / + speed_par base / BF + base -> + new):
   elo 0.0565 / +0.0272 / +0.0013; massey 0.0464 / +0.0271 / +0.0011; lsq 0.0347 / +0.0078 / +0.0012;
   **step 5 all 0.0713 / +0.0365 / +0.0028** (BF + base 0.1482 -> 0.1511); match-up + step 5 +0.0036 (match-up alone
   +0.0025, so they overlap).
@@ -82,15 +82,15 @@ PageRank / Keener, within-race transforms, the lsq speed-up and the shp vectoris
 **2026-12-12: pilot step 4 done: race shape, head to head, match-up; 46 more features (735).**
 - **Today's field** = all declared runners (a later withdrawal is a result, so not removable as-at); their inputs are
   stored as-at features. **Past opponents:** pairs of runners in the same past race, with who beat whom, NFP and
-  figure differences, and each one's as-at figure rating at the time.
+  speed_par differences, and each one's as-at speed_par rating at the time.
 - `feat.shp` 18 (early-pace rank / gap, faster dogs inside and outside, line vs draw, neighbours' line / pace / slow
-  break, crossing risk and its interaction with traffic loss and early trouble, figure rank / gap in the field),
+  break, crossing risk and its interaction with traffic loss and early trouble, speed_par rank / gap in the field),
   `feat.h2h` 10 (past meetings with today's opponents; single-runner races have no row), `feat.mup` 18 (ratings of
   opponents faced, beaten, beaten by; beat-a-better-dog share; rating edge). Build 387 s (`shp` 273 s: Python
   loops per race, to vectorise).
-- **Screen** (2017-2019; `report.three_way`: alone / added to the figure base / added to SP + figure base):
+- **Screen** (2017-2019; `report.three_way`: alone / added to the speed_par base / added to SP + speed_par base):
   race shape 0.040 / +0.010 / +0.0015; head to head 0.013 / +0.006 / +0.0003; match-up 0.035 / +0.020 / +0.0029;
-  steps 3 + 4 together 0.060 / +0.033 / +0.0047. SP alone 0.1373, SP + figures 0.1399, SP + figures + steps 3-4
+  steps 3 + 4 together 0.060 / +0.033 / +0.0047. SP alone 0.1373, SP + speed_par 0.1399, SP + speed_par + steps 3-4
   0.1446. In-sample optimism with ~50 coefficients over 176k races is about 0.0001 nats.
 - `report.clogit` made robust (step halving, tiny ridge, drops columns with no within-race variation): an earlier
   fit had not converged (a race-level column made the Hessian singular).
@@ -98,42 +98,42 @@ PageRank / Keener, within-race transforms, the lsq speed-up and the shp vectoris
 
 **Next:** pilot step 5: E5 ratings (sequential Elo / Glicko with uncertainty; Massey; run-rating least squares).
 
-**2026-12-12: pilot step 3 done: comments, run style, trouble, comment-qualified figures; 142 more features (689).**
+**2026-12-12: pilot step 3 done: comments, run style, trouble, comment-qualified speed vs par; 142 more features (689).**
 - **Vocabulary** from the Valley Greyhounds / Towcester key (fetched with the human's approval) plus data variants
   (`docs/COMMENTS.md`). "x/y" = between bends x and y (key; data: 1/4 and 3/4 vanish in 2-bend sprints). (HT) =
   hand-timed (variants "(HndTm)", "(HandTime)"; whole races without away times); (Handslip) = hand-slipped solo
-  trial (inferred), now left out of trial figures.
+  trial (inferred), now left out of trial speed_par.
 - **Parser** (`varlab.comments`): 83,816 distinct tokens, 98.3% of 9.7M token uses parsed (joined words split, run-
   together words segmented, range locations). `meas.cmt`: trouble in 43% of runs (48% of race runs), 10% of races
-  with no trouble noted. `meas.feat` = figures + comment measures + `fig_clean` / `fig_cleanrace` / `fig_traffic`
+  with no trouble noted. `meas.feat` = speed_par + comment measures + `speed_par_clean` / `speed_par_cleanrace` / `speed_par_traffic`
   (race runs: median clean 100.44, traffic 99.64). Features are now built from `meas.feat`.
-- **Features:** `cmt_rnr` 60 (run style, break, trouble shares), `cmt_ctx` 24 (x trap, x track), `fig_q` 48 (clean /
-  clean-race / traffic figures and NFP, clean minus traffic gaps), `seq_rnr` +10 (last race's comment).
-- **Screen** (2017-2019): alone, clean figures beat traffic figures (0.024 vs 0.015) but not the all-runs figure
+- **Features:** `cmt_rnr` 60 (run style, break, trouble shares), `cmt_ctx` 24 (x trap, x track), `speed_par_q` 48 (clean /
+  clean-race / traffic speed_par and NFP, clean minus traffic gaps), `seq_rnr` +10 (last race's comment).
+- **Screen** (2017-2019): alone, clean speed_par beat traffic speed_par (0.024 vs 0.015) but not the all-runs speed_par
   (0.032); comment features alone are weak (best 0.003). **Jointly** (new `report.screen_set`, multi-feature
-  conditional logit): figure 0.0315 -> + clean figure 0.0332; -> + five run-style / trouble features 0.0376 (+19%):
-  early trouble gets a positive coefficient given the figure (trouble-prone dogs are better than their figures).
-  Recent figure incl. trials + figure + clean: 0.0419. `outputs/reports/screen_e3.csv`.
-- **Tests:** 122 (121 pass, 1 live skip at times); comment parser, measures and qualified figures tested.
+  conditional logit): speed_par 0.0315 -> + clean speed_par 0.0332; -> + five run-style / trouble features 0.0376 (+19%):
+  early trouble gets a positive coefficient given the speed_par (trouble-prone dogs are better than their speed_par).
+  Recent speed_par incl. trials + speed_par + clean: 0.0419. `outputs/reports/screen_e3.csv`.
+- **Tests:** 122 (121 pass, 1 live skip at times); comment parser, measures and qualified speed_par tested.
 
 **Next:** pilot step 4: E4 head to head, match-up, race shape (run style x trap x field: where trouble is likely).
 
-**2026-12-12: pilot step 2 done: geometry, speed figures, 164 more features (547 in all).**
+**2026-12-12: pilot step 2 done: geometry, speed vs par, 164 more features (547 in all).**
 - **Geometry** (`varlab.geometry`, `geo.*`): the away time covers distance - one lap (so the last section is one
   lap); lap length per track x period fitted from away times (t = 0.97 s + x / 17.2 m/s), published lap used where
   it agrees within 5 m (11 tracks), fitted elsewhere (5 published laps differ by 10-16 m). Findings for DBLab:
   `docs/requests/DBLAB_GEOMETRY_FINDINGS.md` (incl. the G2 QA rule for two-lap races, going sign).
-- **Figures** (`varlab.figures`, `meas.fig`, 4.8M runs, 48 s): as-at pars (365 days), grade adjustment, day
-  allowance; `fig`, `early_fig`, `late_fig`, `lap_speed`, `early_speed`. Winners' median fig 101.2 in every year.
-  Trial offsets (warm-up): -0.405 / -0.35 / -0.24 by field size 1 / 2 / 3+. Going kept out of the figure.
-- **Features** (feat.*): `hist_fig` 109, `seq_rnr` +17 (64), `geo_rnr` 16, `ctx_geo` 7, `trial_fig` 6, `any_fig`
-  6, `ctx_allow` 3. Build: figures 100 s, features 467 s (catalog step rewritten: 282 s -> 13 s).
-- **Screen** (2017-2019): best `rnr_any__fig_any__mean__hl30d` 0.0372 nats / race (step 1's best 0.0204); figure
+- **Speed vs par** (`varlab.speed_par`, `meas.speed_par`, 4.8M runs, 48 s): as-at pars (365 days), grade adjustment, day
+  allowance; `speed_par`, `early_speed_par`, `late_speed_par`, `lap_speed`, `early_speed`. Winners' median speed_par 101.2 in every year.
+  Trial offsets (warm-up): -0.405 / -0.35 / -0.24 by field size 1 / 2 / 3+. Going kept out of the speed_par.
+- **Features** (feat.*): `hist_speed_par` 109, `seq_rnr` +17 (64), `geo_rnr` 16, `ctx_geo` 7, `trial_speed_par` 6, `any_speed_par`
+  6, `ctx_allow` 3. Build: speed_par 100 s, features 467 s (catalog step rewritten: 282 s -> 13 s).
+- **Screen** (2017-2019): best `rnr_any__speed_par_any__mean__hl30d` 0.0372 nats / race (step 1's best 0.0204); speed_par
   features hold the top 27; trials added to races beat races alone; runner x lap band 0.022. Early and last-lap
-  figures are weak alone (0.007, 0.001-0.003): expected to work through race shape (step 4); `best6__lap_speed`
+  speed_par are weak alone (0.007, 0.001-0.003): expected to work through race shape (step 4); `best6__lap_speed`
   near 0, to check for outliers. Race-level features (geometry, allowance) score 0 alone, as they must in a
   within-race model: they are for interactions. `outputs/reports/screen_e2.csv`.
-- **Tests:** 98, all pass (figures never change when later days arrive: synthetic and live).
+- **Tests:** 98, all pass (speed_par never change when later days arrive: synthetic and live).
 
 **Next:** pilot step 3: E3 comments (token list to show the human first), run style, trouble.
 
@@ -152,8 +152,8 @@ PageRank / Keener, within-race transforms, the lsq speed-up and the shp vectoris
   (days since, change, pos_gain) are understated. Full list: `outputs/reports/screen_e1.csv` (not in git).
 - Tests: 82, all pass.
 
-**Next:** pilot step 2: E2 speed figures (par times per track x distance, daily track variant, going), then the
-figure-based and trial-speed features.
+**Next:** pilot step 2: E2 speed vs par (par times per track x distance, daily track variant, going), then the
+speed_par-based and trial-speed features.
 
 **2026-12-12: P1b step 1 done: run-measures layer** (`varlab.measures`, `meas.run`).
 - One row per run that took part in a resulted race: place, NFP, capped time, speed, behind, early / late pace,

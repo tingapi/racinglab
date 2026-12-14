@@ -1,4 +1,4 @@
-"""E3 comments: the token parser, per-run measures, and comment-qualified figures."""
+"""E3 comments: the token parser, per-run measures, and comment-qualified speed vs par."""
 import duckdb
 import pytest
 
@@ -68,31 +68,31 @@ def test_run_measures_and_race_counts():
     assert r[21][9:] == (0, 0, True) and r[22][11]                                  # a clean race
 
 
-def test_qualified_figures():
+def test_qualified_speed_par():
     con = duckdb.connect()
-    con.execute("CREATE TABLE fig (race_id BIGINT, runner_id BIGINT, event_seq BIGINT, start_pos INTEGER, "
-                "fig DOUBLE, nfp DOUBLE)")
-    con.executemany("INSERT INTO fig VALUES (?, ?, 1, 1, ?, ?)",
+    con.execute("CREATE TABLE speed_par (race_id BIGINT, runner_id BIGINT, event_seq BIGINT, start_pos INTEGER, "
+                "speed_par DOUBLE, nfp DOUBLE)")
+    con.executemany("INSERT INTO speed_par VALUES (?, ?, 1, 1, ?, ?)",
                     [(1, 11, 101.0, 0.5), (1, 12, 99.0, -0.5), (1, 14, 100.0, 0.0), (2, 21, 100.5, 0.5),
                      (2, 22, 100.2, -0.5), (3, 31, 100.0, 0.5)])
     con.execute(f"CREATE TABLE ev ({COLS})")
     con.executemany("INSERT INTO ev VALUES (?, ?, ?)", [
         (1, 11, "QAw,Rls"), (1, 12, "Crd1"), (1, 14, "Mid,(HT)"), (2, 21, "Rls"), (2, 22, "Wide")])
     comments.build(con, events="ev", log=lambda *a: None)
-    comments.combine(con, fig="fig", log=lambda *a: None)
+    comments.combine(con, speed_par="speed_par", log=lambda *a: None)
     r = {x[0]: x[1:] for x in con.execute(
-        "SELECT runner_id, fig_clean, fig_cleanrace, fig_traffic, nfp_clean FROM meas.feat").fetchall()}
+        "SELECT runner_id, speed_par_clean, speed_par_cleanrace, speed_par_traffic, nfp_clean FROM meas.feat").fetchall()}
     assert r[11] == (101.0, None, None, 0.5)       # clean run, but a race with trouble
     assert r[12] == (None, None, 99.0, None)       # traffic
-    assert r[14][:2] == (None, None)               # hand-timed: never a clean figure
+    assert r[14][:2] == (None, None)               # hand-timed: never a clean speed_par
     assert r[21][:2] == (100.5, 100.5)             # clean run in a clean race
     assert r[31] == (None, None, None, None)       # no comment: unknown, not clean
 
 
-def test_handslip_trials_left_out_of_trial_figures():
+def test_handslip_trials_left_out_of_trial_speed_par():
     from varlab.features import e1
     con = duckdb.connect()
-    con.execute("CREATE TABLE t AS SELECT 99.0 AS fig, 1 AS n_took_part, TRUE AS handslip UNION ALL "
+    con.execute("CREATE TABLE t AS SELECT 99.0 AS speed_par, 1 AS n_took_part, TRUE AS handslip UNION ALL "
                 "SELECT 99.0, 1, FALSE UNION ALL SELECT 99.0, 3, NULL")
-    v = [x[0] for x in con.execute(f"SELECT {e1.MEASURES['fig_trl'][0]} FROM t").fetchall()]
+    v = [x[0] for x in con.execute(f"SELECT {e1.MEASURES['speed_par_trl'][0]} FROM t").fetchall()]
     assert v[0] is None and float(v[1]) == pytest.approx(99.0 - 0.405) and float(v[2]) == pytest.approx(99.0 - 0.24)

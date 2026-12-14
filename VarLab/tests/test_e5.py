@@ -5,7 +5,7 @@ import duckdb
 import numpy as np
 import pytest
 
-from varlab import asat, canonical, comments, figures, geometry, measures
+from varlab import asat, canonical, comments, speed_par, geometry, measures
 from varlab.features import build, e5
 from conftest import TROTS, build_gbgb
 
@@ -38,18 +38,18 @@ def test_glicko_rd_grows_while_idle_and_caps():
 
 
 def _feat_con(rows):
-    """A meas.feat-like `runs` and a canon.event-like `ev` from (race, runner, day, nfp, fig, behind, trap)."""
+    """A meas.feat-like `runs` and a canon.event-like `ev` from (race, runner, day, nfp, speed_par, behind, trap)."""
     con = duckdb.connect()
     con.execute("""CREATE TABLE ev (source VARCHAR, race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR,
                    venue_id BIGINT, start_pos INTEGER, sire_id BIGINT, dam_id BIGINT)""")
     con.execute("""CREATE TABLE runs (race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR, nfp DOUBLE,
-                   fig DOUBLE, behind_s DOUBLE, venue_id BIGINT, start_pos INTEGER)""")
+                   speed_par DOUBLE, behind_s DOUBLE, venue_id BIGINT, start_pos INTEGER)""")
     d0 = dt.date(2024, 1, 1)   # a Monday
-    for race, rnr, day, nfp, fig, bhd, trap in rows:
+    for race, rnr, day, nfp, speed_par, bhd, trap in rows:
         dd = d0 + dt.timedelta(days=day)
         con.execute("INSERT INTO ev VALUES ('s', ?, ?, ?, 'race', 1, ?, 7, ?)", [race, rnr, dd, trap, 10 + rnr])
         if nfp is not None:
-            con.execute("INSERT INTO runs VALUES (?, ?, ?, 'race', ?, ?, ?, 1, ?)", [race, rnr, dd, nfp, fig, bhd, trap])
+            con.execute("INSERT INTO runs VALUES (?, ?, ?, 'race', ?, ?, ?, 1, ?)", [race, rnr, dd, nfp, speed_par, bhd, trap])
     return con
 
 
@@ -85,14 +85,14 @@ def test_lsq_recovers_runner_order():
     ids, f, _ = e5.compute_lsq(con, "ev", "runs", [999])
     r = dict(zip(ids["runner_id"].tolist(), f["lsq__bhd__rnr"].tolist()))
     assert r[1] > r[2] > r[3] > r[4]                                          # higher = better (negated behind)
-    rf = dict(zip(ids["runner_id"].tolist(), f["lsq__fig__rnr"].tolist()))
+    rf = dict(zip(ids["runner_id"].tolist(), f["lsq__speed_par__rnr"].tolist()))
     assert rf[1] > rf[2] > rf[3] > rf[4]
 
 
 def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)
-    figures.build(con, log=lambda *a: None)
+    speed_par.build(con, log=lambda *a: None)
     comments.build(con, log=lambda *a: None)
     comments.combine(con, log=lambda *a: None)
 

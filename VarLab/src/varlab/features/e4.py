@@ -6,7 +6,7 @@ from earlier days, each verified by the harness), so these families only combine
 checks that they read nothing else of today's race (results).
 
 Past opponents come from pairs of runners in the same past race (races only, runners that took part): who beat whom
-(NFP), NFP and figure differences, and each runner's as-at figure rating at the time (rnr__fig__mean__hl4r).
+(NFP), NFP and speed_par differences, and each runner's as-at speed_par rating at the time (rnr__speed_par__mean__hl4r).
 """
 import numpy as np
 import pyarrow as pa
@@ -17,19 +17,19 @@ from . import e1
 DAY0 = e1.DAY0
 SHP_TBL, H2H_TBL, MUP_TBL = "shp", "h2h", "mup"
 CHUNKS = 8
-RATING = ("hist_fig", "rnr__fig__mean__hl4r")      # a runner's as-at figure rating
+RATING = ("hist_speed_par", "rnr__speed_par__mean__hl4r")      # a runner's as-at speed_par rating
 
 # race-shape inputs: (table, feature) -> short name, and the capabilities each needs
 SHAPE_IN = {
-    "ep": ("hist_fig", "rnr__early_fig__mean__hl365d", ("sectionals",)),
+    "ep": ("hist_speed_par", "rnr__early_speed_par__mean__hl365d", ("sectionals",)),
     "led": ("cmt_rnr", "rnr__led_early__mean__all", ("comments",)),
     "lp": ("cmt_rnr", "rnr__line_pos__mean__all", ("comments",)),
     "slow": ("cmt_rnr", "rnr__break_slow__mean__hl365d", ("comments",)),
     "tre": ("cmt_rnr", "rnr__tr_early__mean__hl365d", ("comments",)),
-    "gapq": ("fig_q", "rnr__fig_clean_minus_fig_traffic__gap__all", ("comments",)),
-    "fig": RATING + ((),),
+    "gapq": ("speed_par_q", "rnr__speed_par_clean_minus_speed_par_traffic__gap__all", ("comments",)),
+    "speed_par": RATING + ((),),
 }
-EP_SCALE = 2.0      # early-figure points: two runners within about this reach the first bend together
+EP_SCALE = 2.0      # early-speed_par points: two runners within about this reach the first bend together
 
 
 def _ids_sql(race_ids, col="race_id"):
@@ -61,10 +61,10 @@ SHAPE_FEATURES = {
     "shp__crowd_risk": ("lp", "crossing risk with my neighbours: inside line > outside line, weighted by how close "
                               "their early pace is and by 1 / trap gap"),
     "shp__race_crowd": ("lp", "the race's total crossing risk over adjacent pairs"),
-    "shp__risk_x_traffic_loss": ("gapq", "crowd risk x my clean-minus-traffic figure gap"),
+    "shp__risk_x_traffic_loss": ("gapq", "crowd risk x my clean-minus-traffic speed_par gap"),
     "shp__risk_x_early_trouble": ("tre", "crowd risk x my early-trouble share"),
-    "shp__fig_rank": ("fig", "rank of my figure rating in the field, 0 = best"),
-    "shp__fig_gap_best_other": ("fig", "my figure rating minus the best of the others"),
+    "shp__speed_par_rank": ("speed_par", "rank of my speed_par rating in the field, 0 = best"),
+    "shp__speed_par_gap_best_other": ("speed_par", "my speed_par rating minus the best of the others"),
 }
 
 
@@ -147,8 +147,8 @@ def compute_shape(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=N
     f["shp__ep_z"] = np.where(sd > 0, (ep - mu) / np.where(sd > 0, sd, 1), np.nan)
     f["shp__ep_gap_best_other"] = ep - best_other(ep)
     f["shp__led_rank"] = _rank01(g["led"], starts, sizes)
-    f["shp__fig_rank"] = _rank01(g["fig"], starts, sizes)
-    f["shp__fig_gap_best_other"] = g["fig"] - best_other(g["fig"])
+    f["shp__speed_par_rank"] = _rank01(g["speed_par"], starts, sizes)
+    f["shp__speed_par_gap_best_other"] = g["speed_par"] - best_other(g["speed_par"])
     nfi, nfo = np.full(n, np.nan), np.full(n, np.nan)
     in_lp, out_lp, in_ep, out_ep, in_slow = (np.full(n, np.nan) for _ in range(5))
     risk, race_risk, draw = np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan)
@@ -211,20 +211,20 @@ def shape_names(caps):
 H2H_DECAYS = ("all", "hl365d")
 MUP_DECAYS = ("hl120d", "hl365d", "all")
 MUP_MEASURES = ("run", "opp_rating", "opp_rating_beaten", "opp_rating_lost", "beat_better", "rating_edge")
-MUP_PRIOR = {"run": 1.0, "opp_rating": e1.PRIORS["fig"], "opp_rating_beaten": e1.PRIORS["fig"],
-             "opp_rating_lost": e1.PRIORS["fig"], "beat_better": 0.25, "rating_edge": 0.0}
+MUP_PRIOR = {"run": 1.0, "opp_rating": e1.PRIORS["speed_par"], "opp_rating_beaten": e1.PRIORS["speed_par"],
+             "opp_rating_lost": e1.PRIORS["speed_par"], "beat_better": 0.25, "rating_edge": 0.0}
 
 
 def _pairs_sql(events, runs, anchor_mod):
     """Past pairs (i, j) of runners that took part in the same race (races only), with i's view of the meeting."""
     return f"""
         WITH r AS (
-            SELECT m.race_id, m.runner_id, m.race_date, m.event_seq, m.nfp, m.fig, h."{RATING[1]}" AS rating
+            SELECT m.race_id, m.runner_id, m.race_date, m.event_seq, m.nfp, m.speed_par, h."{RATING[1]}" AS rating
             FROM {runs} m LEFT JOIN feat.{RATING[0]} h USING (race_id, runner_id)
             WHERE m.race_kind = 'race' AND m.nfp IS NOT NULL
         )
         SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day, a.event_seq,
-               (a.nfp > b.nfp)::DOUBLE AS beat, a.nfp - b.nfp AS nfp_diff, a.fig - b.fig AS fig_diff,
+               (a.nfp > b.nfp)::DOUBLE AS beat, a.nfp - b.nfp AS nfp_diff, a.speed_par - b.speed_par AS speed_par_diff,
                b.rating AS opp_rating, CASE WHEN a.nfp > b.nfp THEN b.rating END AS opp_rating_beaten,
                CASE WHEN a.nfp < b.nfp THEN b.rating END AS opp_rating_lost,
                CASE WHEN a.rating IS NOT NULL AND b.rating IS NOT NULL
@@ -275,7 +275,7 @@ def compute_pairs(con, kind, events, runs, race_ids=None, caps=frozenset(), on_c
         hday, hseq = np.asarray(h["day"], np.int64), np.asarray(h["event_seq"], np.int64)
         if kind == "h2h":
             pk = lambda i, j: np.asarray(i, np.int64) * 10_000_000_019 + np.asarray(j, np.int64)  # noqa: E731
-            hv = np.column_stack([np.ones(len(hday)), _f(h, "beat"), _f(h, "nfp_diff"), _f(h, "fig_diff")])
+            hv = np.column_stack([np.ones(len(hday)), _f(h, "beat"), _f(h, "nfp_diff"), _f(h, "speed_par_diff")])
             om, ow = _decayed(pk(h["i"], h["j"]), hday, hseq, hv, pk(t["i"], t["j"]),
                               np.asarray(t["day"], np.int64), H2H_DECAYS, np.zeros(4, np.float32), 0.0)
             # aggregate today's opponents per (race, i)
@@ -288,7 +288,7 @@ def compute_pairs(con, kind, events, runs, race_ids=None, caps=frozenset(), on_c
                 W = np.add.reduceat(w, starts)
                 feats[f"h2h__meetings__{dname}"] = W
                 feats[f"h2h__opp_met__{dname}"] = np.add.reduceat(met, starts)
-                for mi, mname in ((1, "beat_share"), (2, "nfp_diff"), (3, "fig_diff")):
+                for mi, mname in ((1, "beat_share"), (2, "nfp_diff"), (3, "speed_par_diff")):
                     v = np.nan_to_num(om[:, di, mi].astype(np.float64)) * ow[:, di, mi]
                     wm = ow[:, di, mi].astype(np.float64)
                     S, Wm = np.add.reduceat(v, starts), np.add.reduceat(wm, starts)
@@ -322,7 +322,7 @@ def compute_pairs(con, kind, events, runs, race_ids=None, caps=frozenset(), on_c
 def pair_names(kind):
     if kind == "h2h":
         return [(f"h2h__{m}__{d}", f"{m} against today's opponents in past meetings, decay {d}")
-                for d in H2H_DECAYS for m in ("meetings", "opp_met", "beat_share", "nfp_diff", "fig_diff")]
+                for d in H2H_DECAYS for m in ("meetings", "opp_met", "beat_share", "nfp_diff", "speed_par_diff")]
     out = []
     for d in MUP_DECAYS:
         out.append((f"mup__opponents__n__{d}", f"past opponents faced (decayed count), decay {d}"))

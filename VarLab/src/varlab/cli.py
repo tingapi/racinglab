@@ -3,8 +3,8 @@
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
     python -m varlab.cli build-measures  # meas.run: bounded per-run measures (needs canon.event)
-    python -m varlab.cli build-figures   # geo.* + meas.fig: geometry, pars, day allowance, figures (needs meas.run)
-    python -m varlab.cli build-comments  # cmt.token + meas.cmt + meas.feat: comments parsed (needs meas.fig)
+    python -m varlab.cli build-speed-par   # geo.* + meas.speed_par: geometry, pars, day allowance, speed_par (needs meas.run)
+    python -m varlab.cli build-comments  # cmt.token + meas.cmt + meas.feat: comments parsed (needs meas.speed_par)
     python -m varlab.cli build-features [--tables hist_rnr ...]  # feat.* + feat.catalog (needs meas.run)
     python -m varlab.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
 """
@@ -12,7 +12,7 @@ import argparse
 import sys
 import time
 
-from . import canonical, comments, config, contract, figures, geometry, market, measures, source, sources
+from . import canonical, comments, config, contract, speed_par, geometry, market, measures, source, sources
 
 
 def main(argv=None):
@@ -24,8 +24,8 @@ def main(argv=None):
     sub.add_parser("build-canon", help="check, then build canon.event (canonical schema, one row per entry)")
     sub.add_parser("build-measures", help="meas.run: bounded per-run measures (NFP, capped time, speed, early / "
                                           "late pace, places gained); needs canon.event")
-    sub.add_parser("build-figures", help="geo.* and meas.fig: track geometry, pars, day allowance, speed figures")
-    sub.add_parser("build-comments", help="cmt.token, meas.cmt and meas.feat: parsed comments, comment-qualified figures")
+    sub.add_parser("build-speed-par", help="geo.* and meas.speed_par: track geometry, pars, day allowance, speed vs par")
+    sub.add_parser("build-comments", help="cmt.token, meas.cmt and meas.feat: parsed comments, comment-qualified speed vs par")
     bf = sub.add_parser("build-features", help="feature tables feat.* and feat.catalog (needs meas.feat)")
     bf.add_argument("--tables", nargs="*", default=None, help="only these tables (default all)")
     bm = sub.add_parser("build-market", help="check, then build canon.market_<point>: each runner's exchange "
@@ -49,9 +49,9 @@ def main(argv=None):
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
         elif a.cmd == "build-measures":
             measures.build(con)
-        elif a.cmd == "build-figures":
+        elif a.cmd == "build-speed-par":
             geometry.build(con)
-            figures.build(con)
+            speed_par.build(con)
         elif a.cmd == "build-comments":
             comments.build(con)
             comments.combine(con)

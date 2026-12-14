@@ -21,22 +21,22 @@ SHRINK_K = 3.0
 # Priors: race means of the warm-up years 2014-2016 (meas.run, build 32), fixed so they hold no later information.
 PRIORS = {"run": 1.0, "nfp": 0.0, "win": 0.171, "top3": 0.510, "time_rel": 1.0, "early_rel": 0.9996,
           "late_rel": 1.0003, "pos_gain": -0.0616, "behind_s": 0.328, "slow": 0.0714, "trial_nfp": 0.0,
-          # E2 (meas.fig, build 33): figures 100 = par
-          "fig": 100.087, "early_fig": 100.055, "late_fig": 100.039, "lap_speed": 16.544, "early_speed": 13.455,
-          "allowance": 0.0006, "fig_trl": 100.087, "fig_any": 100.087,
-          # E3 (meas.feat, build 33): comment measures and comment-qualified figures
+          # E2 (meas.speed_par, build 33): speed_par 100 = par
+          "speed_par": 100.087, "early_speed_par": 100.055, "late_speed_par": 100.039, "lap_speed": 16.544, "early_speed": 13.455,
+          "allowance": 0.0006, "speed_par_trl": 100.087, "speed_par_any": 100.087,
+          # E3 (meas.feat, build 33): comment measures and comment-qualified speed vs par
           "tr_any": 0.500, "tr_early": 0.4045, "tr_late": 0.2043, "tr_severe": 0.1415, "break_slow": 0.1714,
           "break_quick": 0.0751, "early_pace": 0.1487, "led_early": 0.1791, "line_rails": 0.1318,
           "line_middle": 0.2011, "line_wide": 0.1581, "fin_strong": 0.1162, "fin_weak": 0.0028, "clear_run": 0.0607,
-          "line_pos": 1.0865, "fig_clean": 100.523, "fig_cleanrace": 100.531, "fig_traffic": 99.667,
+          "line_pos": 1.0865, "speed_par_clean": 100.523, "speed_par_cleanrace": 100.531, "speed_par_traffic": 99.667,
           "nfp_clean": 0.130, "nfp_traffic": -0.129}
 
-# Trial -> race figure offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
-# years 2014-2016, by trial field size (1, 2, 3+). Early figures showed no offset.
-TRIAL_FIG_OFFSET = {1: -0.405, 2: -0.35, 3: -0.24}
+# Trial -> race speed_par offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
+# years 2014-2016, by trial field size (1, 2, 3+). Early speed_par showed no offset.
+TRIAL_SPEED_PAR_OFFSET = {1: -0.405, 2: -0.35, 3: -0.24}
 # Hand-slipped solo trials (comment "(Handslip)", E3) are left out: no traps, no away time, about 2 points slower.
-_TRL_ADJ = ("CASE WHEN coalesce(handslip, FALSE) THEN NULL ELSE fig + CASE least(n_took_part, 3) " +
-            " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_FIG_OFFSET.items()) + " END END")
+_TRL_ADJ = ("CASE WHEN coalesce(handslip, FALSE) THEN NULL ELSE speed_par + CASE least(n_took_part, 3) " +
+            " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_SPEED_PAR_OFFSET.items()) + " END END")
 # E3 comment measures (varlab.comments, meas.feat): booleans as 0 / 1, NULL when the run has no comment
 COMMENT_MEASURES = ("tr_any", "tr_early", "tr_late", "tr_severe", "break_slow", "break_quick", "early_pace",
                     "led_early", "line_rails", "line_middle", "line_wide", "fin_strong", "fin_weak", "clear_run")
@@ -54,21 +54,21 @@ MEASURES = {
     "behind_s": ("behind_s", ()),
     "slow": ("CASE WHEN time_capped IN ('high', 'missing') THEN 1.0 WHEN med_time_s IS NOT NULL THEN 0.0 END", ()),
     "trial_nfp": ("CASE WHEN n_took_part >= 3 THEN nfp END", ()),
-    # E2 speed figures (varlab.figures)
-    "fig": ("fig", ()),
-    "early_fig": ("early_fig", ("sectionals",)),
-    "late_fig": ("late_fig", ("sectionals",)),
+    # E2 speed vs par (varlab.speed_par)
+    "speed_par": ("speed_par", ()),
+    "early_speed_par": ("early_speed_par", ("sectionals",)),
+    "late_speed_par": ("late_speed_par", ("sectionals",)),
     "lap_speed": ("lap_speed", ("sectionals",)),
     "early_speed": ("early_speed", ("sectionals",)),
     "allowance": ("allowance", ()),
-    "fig_trl": (_TRL_ADJ, ()),
-    "fig_any": (f"CASE WHEN race_kind = 'race' THEN fig ELSE {_TRL_ADJ} END", ()),
+    "speed_par_trl": (_TRL_ADJ, ()),
+    "speed_par_any": (f"CASE WHEN race_kind = 'race' THEN speed_par ELSE {_TRL_ADJ} END", ()),
     # E3 comments
     **{m: (f"{m}::DOUBLE", ("comments",)) for m in COMMENT_MEASURES},
     "line_pos": ("line_pos", ("comments",)),        # 0 rails, 1 middle, 2 wide (mean of start and end line)
-    "fig_clean": ("fig_clean", ("comments",)),      # figure with no trouble noted for the runner, not hand-timed
-    "fig_cleanrace": ("fig_cleanrace", ("comments",)),   # ... and none for anyone in the race
-    "fig_traffic": ("fig_traffic", ("comments",)),  # figure when the runner met trouble
+    "speed_par_clean": ("speed_par_clean", ("comments",)),      # speed_par with no trouble noted for the runner, not hand-timed
+    "speed_par_cleanrace": ("speed_par_cleanrace", ("comments",)),   # ... and none for anyone in the race
+    "speed_par_traffic": ("speed_par_traffic", ("comments",)),  # speed_par when the runner met trouble
     "nfp_clean": ("nfp_clean", ("comments",)),
     "nfp_traffic": ("nfp_traffic", ("comments",)),
 }
@@ -143,24 +143,24 @@ GROUPS = [
           measures=("run", "nfp", "win", "top3"), decays=("hl120d", "hl365d", "all"), since_2014=True),
     Group("ctx_trk", "context", TRK, RACE, keys=(Key("trk_dst_trp", (TRK, DST, TRP)),),
           measures=("run", "nfp", "win"), decays=("hl365d", "all"), since_2014=True),
-    # ---- E2: speed figures (meas.fig) ----
-    Group("hist_fig", "speed", RNR, RACE,
+    # ---- E2: speed vs par (meas.speed_par) ----
+    Group("hist_speed_par", "speed", RNR, RACE,
           keys=(Key("rnr", (RNR,)), Key("rnr_trk", (RNR, TRK), "rnr"), Key("rnr_trk_dst", (RNR, TRK, DST), "rnr_trk"),
                 Key("rnr_dstb", (RNR, "dist_band"), "rnr")),
-          measures=("run", "fig", "early_fig", "late_fig", "lap_speed", "early_speed"),
+          measures=("run", "speed_par", "early_speed_par", "late_speed_par", "lap_speed", "early_speed"),
           decays=("hl30d", "hl120d", "hl365d", "all", "hl4r"),
-          sd=(("rnr", "fig", "hl120d"), ("rnr", "fig", "hl365d"), ("rnr", "lap_speed", "hl365d")),
-          deltas=tuple(("rnr", m, s, l) for m in ("fig", "lap_speed", "early_fig")
+          sd=(("rnr", "speed_par", "hl120d"), ("rnr", "speed_par", "hl365d"), ("rnr", "lap_speed", "hl365d")),
+          deltas=tuple(("rnr", m, s, l) for m in ("speed_par", "lap_speed", "early_speed_par")
                        for s, l in (("hl30d", "hl365d"), ("hl4r", "all"))),
           chunks=8, counts=False),
-    Group("trial_fig", "trials", RNR, "race_kind = 'trial'",
-          keys=(Key("rnr_trf", (RNR,)),), measures=("run", "fig_trl", "early_fig"), decays=("hl60d", "hl365d", "all"),
+    Group("trial_speed_par", "trials", RNR, "race_kind = 'trial'",
+          keys=(Key("rnr_trf", (RNR,)),), measures=("run", "speed_par_trl", "early_speed_par"), decays=("hl60d", "hl365d", "all"),
           counts=False),
-    Group("any_fig", "speed", RNR, "TRUE", keys=(Key("rnr_any", (RNR,)),), measures=("run", "fig_any"),
+    Group("any_speed_par", "speed", RNR, "TRUE", keys=(Key("rnr_any", (RNR,)),), measures=("run", "speed_par_any"),
           decays=("hl30d", "hl120d", "hl365d")),
     Group("geo_rnr", "geometry", RNR, RACE,
           keys=(Key("rnr_lapb", (RNR, "lap_band")), Key("rnr_hare", (RNR, "hare"))),
-          measures=("run", "nfp", "fig", "early_fig"), decays=("hl365d", "all")),
+          measures=("run", "nfp", "speed_par", "early_speed_par"), decays=("hl365d", "all")),
     # ---- E3: comments (meas.feat) ----
     Group("cmt_rnr", "comments", RNR, RACE, keys=(Key("rnr", (RNR,)),),
           measures=("run",) + COMMENT_MEASURES + ("line_pos",), decays=("hl120d", "hl365d", "all", "hl4r"),
@@ -169,11 +169,11 @@ GROUPS = [
           keys=(Key("rnr_trp", (RNR, TRP)), Key("rnr_trk", (RNR, TRK))),
           measures=("run", "tr_early", "tr_any", "line_pos", "early_pace", "break_slow", "led_early"),
           decays=("hl365d", "all"), counts=False),
-    Group("fig_q", "speed", RNR, RACE,
+    Group("speed_par_q", "speed", RNR, RACE,
           keys=(Key("rnr", (RNR,)), Key("rnr_trk", (RNR, TRK), "rnr")),
-          measures=("run", "fig_clean", "fig_cleanrace", "fig_traffic", "nfp_clean", "nfp_traffic"),
+          measures=("run", "speed_par_clean", "speed_par_cleanrace", "speed_par_traffic", "nfp_clean", "nfp_traffic"),
           decays=("hl120d", "hl365d", "all", "hl4r"), counts=False, chunks=8,
-          gaps=tuple(("rnr", a, b, d) for a, b in (("fig_clean", "fig_traffic"), ("nfp_clean", "nfp_traffic"))
+          gaps=tuple(("rnr", a, b, d) for a, b in (("speed_par_clean", "speed_par_traffic"), ("nfp_clean", "nfp_traffic"))
                      for d in ("hl120d", "hl365d", "all", "hl4r"))),
     Group("ctx_allow", "context", TRK, RACE, keys=(Key("trk", (TRK,)),), measures=("run", "allowance"),
           decays=("hl14d", "hl30d", "hl365d"), counts=False),
@@ -351,9 +351,9 @@ LAST_K = 3
 # last-run measures (races): name -> capabilities
 LAST_MEASURES = {"nfp": (), "place": (), "time_rel": (), "early_rel": ("sectionals",), "late_rel": ("sectionals",),
                  "pos_gain": ("sectionals",), "behind_s": (), "slow": (),
-                 "fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
-BEST_K = 6                                 # best / mean of the last races' figures
-BEST_MEASURES = {"fig": (), "early_fig": ("sectionals",), "lap_speed": ("sectionals",)}
+                 "speed_par": (), "early_speed_par": ("sectionals",), "lap_speed": ("sectionals",)}
+BEST_K = 6                                 # best / mean of the last races' speed_par
+BEST_MEASURES = {"speed_par": (), "early_speed_par": ("sectionals",), "lap_speed": ("sectionals",)}
 # last race's comment measures (E3)
 LAST1_COMMENT = ("tr_any", "tr_early", "tr_late", "tr_severe", "break_slow", "led_early", "line_pos", "clear_run",
                  "fin_strong", "hand_timed")
@@ -385,8 +385,8 @@ def seq_features(caps):
     for m, need in BEST_MEASURES.items():
         add(f"best{BEST_K}__{m}", "speed", need, f"best {m} of the last {BEST_K} races")
         add(f"mean3__{m}", "speed", need, f"mean {m} of the last 3 races (those with a value)")
-    add(f"ds__best{BEST_K}_fig", "days_since", (), f"days since the best figure of the last {BEST_K} races")
-    add("lst_trl__fig", "trials", (), "figure of the last trial, adjusted to the race scale (TRIAL_FIG_OFFSET)")
+    add(f"ds__best{BEST_K}_speed_par", "days_since", (), f"days since the best speed_par of the last {BEST_K} races")
+    add("lst_trl__speed_par", "trials", (), "speed_par of the last trial, adjusted to the race scale (TRIAL_SPEED_PAR_OFFSET)")
     for m in LAST1_COMMENT:
         add(f"lst1__{m}", "comments", ("comments",), f"{m} in the last race's comment (NULL: no comment)")
     for s in SEQ_STREAMS:
@@ -410,7 +410,7 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
                        for s, (flt, cols) in SEQ_STREAMS.items())
     k_tgt = ", ".join(f"{_key_sql(cols)} AS k_{s}" for s, (flt, cols) in SEQ_STREAMS.items())
     lm = ", ".join(f"{MEASURES[m][0] if m in MEASURES else m} AS m_{m}" for m in LAST_MEASURES)
-    lm += f", {MEASURES['fig_trl'][0]} AS m_fig_trl"
+    lm += f", {MEASURES['speed_par_trl'][0]} AS m_speed_par_trl"
     lm += "".join(f", {m}::DOUBLE AS c_{m}" for m in LAST1_COMMENT) if "comments" in caps else ""
     anchor = f"coalesce(runner_id, 0) % {SEQ_CHUNKS}"
     out_ids, out_feats = [], []
@@ -472,11 +472,11 @@ def compute_seq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
             ok3 = ok[:, :3]
             n3 = ok3.sum(1)
             f[f"mean3__{m}"] = np.where(n3 > 0, np.where(ok3, vals[:, :3], 0).sum(1) / np.maximum(n3, 1), np.nan)
-            if m == "fig":
+            if m == "speed_par":
                 arg = np.argmax(np.where(ok, vals, -np.inf), 1)
                 best_idx = last["race"][np.arange(nt), arg]
-                f[f"ds__best{BEST_K}_fig"] = np.where(any_ok, tday - gather("day", best_idx), np.nan)
-        f["lst_trl__fig"] = gather("m_fig_trl", last["trial"][:, 0])
+                f[f"ds__best{BEST_K}_speed_par"] = np.where(any_ok, tday - gather("day", best_idx), np.nan)
+        f["lst_trl__speed_par"] = gather("m_speed_par_trl", last["trial"][:, 0])
         if "comments" in caps:
             for m in LAST1_COMMENT:
                 f[f"lst1__{m}"] = gather(f"c_{m}", i1)

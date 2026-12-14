@@ -1,11 +1,11 @@
-"""E2: geometry fit, pars / day allowance / figures by hand, and the as-at property of meas.fig."""
+"""E2: geometry fit, pars / day allowance / speed_par by hand, and the as-at property of meas.speed_par."""
 import datetime as dt
 
 import duckdb
 import numpy as np
 import pytest
 
-from varlab import config, figures, geometry, measures
+from varlab import config, speed_par, geometry, measures
 
 COLS = ("source VARCHAR, race_id BIGINT, runner_id BIGINT, race_date DATE, event_seq BIGINT, race_kind VARCHAR, "
         "venue_id BIGINT, distance_m DOUBLE, grade_raw VARCHAR, start_pos INTEGER, race_status VARCHAR, "
@@ -30,14 +30,14 @@ def _race(rid, day, times, venue=1, dist=480.0, kind="race", early=None):
 
 
 def _build(con, monkeypatch, pmin=3):
-    monkeypatch.setattr(figures, "PAR_MIN", pmin)
-    monkeypatch.setattr(figures, "GRADE_MIN", 1000)   # no grade adjustment in the hand case
+    monkeypatch.setattr(speed_par, "PAR_MIN", pmin)
+    monkeypatch.setattr(speed_par, "GRADE_MIN", 1000)   # no grade adjustment in the hand case
     measures.build(con, events="ev", log=lambda *a: None)
     geometry.build(con, events="ev", log=lambda *a: None)
-    figures.build(con, events="ev", log=lambda *a: None)
+    speed_par.build(con, events="ev", log=lambda *a: None)
 
 
-def test_par_allowance_and_figure_by_hand(monkeypatch):
+def test_par_allowance_and_speed_par_by_hand(monkeypatch):
     # days 0-4: one race a day, median 30.0; day 10: two races with medians 30.3 and 30.6; a trial on day 11
     rows = [r for d in range(5) for r in _race(d + 1, d, [29.8, 30.0, 30.2])]
     rows += _race(10, 10, [30.1, 30.3, 30.5]) + _race(11, 10, [30.4, 30.6, 30.8])
@@ -45,7 +45,7 @@ def test_par_allowance_and_figure_by_hand(monkeypatch):
     con = _con(rows)
     _build(con, monkeypatch)
     f = {r[0]: r[1:] for r in con.execute(
-        "SELECT runner_id, par_s, allowance, fig, allowance_known FROM meas.fig").fetchall()}
+        "SELECT runner_id, par_s, allowance, speed_par, allowance_known FROM meas.speed_par").fetchall()}
     assert f[100][0] is None                            # day 0: no earlier races, no par
     assert f[401][0] == 30.0 and f[401][1] == 0.0       # day 3: par from days 0-2 (3 races); median = par
     par, allow = 30.0, np.median([30.3 / 30.0, 30.6 / 30.0]) - 1
@@ -79,26 +79,26 @@ def test_geometry_recovers_lap_from_away_times(monkeypatch):
     assert g[0] == pytest.approx(640 - laps[1]) and g[2] == "middle"
 
 
-def test_figures_never_change_when_later_days_arrive(monkeypatch):
+def test_speed_par_never_change_when_later_days_arrive(monkeypatch):
     rows = [r for d in range(12) for r in _race(d + 1, d, [29.8 + 0.05 * d, 30.0, 30.2 + 0.03 * d])]
     con = _con(rows)
     _build(con, monkeypatch)
     con.execute("CREATE TABLE ev_full AS SELECT * FROM ev")
     con.execute("CREATE OR REPLACE TABLE ev AS SELECT * FROM ev_full WHERE race_date < DATE '2024-01-08'")
-    con.execute("CREATE TABLE fig_full AS SELECT * FROM meas.fig")
+    con.execute("CREATE TABLE speed_par_full AS SELECT * FROM meas.speed_par")
     measures.build(con, events="ev", log=lambda *a: None)
-    figures.build(con, events="ev", log=lambda *a: None)
+    speed_par.build(con, events="ev", log=lambda *a: None)
     diff = con.execute("""SELECT count(*) FROM (
-        (SELECT race_id, runner_id, par_s, allowance, fig FROM fig_full WHERE race_date < DATE '2024-01-08'
-         EXCEPT SELECT race_id, runner_id, par_s, allowance, fig FROM meas.fig)
-        UNION ALL (SELECT race_id, runner_id, par_s, allowance, fig FROM meas.fig
-         EXCEPT SELECT race_id, runner_id, par_s, allowance, fig FROM fig_full WHERE race_date < DATE '2024-01-08'))
+        (SELECT race_id, runner_id, par_s, allowance, speed_par FROM speed_par_full WHERE race_date < DATE '2024-01-08'
+         EXCEPT SELECT race_id, runner_id, par_s, allowance, speed_par FROM meas.speed_par)
+        UNION ALL (SELECT race_id, runner_id, par_s, allowance, speed_par FROM meas.speed_par
+         EXCEPT SELECT race_id, runner_id, par_s, allowance, speed_par FROM speed_par_full WHERE race_date < DATE '2024-01-08'))
         """).fetchone()[0]
     assert diff == 0
 
 
-def test_live_figures_never_change_when_later_days_arrive():
-    """Integration: rebuild meas.fig for one track on data cut at 2018-07-01 and compare with the full build."""
+def test_live_speed_par_never_change_when_later_days_arrive():
+    """Integration: rebuild meas.speed_par for one track on data cut at 2018-07-01 and compare with the full build."""
     if not config.VARLAB_DB.exists():
         pytest.skip("not built")
     try:
@@ -106,18 +106,18 @@ def test_live_figures_never_change_when_later_days_arrive():
     except duckdb.Error as e:
         pytest.skip(str(e))
     try:
-        if con.execute("SELECT count(*) FROM duckdb_tables() WHERE schema_name = 'meas' AND table_name = 'fig'"
+        if con.execute("SELECT count(*) FROM duckdb_tables() WHERE schema_name = 'meas' AND table_name = 'speed_par'"
                        ).fetchone()[0] == 0:
-            pytest.skip("meas.fig not built yet (build-figures)")
+            pytest.skip("meas.speed_par not built yet (build-speed-par)")
         con.execute("""CREATE TEMP TABLE ev AS SELECT * FROM canon.event
                        WHERE venue_id = 19 AND race_date < DATE '2018-07-01'""")
         con.execute("CREATE TEMP TABLE r AS SELECT * FROM meas.run WHERE venue_id = 19 AND race_date < DATE '2018-07-01'")
-        sql = figures.SQL.format(table="f", runs="r", events="ev", days=figures.PAR_DAYS, pmin=figures.PAR_MIN,
-                                 pmin_all=figures.PAR_MIN_ALL, gmin=figures.GRADE_MIN)
+        sql = speed_par.SQL.format(table="f", runs="r", events="ev", days=speed_par.PAR_DAYS, pmin=speed_par.PAR_MIN,
+                                 pmin_all=speed_par.PAR_MIN_ALL, gmin=speed_par.GRADE_MIN)
         con.execute(sql.replace("CREATE OR REPLACE TABLE f AS", "CREATE TEMP TABLE f AS"))
         diff = con.execute("""SELECT count(*) FROM (
-            SELECT race_id, runner_id, par_s, grade_adj, allowance, fig, early_fig, late_fig FROM f
-            EXCEPT SELECT race_id, runner_id, par_s, grade_adj, allowance, fig, early_fig, late_fig FROM meas.fig
+            SELECT race_id, runner_id, par_s, grade_adj, allowance, speed_par, early_speed_par, late_speed_par FROM f
+            EXCEPT SELECT race_id, runner_id, par_s, grade_adj, allowance, speed_par, early_speed_par, late_speed_par FROM meas.speed_par
             WHERE venue_id = 19 AND race_date < DATE '2018-07-01')""").fetchone()[0]
         assert diff == 0
     finally:

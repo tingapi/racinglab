@@ -42,7 +42,7 @@ ANCHOR_CAPS = {"trn": "conn.trainer", "own": "conn.owner", "sir": "conn.sire", "
 CONTEXT = {"trk": "venue_id", "dst": "distance_m", "grd": "grade_raw", "trp": "start_pos"}   # name order
 CONTEXT_CAPS = {"trp": "start"}
 SHRINK_DROP = ("trp", "grd", "dst", "trk")        # the shrink parent drops the first of these present
-MEASURES = ("nfp", "win", "time_rel", "fig", "early_rel")
+MEASURES = ("nfp", "win", "time_rel", "speed_par", "early_rel")
 DECAYS1 = {"rnr": ("hl365d", "hl4r", "all")}       # stage 1; others use DECAYS1_DEFAULT
 DECAYS1_DEFAULT = ("hl120d", "hl365d", "all")
 LONG = "all"            # support and variation checks: undecayed, so the count is runs and sd^2 / n is exact
@@ -180,10 +180,11 @@ def _targets(con, events="canon.event"):
     return np.asarray(d["won"], np.float64), starts
 
 
-def _hist_sql(runs, events):
+def _hist_sql(runs, events, hist_to=None):
+    to = f" AND m.race_date < DATE '{hist_to}'" if hist_to else ""
     return f"""(SELECT m.*, e.trainer_id, e.sire_id, e.dam_id, e.owner_id
                 FROM {runs} m JOIN {events} e USING (race_id, runner_id)
-                WHERE m.race_kind = 'race' AND m.race_date < DATE '{HIST_TO}')"""
+                WHERE m.race_kind = 'race'{to})"""
 
 
 def _raw_sums(h, t, kh, kt, hv, hl_days, hl_runs, nm):
@@ -213,15 +214,18 @@ def others(all_sums, self_sums, prior, k=SHRINK_K):
 
 
 def compute_nodes(con, nodes, decays, measures=MEASURES, runs="meas.feat", events="canon.event", log=print,
-                  exclude_self=False):
+                  exclude_self=False, tgt="_lat_tgt", hist_to="search"):
     """Values of `nodes` (one anchor or all pure context) for the targets in _lat_tgt. Shrink parents must be in
     `nodes` before their children. Returns {node: (mean, w, sd)} as (n_tgt, n_dec, n_meas) float32 arrays.
     exclude_self: the target dog's own runs are left out of every cell (connections: other dogs' runs only); needs
-    decays in days (a decay in runs counts the cell's runs, which the dog's own runs change)."""
+    decays in days (a decay in runs counts the cell's runs, which the dog's own runs change).
+    tgt: a table of targets (tix 0..n-1, day, the key columns); hist_to: history before this date ('search' =
+    HIST_TO, None = all; the kernels keep every value as-at its day either way)."""
+    hist_to = HIST_TO if hist_to == "search" else hist_to
     anchors = {n.anchor for n in nodes}
     assert len(anchors) == 1, "one anchor per call"
     anchor = anchors.pop()
-    nt = con.execute("SELECT count(*) FROM _lat_tgt").fetchone()[0]
+    nt = con.execute(f"SELECT count(*) FROM {tgt}").fetchone()[0]
     dec = [decay(d) for d in decays]
     hl_days = np.array([d.days for d in dec], np.float64)
     hl_runs = np.array([d.runs for d in dec], np.float64)
@@ -237,8 +241,8 @@ def compute_nodes(con, nodes, decays, measures=MEASURES, runs="meas.feat", event
     for c in range(chunks):
         where = f"coalesce({acol}, 0) % {chunks} = {c}" if anchor else "TRUE"
         h = e1._fetch(con, f"""SELECT (race_date - {e1.DAY0})::INTEGER AS day, event_seq, {m_sql}, {k_sql}
-                               FROM {_hist_sql(runs, events)} WHERE {where} ORDER BY event_seq, runner_id""")
-        t = e1._fetch(con, f"SELECT tix, day, {k_sql} FROM _lat_tgt WHERE {where} ORDER BY tix")
+                               FROM {_hist_sql(runs, events, hist_to)} WHERE {where} ORDER BY event_seq, runner_id""")
+        t = e1._fetch(con, f"SELECT tix, day, {k_sql} FROM {tgt} WHERE {where} ORDER BY tix")
         tix = np.asarray(t["tix"], np.int64)
         if len(tix) == 0:
             continue

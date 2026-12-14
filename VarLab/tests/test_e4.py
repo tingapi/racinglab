@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from varlab import asat, canonical, comments, figures, geometry, measures
+from varlab import asat, canonical, comments, speed_par, geometry, measures
 from varlab.features import build, e4
 from conftest import TROTS, build_gbgb
 
@@ -10,7 +10,7 @@ from conftest import TROTS, build_gbgb
 def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)
-    figures.build(con, log=lambda *a: None)
+    speed_par.build(con, log=lambda *a: None)
     comments.build(con, log=lambda *a: None)
     comments.combine(con, log=lambda *a: None)
     build.build(con, tables=[t for t in build.e1.tables()], log=lambda *a: None)
@@ -62,7 +62,7 @@ def test_crowd_risk_by_hand(monkeypatch):
     d = {"source": np.array(["s"] * 3, object), "race_id": np.array([1, 1, 1]), "runner_id": np.array([1, 2, 3]),
          "start_pos": np.array([1.0, 2.0, 4.0]), "ep": np.array([100.0, 100.0, 100.0]),
          "lp": np.array([2.0, 0.0, 1.0]), "led": np.array([0.1, 0.2, 0.3]), "slow": np.array([0.1, 0.5, 0.2]),
-         "tre": np.array([0.4, 0.4, 0.4]), "gapq": np.array([1.0, 0.5, 0.0]), "fig": np.array([101.0, 99.0, 100.0])}
+         "tre": np.array([0.4, 0.4, 0.4]), "gapq": np.array([1.0, 0.5, 0.0]), "speed_par": np.array([101.0, 99.0, 100.0])}
     monkeypatch.setattr(e4, "_field", lambda con, events, race_ids, caps: (d, set(e4.SHAPE_IN)))
     caps = frozenset({"start", "sectionals", "comments"})
     ids, f, _ = e4.compute_shape(None, "ev", "runs", None, caps)
@@ -70,7 +70,7 @@ def test_crowd_risk_by_hand(monkeypatch):
     assert f["shp__race_crowd"][0] == pytest.approx(2.0)
     assert f["shp__in_nb_lp"][2] == 0.0 and np.isnan(f["shp__in_nb_lp"][0])
     assert f["shp__style_vs_draw"].tolist() == pytest.approx([2.0 - 0.0, 0.0 - 2 / 3, 1.0 - 2.0])
-    assert f["shp__fig_rank"].tolist() == pytest.approx([0.0, 1.0, 0.5])
+    assert f["shp__speed_par_rank"].tolist() == pytest.approx([0.0, 1.0, 0.5])
     assert f["shp__risk_x_traffic_loss"].tolist() == pytest.approx([2.0, 1.0, 0.0])
 
 
@@ -83,8 +83,8 @@ def test_leaky_shape_is_caught(gbgb, monkeypatch):
         pos = con.execute(f"SELECT finish_pos FROM {events} WHERE race_kind = 'race'"
                           f"{e4._ids_sql(race_ids)} ORDER BY race_id, start_pos, runner_id").fetchnumpy()["finish_pos"]
         pos = pos.astype(float)
-        d["fig"] = -np.asarray(pos.filled(np.nan) if np.ma.isMaskedArray(pos) else pos, float)
-        return d, have | {"fig"}
+        d["speed_par"] = -np.asarray(pos.filled(np.nan) if np.ma.isMaskedArray(pos) else pos, float)
+        return d, have | {"speed_par"}
     monkeypatch.setattr(e4, "_field", leaky)
     caps = frozenset(canonical.supplied(gbgb))
     assert asat.check(gbgb, e4.harness_fn("shp", caps), "canon.event", [2, 5], runs="meas.feat") != []

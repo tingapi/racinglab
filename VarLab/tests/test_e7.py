@@ -4,7 +4,7 @@ import duckdb
 import numpy as np
 import pytest
 
-from varlab import asat, canonical, comments, config, figures, geometry, measures
+from varlab import asat, canonical, comments, config, speed_par, geometry, measures
 from varlab.features import build, e7
 from conftest import TROTS, build_gbgb
 
@@ -12,7 +12,7 @@ from conftest import TROTS, build_gbgb
 def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)
-    figures.build(con, log=lambda *a: None)
+    speed_par.build(con, log=lambda *a: None)
     comments.build(con, log=lambda *a: None)
     comments.combine(con, log=lambda *a: None)
     build.build(con, log=lambda *a: None)

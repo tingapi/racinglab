@@ -68,3 +68,4 @@ One dated line per decision, newest last.
 - 2026-12-13: Cross search thresholds: support share >= 0.10 and median runs >= 1 (undecayed); variation tau2 / within-cell variance >= 0.005 (best measure); added value >= 0.0003 nats / race net; an anchor node is built only if all its anchor parents were kept; measures NFP, win, time_rel, figure, early_rel.
 - 2026-12-13: Connection crosses (trainer, owner, sire, dam) use other dogs' runs only, half-lives in days only, and must add beyond the dog's own form (the human).
 - 2026-12-14: Trainer x track kept by hand in the cross set (adds +0.0005 beyond the dog's form; fails variation narrowly) (the human).
+- 2026-12-14: The speed figure 'fig' is renamed 'speed_par' everywhere (code, feature and table names, store, docs): 100 x day-adjusted par time / the dog's time, 100 = par, higher = faster. 'Figure' was ambiguous (the human). Lines above use the old name.

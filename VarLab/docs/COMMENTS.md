@@ -2,7 +2,7 @@
 
 How VarLab reads GBGB's `comment_raw` (DATA_NOTES F4: comma-separated abbreviations, kept exactly as published).
 Code: `varlab.comments`. Tables: `cmt.token` (each distinct token, parsed), `meas.cmt` (per run), `meas.feat`
-(figures + comment measures; what features are built from).
+(speed_par + comment measures; what features are built from).
 
 ## Sources
 
@@ -54,9 +54,9 @@ under 1,400 uses), e.g. "(8)".
 
 - **(HT) = hand-timed.** Its variants "(HndTm)" and "(HandTime)" say so. It marks whole races (96% of the time
   every runner carries it); 93% of those runs have no away time (about 40% elsewhere): the electronic timing
-  failed. 44k race runs, 11k trial runs. Hand-timed runs never count as clean figures.
+  failed. 44k race runs, 11k trial runs. Hand-timed runs never count as clean speed_par.
 - **(Handslip) = hand-slipped solo trial:** only in trials, always one runner, 99% without an away time, median
-  figure 97.5 against 99.7 for other trials. Left out of trial figures (`fig_trl`, `fig_any`).
+  speed_par 97.5 against 99.7 for other trials. Left out of trial speed_par (`speed_par_trl`, `speed_par_any`).
 
 ## Per-run measures (meas.cmt)
 
@@ -68,12 +68,12 @@ under 1,400 uses), e.g. "(8)".
 the race: `race_n_tr` (runners with trouble), `race_others_tr_early`, `race_clean` (no trouble noted for anyone).
 A run without a comment has NULL measures (unknown, not clean).
 
-## Comment-qualified figures (the human's principle, 2026-12-12)
+## Comment-qualified speed_par (the human's principle, 2026-12-12)
 
-A figure run with no trouble is a purer measure of speed; one run in trouble measures a different thing, the
-ability to run a figure in traffic, which matters most when today's draw is likely to bring trouble.
-- `fig_clean`: no trouble noted for the runner, not hand-timed. `fig_cleanrace`: no trouble noted for anyone in
-  the race (10% of races). `fig_traffic`: trouble noted for the runner. Same for NFP.
-- Race runs: median `fig_clean` 100.44, `fig_traffic` 99.64.
+A speed_par run with no trouble is a purer measure of speed; one run in trouble measures a different thing, the
+ability to run a speed_par in traffic, which matters most when today's draw is likely to bring trouble.
+- `speed_par_clean`: no trouble noted for the runner, not hand-timed. `speed_par_cleanrace`: no trouble noted for anyone in
+  the race (10% of races). `speed_par_traffic`: trouble noted for the runner. Same for NFP.
+- Race runs: median `speed_par_clean` 100.44, `speed_par_traffic` 99.64.
 - Trouble *ahead* of a runner is not observable without positions at each bend; others' trouble in the same race
   (`race_n_tr`, `race_others_tr_early`) is the stand-in.

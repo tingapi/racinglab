@@ -123,7 +123,7 @@ def clogit(X, won, starts, iters=50, ridge=1e-6):
 
 SP = "@sp"   # pseudo-feature: log of the bookmaker-SP implied probability (benchmark only: SP is set at the off)
 BF = "@bf"   # pseudo-feature: log of the Betfair win mid-price probability at the 60 s decision point (canon.market_m060)
-FIG_BASE = ("rnr_any__fig_any__mean__hl30d", "rnr__fig__mean__hl4r", "rnr__fig_clean__mean__hl4r")
+SPEED_PAR_BASE = ("rnr_any__speed_par_any__mean__hl30d", "rnr__speed_par__mean__hl4r", "rnr__speed_par_clean__mean__hl4r")
 
 
 def screen_set(con, cols, tbl_of, sp_races=True):
@@ -155,8 +155,8 @@ def screen_set(con, cols, tbl_of, sp_races=True):
     return clogit(np.column_stack(X), np.asarray(d["won"], np.float64), starts)
 
 
-def three_way(con, new, tbl_of, base=FIG_BASE):
-    """Gains (nats / race) of the features `new` on the benchmark races: alone; added to the figure base; added to
+def three_way(con, new, tbl_of, base=SPEED_PAR_BASE):
+    """Gains (nats / race) of the features `new` on the benchmark races: alone; added to the speed_par base; added to
     Betfair at 60 s (+ base); added to SP (+ base). The main benchmark is Betfair (bf+base -> bf+base+new)."""
     new, base = list(new), list(base)
     f = lambda cols: screen_set(con, cols, tbl_of)[1]  # noqa: E731

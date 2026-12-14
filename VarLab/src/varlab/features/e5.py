@@ -8,11 +8,11 @@ Monday M uses runs of days before M only, and serves every race of that week.
           ratings move after each day; RD grows while a runner does not run (c, capped at RD0). Two variants:
           races only, and races + trials (trials weight TRIAL_W).
   massey  (M + ridge) r = p over pairs met in the window: M_ii = sum of meeting weights, M_ij = -weight,
-          p_i = sum weight x (NFP_i - NFP_j); a second solve on figure differences. Weights: half-life MASSEY_HL
+          p_i = sum weight x (NFP_i - NFP_j); a second solve on speed_par differences. Weights: half-life MASSEY_HL
           days, window WINDOW days.
   lsq     run ratings (the human's design): rnr + trap-on-the-day + sire + dam = target, one row per run, solved
           by damped least squares (scipy lsqr); targets: seconds behind the winner (capped, lower better: reported
-          negated so higher = better) and the speed figure. Today's trap effect is the window mean of the
+          negated so higher = better) and the speed vs par. Today's trap effect is the window mean of the
           track x trap's day effects (today's own needs today's results).
 """
 import numpy as np
@@ -173,11 +173,11 @@ def compute_massey(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=
     weeks, t_ws = _weeks(np.asarray(t["day"]))
     lo = int(weeks.min()) - WINDOW
     p = con.execute(f"""
-        WITH r AS (SELECT race_id, runner_id, race_date, nfp, fig FROM {runs}
+        WITH r AS (SELECT race_id, runner_id, race_date, nfp, speed_par FROM {runs}
                    WHERE race_kind = 'race' AND nfp IS NOT NULL AND (race_date - {DAY0}) >= {lo}
                      AND (race_date - {DAY0}) < {int(weeks.max())})
         SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
-               a.nfp - b.nfp AS d_nfp, a.fig - b.fig AS d_fig
+               a.nfp - b.nfp AS d_nfp, a.speed_par - b.speed_par AS d_speed_par
         FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
         ORDER BY day""").fetchnumpy()
     players, inv = np.unique(np.concatenate([np.asarray(p["i"]), np.asarray(p["j"]), np.asarray(t["runner_id"])]),
@@ -186,9 +186,9 @@ def compute_massey(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=
     pi, pj, tj = inv[:n_p], inv[n_p:2 * n_p], inv[2 * n_p:]
     pday = np.asarray(p["day"], np.int64)
     d_nfp = _np(p["d_nfp"]).astype(np.float64)
-    d_fig = _np(p["d_fig"]).astype(np.float64)
-    out = {k: np.full(len(tj), np.nan) for k in ("massey__nfp", "massey__fig", "massey__meetings")}
-    x_nfp, x_fig = np.zeros(n), np.zeros(n)
+    d_speed_par = _np(p["d_speed_par"]).astype(np.float64)
+    out = {k: np.full(len(tj), np.nan) for k in ("massey__nfp", "massey__speed_par", "massey__meetings")}
+    x_nfp, x_speed_par = np.zeros(n), np.zeros(n)
     for wk in weeks:
         a, b = np.searchsorted(pday, wk - WINDOW), np.searchsorted(pday, wk)
         sel = slice(a, b)
@@ -202,7 +202,7 @@ def compute_massey(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=
         off = coo_matrix((np.concatenate([-w, -w]), (np.concatenate([ii, jj]), np.concatenate([jj, ii]))),
                          shape=(n, n)).tocsr()
         M = off + diags(deg + MASSEY_RIDGE)
-        for key, dv, x0 in (("massey__nfp", d_nfp, x_nfp), ("massey__fig", d_fig, x_fig)):
+        for key, dv, x0 in (("massey__nfp", d_nfp, x_nfp), ("massey__speed_par", d_speed_par, x_speed_par)):
             ok = ~np.isnan(dv[sel])
             wd = np.where(ok, w * np.nan_to_num(dv[sel]), 0.0)
             rhs = np.bincount(ii, wd, n) - np.bincount(jj, wd, n)
@@ -221,7 +221,7 @@ def compute_massey(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=
 
 MASSEY_FEATURES = {
     "massey__nfp": "Massey rating on NFP differences over pairs met (weekly, 2-year window, half-life 365 d)",
-    "massey__fig": "Massey rating on figure differences (same system)",
+    "massey__speed_par": "Massey rating on speed_par differences (same system)",
     "massey__meetings": "decayed meetings behind the Massey rating",
 }
 
@@ -234,7 +234,7 @@ def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
     lo = int(weeks.min()) - WINDOW
     h = con.execute(f"""
         SELECT m.runner_id, (m.race_date - {DAY0})::INTEGER AS day, m.venue_id, m.start_pos, e.sire_id, e.dam_id,
-               -m.behind_s AS y_bhd, m.fig AS y_fig
+               -m.behind_s AS y_bhd, m.speed_par AS y_speed_par
         FROM {runs} m JOIN {events} e USING (race_id, runner_id)
         WHERE m.race_kind = 'race' AND (m.race_date - {DAY0}) >= {lo} AND (m.race_date - {DAY0}) < {int(weeks.max())}
         ORDER BY day, m.race_id, m.runner_id""").fetchnumpy()
@@ -248,7 +248,7 @@ def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
     hv, hp = _np(h["venue_id"], -1).astype(np.int64), _np(h["start_pos"], -1).astype(np.int64)
     trapday = (hv * 100 + hp) * 100000 + hday            # track x trap x day
     vt_h, vt_t = hv * 100 + hp, tv * 100 + tp            # track x trap
-    names = [f"lsq__{y}__{part}" for y in ("bhd", "fig") for part in ("rnr", "sire", "dam", "trap", "total")]
+    names = [f"lsq__{y}__{part}" for y in ("bhd", "speed_par") for part in ("rnr", "sire", "dam", "trap", "total")]
     out = {k: np.full(len(tv), np.nan) for k in names}
     x0s = {}
     n_r, n_s, n_d = (len(ent[c][0]) for c in ("runner_id", "sire_id", "dam_id"))
@@ -278,7 +278,7 @@ def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
         pos = np.searchsorted(uvt, vt_t[tw])
         pos_c = np.minimum(pos, len(uvt) - 1)
         hit = (pos < len(uvt)) & (uvt[pos_c] == vt_t[tw])
-        for y in ("bhd", "fig"):
+        for y in ("bhd", "speed_par"):
             yv = _np(h[f"y_{y}"]).astype(np.float64)[sel]
             ok = ~np.isnan(yv)
             mu = np.average(yv[ok], weights=w[ok] ** 2) if ok.any() else 0.0
@@ -310,8 +310,8 @@ def compute_lsq(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=Non
     return ids, out, []
 
 
-LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds behind the winner (negated)' if y == 'bhd' else 'the speed figure'}: {part}"
-                for y in ("bhd", "fig") for part in ("rnr", "sire", "dam", "trap", "total")}
+LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds behind the winner (negated)' if y == 'bhd' else 'the speed vs par'}: {part}"
+                for y in ("bhd", "speed_par") for part in ("rnr", "sire", "dam", "trap", "total")}
 
 
 # ---------------------------------------------------------------- entry points

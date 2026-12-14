@@ -72,28 +72,33 @@ The conventions every VarLab variable follows. The register of individual variab
   floor(4 x distance / lap)), `dist_band` (sprint < 1 lap, standard < 1.35, middle < 1.7, stayer), `lap_band`
   (tight < 360 m, medium < 420, big), `hare`, `run_to_bend_m` (published).
 
-## Speed figures (meas.fig, 2026-12-12; docs/PILOT.md step 2)
-- `meas.fig` = `meas.run` + geometry + pars and figures (`varlab.figures`, `cli build-figures`). Definitions in the
+## Speed vs par (meas.speed_par, 2026-12-12; docs/PILOT.md step 2)
+- **What it is:** `speed_par` is a per-run speed number against par: 100 x par time (track x distance, previous 365
+  days) adjusted for how fast the track ran that day / the dog's time. 100 = ran to par; higher = faster; 101 is
+  about 1% faster (about 0.3 s over 480 m). `early_speed_par` is the same for the time to the first pass of the line,
+  `late_speed_par` for the last lap. Until 2026-12-14 it was called `fig` ("speed figure"), renamed because "figure"
+  is ambiguous (the human); DECISIONS.md lines before that date use the old name.
+- `meas.speed_par` = `meas.run` + geometry + pars and speed_par (`varlab.speed_par`, `cli build-speed-par`). Definitions in the
   module docstring. Par per track x distance from races of the 365 days before the day (min 20; else all earlier,
   min 5); grade adjustment per track x grade (365 days, min 20); the **day allowance** from the day's own races.
-- `fig` = 100 x par x (1 + allowance) / capped time (100 = par on a normal day); `early_fig`, `late_fig` (last
+- `speed_par` = 100 x par x (1 + allowance) / capped time (100 = par on a normal day); `early_speed_par`, `late_speed_par` (last
   lap); `lap_speed` = lap / last-lap time and `early_speed` = (distance - lap) / capped away time, in m/s.
-- **As-at:** pars use days before D, the allowance day D: a figure is known from the day after and never changes
-  later (tested, synthetic and live), so the harness uses `meas.fig` cut to earlier days. Features are built from
-  `meas.fig`.
+- **As-at:** pars use days before D, the allowance day D: a speed_par is known from the day after and never changes
+  later (tested, synthetic and live), so the harness uses `meas.speed_par` cut to earlier days. Features are built from
+  `meas.speed_par`.
 - **Trials** get race pars and that day's race allowance (`allowance_known` false on trial-only days). Trial
-  figures run high: the next race within 28 days is lower by 0.405 (solo), 0.35 (two), 0.24 (3+), warm-up years;
-  `fig_trl` adds these (`e1.TRIAL_FIG_OFFSET`). Early figures showed no offset.
-- **Going** is not in the figure: it correlates -0.58 with the allowance (positive going = faster times), and
+  speed_par run high: the next race within 28 days is lower by 0.405 (solo), 0.35 (two), 0.24 (3+), warm-up years;
+  `speed_par_trl` adds these (`e1.TRIAL_SPEED_PAR_OFFSET`). Early speed_par showed no offset.
+- **Going** is not in the speed_par: it correlates -0.58 with the allowance (positive going = faster times), and
   today's going may not be known before the off. Only past days' allowances are features (`ctx_allow`).
 
 ## Comments (meas.cmt, meas.feat, 2026-12-12; docs/PILOT.md step 3)
 - Parsed per `docs/COMMENTS.md` (`varlab.comments`, `cli build-comments`): `cmt.token` (each distinct token), `meas.cmt`
-  (per run; NULL when the run has no comment: unknown, not clean), `meas.feat` = `meas.fig` + comment measures +
-  comment-qualified figures. Features are built from `meas.feat`.
+  (per run; NULL when the run has no comment: unknown, not clean), `meas.feat` = `meas.speed_par` + comment measures +
+  comment-qualified speed vs par. Features are built from `meas.feat`.
 - As-at: comment measures depend only on the run's own race (race-level counts are within the race).
 - Signal: `report.screen_set` fits several features jointly; comment features mostly add value jointly (with the
-  figure), not alone.
+  speed_par), not alone.
 
 ## Field-relative features (feat.shp, h2h, mup; 2026-12-12; docs/PILOT.md step 4)
 - `varlab.features.e4`. Today's field = all declared runners of the race (entry status is a result: a withdrawal
@@ -101,9 +106,9 @@ The conventions every VarLab variable follows. The register of individual variab
   combined within the race; the harness checks nothing else of today's race is read.
 - Past pairs: runners that took part in the same past race (races only); `beat` = higher NFP. Head to head: key
   (me, opponent) over today's opponents, aggregated per runner. Match-up: key me over all past opponents, with the
-  opponent's as-at figure rating at the meeting (`rnr__fig__mean__hl4r`).
+  opponent's as-at speed_par rating at the meeting (`rnr__speed_par__mean__hl4r`).
 - Crossing risk: for adjacent occupied traps (inside a, outside b): max(0, line_a - line_b) x exp(-|ep_a - ep_b| / 2)
-  / trap gap; a runner's risk is the sum over its two neighbours. Line 0 rails .. 2 wide; ep = early figure.
+  / trap gap; a runner's risk is the sum over its two neighbours. Line 0 rails .. 2 wide; ep = early speed_par.
 
 ## Ratings (feat.elo, massey, lsq; 2026-12-12; docs/PILOT.md step 5)
 - `varlab.features.e5`. **Glicko** (`elo`): Glicko-1 per runner from finishing order (NFP), every pair in a race a game
@@ -113,9 +118,9 @@ The conventions every VarLab variable follows. The register of individual variab
 - **Weekly solves** (the human, 2026-12-12): the solve for the week starting Monday M uses runs before M (2-year
   window, half-life 365 days) and serves every race of that week; a run earlier in the same week is not used.
   **Massey** (`massey`): (M + I) r = p over pairs met (M_ii = decayed meetings, M_ij = -weight, p_i = sum of weight
-  x NFP difference); a second right-hand side on figure differences; scipy conjugate gradients. **Run ratings**
+  x NFP difference); a second right-hand side on speed_par differences; scipy conjugate gradients. **Run ratings**
   (`lsq`, the human's design): runner + trap-on-the-day + sire + dam = target (seconds behind the winner, negated so
-  higher is better; and the figure), damped least squares (scipy lsqr, damp 1); today's trap term = the window mean
+  higher is better; and the speed_par), damped least squares (scipy lsqr, damp 1); today's trap term = the window mean
   of the track x trap's day effects. Features: runner, sire, dam, trap and their total, for each target.
 - Not in the pilot yet: the PageRank / Keener ranking (primer); it can reuse the weekly pair matrix.
 
