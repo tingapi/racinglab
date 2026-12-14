@@ -1,5 +1,20 @@
 # Status
 
+**2026-12-14: chosen crosses built (E8, `varlab.features.e8`); 497 more features (1,541).**
+- Six tables from `features/cross_set.py`: `xs_rnr` 192 (the dog x context), `xs_trn` 17, `xs_own` 6, `xs_sir` 6,
+  `xs_dam` 6 (connections: other dogs' runs only, keys `oth_*`), `xs_ctx` 270 (all 15 pure context crosses, every
+  measure at 365 days and none). Per node: chosen mean x decay, offset from the shrink parent (depth 2+), run count;
+  names E1 already builds are left out. Build 882 s (2-year target blocks). Harness: both synthetic sources and live.
+- **Screen** (selection years, 112k races with SP and BF at m060; net = gross minus columns / 2 races):
+  `xs_rnr` alone 0.065, over BF + speed_par base +0.0040 gross / **+0.0031 net**, over BF + core 80 +0.0021 /
+  **+0.0012 net** (strong); `xs_sir` +0.0007 / +0.0006 net over base, +0.0004 over core; `xs_dam` +0.0005 / +0.0001;
+  `xs_trn` +0.0004 / +0.0002; `xs_own` +0.0003 / +0.0001; `xs_ctx` +0.0010 gross but about 0 net (270 columns,
+  mostly race-level: kept for interactions). Best single: `rnr_dst_grd__speed_par__mean__hl2r` 0.034 alone.
+- Renamed: the speed figure `fig` is now `speed_par` everywhere (DECISIONS 2026-12-14).
+
+**Next:** the human's review; open questions in FEATURE_FRAMEWORK section 6; then PageRank / Keener, the lsq speed-up
+and shp vectorisation, and features.catalog for ModelLab.
+
 **2026-12-13: cross and depth search (FEATURE_FRAMEWORK 2a) run; not yet built into features.**
 - `varlab.features.lattice` (tests `tests/test_lattice.py`): anchors runner, trainer, owner, sire, dam (no breeder in
   GBGB) x subsets of track, distance, grade, trap, up to depth 4 (raised to 5 when a depth-4 node passes); pure

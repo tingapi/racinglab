@@ -69,3 +69,4 @@ One dated line per decision, newest last.
 - 2026-12-13: Connection crosses (trainer, owner, sire, dam) use other dogs' runs only, half-lives in days only, and must add beyond the dog's own form (the human).
 - 2026-12-14: Trainer x track kept by hand in the cross set (adds +0.0005 beyond the dog's form; fails variation narrowly) (the human).
 - 2026-12-14: The speed figure 'fig' is renamed 'speed_par' everywhere (code, feature and table names, store, docs): 100 x day-adjusted par time / the dog's time, 100 = par, higher = faster. 'Figure' was ambiguous (the human). Lines above use the old name.
+- 2026-12-14: E8 builds the cross set as six tables (xs_rnr, xs_trn, xs_own, xs_sir, xs_dam, xs_ctx): mean per chosen decay, offset from the shrink parent, run count; connection keys prefixed oth_ (other dogs' runs).
