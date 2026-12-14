@@ -197,7 +197,7 @@ def carry_state(result: PeriodResult, prior: PriorState, registry: Registry, ctx
     from varlablegacy.legacy.kernels.dtypes import optimise_dataframes
 
     start = result.period.start
-    retain = ctx.country == Country.OZ
+    retain = ctx.country == Country.OZ or k.RETAIN_EMPTY_COLUMNS   # VarLabLegacy: constants
     label = f"rolled {start}..{result.period.end}"
 
     def comp_pre() -> list[pd.DataFrame]:

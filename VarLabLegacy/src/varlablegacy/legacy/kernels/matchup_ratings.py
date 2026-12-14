@@ -133,7 +133,11 @@ SUFFIX = "_competitor"
 
 
 def current_run_date_id(run_start_id: int, run_end_id: int) -> int:
-    """Legacy ``_CalcMatchUpRatings:336``: the run date whose null base values are tolerated."""
+    """Legacy ``_CalcMatchUpRatings:336``: the run date whose null base values are tolerated. VarLabLegacy
+    (constants.EVERY_PERIOD_DATE_IS_CURRENT): the first such date; every later date is current too (``rating_pairs``)."""
+    from varlablegacy.legacy.constants import EVERY_PERIOD_DATE_IS_CURRENT
+    if EVERY_PERIOD_DATE_IS_CURRENT:
+        return run_start_id
     return run_end_id if run_start_id == run_end_id else run_end_id + 1
 
 
@@ -146,7 +150,10 @@ def rating_pairs(frame: pd.DataFrame, pairs: PairIndex, spec: MatchupRatingsSpec
     y = frame[spec.base].to_numpy()
     L, R = pairs.left, pairs.right
     ok = ~pd.isna(date[L]) & ~pd.isna(ids[L]) & ~pd.isna(ids[R])
-    ok &= (date[L] == current_date_id) | (~pd.isna(y[L]) & ~pd.isna(y[R]))
+    from varlablegacy.legacy.constants import EVERY_PERIOD_DATE_IS_CURRENT
+
+    current = (date[L] >= current_date_id) if EVERY_PERIOD_DATE_IS_CURRENT else (date[L] == current_date_id)
+    ok &= current | (~pd.isna(y[L]) & ~pd.isna(y[R]))
     L, R = L[ok], R[ok]
     return RatingPairs(spec, date[L], race[L], ids[L], ids[R], y[L], y[R])
 

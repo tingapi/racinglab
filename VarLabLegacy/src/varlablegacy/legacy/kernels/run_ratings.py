@@ -71,7 +71,11 @@ def base_variable(name: str) -> str:
 
 
 def current_run_date_id(run_start_id: int, run_end_id: int) -> int:
-    """Legacy ``_CalcRunRatings:162``: the run date whose null base values are tolerated."""
+    """Legacy ``_CalcRunRatings:162``: the run date whose null base values are tolerated. VarLabLegacy
+    (constants.EVERY_PERIOD_DATE_IS_CURRENT): the first such date; every later date is current too (``rating_rows``)."""
+    from varlablegacy.legacy.constants import EVERY_PERIOD_DATE_IS_CURRENT
+    if EVERY_PERIOD_DATE_IS_CURRENT:
+        return run_start_id
     return run_end_id if run_start_id == run_end_id else run_end_id + 1
 
 
@@ -82,7 +86,10 @@ def rating_rows(frame: pd.DataFrame, base: str, spec: RunRatingsSpec, current_da
     data = frame.loc[:, cols]
     others = [c for c in cols if c != base]
     date = data[spec.join_fields[0]].to_numpy()
-    keep = data[others].notna().all(axis=1).to_numpy() & ((date == current_date_id) | data[base].notna().to_numpy())
+    from varlablegacy.legacy.constants import EVERY_PERIOD_DATE_IS_CURRENT
+
+    current = (date >= current_date_id) if EVERY_PERIOD_DATE_IS_CURRENT else (date == current_date_id)
+    keep = data[others].notna().all(axis=1).to_numpy() & (current | data[base].notna().to_numpy())
     return data.loc[keep]
 
 

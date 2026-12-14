@@ -10,7 +10,7 @@ from collections.abc import Iterable
 import numpy as np
 import pandas as pd
 
-from varlablegacy.legacy.constants import ELEMENT_KEYS, V173_BOOLEAN_MAX, V173_TINY_INT_MAX
+from varlablegacy.legacy.constants import ELEMENT_KEYS, V173_BOOLEAN_MAX, V173_KEEP_FLOAT, V173_TINY_INT_MAX
 
 
 class NonUniqueIndexError(ValueError):
@@ -29,7 +29,7 @@ def optimise_dataframe(df: pd.DataFrame, retain_empty_columns: bool = False,
     3. float64 columns -> float32, moved after all other columns (legacy drop + join).
     4. Integral (judged on the float32 values), no-NaN columns in [0, 1] or [0, 255] -> uint8.
     5. All-null columns (any dtype): dropped unless in ``index_fields``, or, if ``retain_empty_columns`` (legacy:
-       country is OZ), set to float64 NaN.
+       country is OZ; VarLabLegacy: always, constants.RETAIN_EMPTY_COLUMNS), set to float32 NaN.
 
     The legacy ``df.loc[:, cols] = df[cols].astype('uint8')`` replaced the dtype in pandas 1.1.5 but keeps it in
     pandas >= 2, so columns are assigned directly here.
@@ -50,7 +50,8 @@ def optimise_dataframe(df: pd.DataFrame, retain_empty_columns: bool = False,
         other_cols = [c for c in out.columns if c not in set(float_cols)]
         out = out[other_cols + float_cols].astype({c: "float32" for c in float_cols})
 
-    integer_cols = [c for c in float_cols if bool((out[c] % 1 == 0).all())]
+    # VarLabLegacy (V4): post-race inputs stay float32 (constants.V173_KEEP_FLOAT)
+    integer_cols = [c for c in float_cols if c not in V173_KEEP_FLOAT and bool((out[c] % 1 == 0).all())]
     # integer_cols cannot contain NaN (NaN % 1 != 0), so legacy's null checks always pass for them.
     boolean_cols = [c for c in integer_cols if out[c].min() >= 0 and out[c].max() <= V173_BOOLEAN_MAX]
     tiny_cols = [c for c in integer_cols
@@ -62,7 +63,9 @@ def optimise_dataframe(df: pd.DataFrame, retain_empty_columns: bool = False,
     if empty_cols:
         if retain_empty_columns:
             for c in empty_cols:
-                out[c] = np.nan          # float64, position kept (legacy .loc[:, cols] = np.nan in pandas 1.1.5)
+                # VarLabLegacy (V4): float32 NaN, position kept. Legacy (OZ only) set float64 NaN, a path the copy never
+                # verified and the aggregation engine rejects (metrics must be float32); see constants.RETAIN_EMPTY_COLUMNS.
+                out[c] = np.full(len(out), np.nan, dtype=np.float32)
         else:
             keep = set(index_fields)
             out = out.drop(columns=[c for c in empty_cols if c not in keep])

@@ -3,12 +3,14 @@
     python -m varlablegacy.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlablegacy.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlablegacy.duckdb
     python -m varlablegacy.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
-
-The legacy variable build (`build-legacy`) is added in V4 (docs/STATUS.md).
+    python -m varlablegacy.cli build-legacy [--first 2014-01 --last 2026-11 --lead 60]   # feat.lg_* + feat.catalog
+    python -m varlablegacy.cli asat-legacy --day 2019-06-15 [--day ...]   # as-at harness of the legacy build
 """
 import argparse
 import sys
 import time
+
+import datetime as dt
 
 from . import canonical, config, contract, market, source, sources
 
@@ -24,6 +26,14 @@ def main(argv=None):
                                              "prices at a decision lead (needs canon.event)")
     bm.add_argument("--lead", type=int, default=60,
                     help=f"seconds before the advertised off, one of {sorted(config.BF_POINTS.values())}")
+    bl = sub.add_parser("build-legacy", help="the legacy variables over the history -> feat.lg_* + feat.catalog "
+                                             "(needs canon.event)")
+    bl.add_argument("--first", default="2014-01", help="first month YYYY-MM (state starts empty there)")
+    bl.add_argument("--last", default=None, help="last month YYYY-MM (default: DBLab's data_to)")
+    bl.add_argument("--lead", type=int, default=60, help="decision lead (s) for the current race's prices")
+    ah = sub.add_parser("asat-legacy", help="as-at harness of the legacy build for target days")
+    ah.add_argument("--day", action="append", required=True, help="target day YYYY-MM-DD (repeatable)")
+    ah.add_argument("--warm", type=int, default=1, help="months of state before the target month")
     a = p.parse_args(argv)
     t0 = time.time()
     try:
@@ -39,6 +49,25 @@ def main(argv=None):
             return 3
         if a.cmd == "build-canon":
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
+        elif a.cmd == "build-legacy":
+            from . import build
+            first = dt.date.fromisoformat(a.first + "-01")
+            last = None
+            if a.last:
+                y, m = map(int, a.last.split("-"))
+                last = (dt.date(y, m, 28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
+            build.build(con, first, last, a.lead)
+        elif a.cmd == "asat-legacy":
+            from . import asat_legacy
+            bad = 0
+            for d in a.day:
+                r = asat_legacy.check(con, dt.date.fromisoformat(d), a.warm)
+                if r.mismatches or not r.control_differs:
+                    bad += 1
+                    print("  mismatches:", dict(list(r.mismatches.items())[:20]))
+            if bad:
+                print(f"ERROR: {bad} target day(s) failed the as-at check")
+                return 4
         elif a.cmd == "build-market":
             table = market.runner_snapshot(con, a.lead)
             print("year  runners  %bf_win  %bf_place  %bd_win")

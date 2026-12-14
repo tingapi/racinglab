@@ -66,4 +66,4 @@ class Config:
     @property
     def retain_empty_columns(self) -> bool:
         """V173 ``retainEmptyColumns``: legacy passes ``CountryName == OZ`` (V036 card)."""
-        return self.ctx.country.name == "OZ"
+        return self.ctx.country.name == "OZ" or k.RETAIN_EMPTY_COLUMNS   # VarLabLegacy: constants

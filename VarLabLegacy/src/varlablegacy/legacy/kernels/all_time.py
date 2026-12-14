@@ -137,4 +137,6 @@ def extend_all_time_data(
 
     selected = work.loc[:, [c for c in work.columns if c in wanted]]
     out = concat_rows_legacy_dtypes([kept, selected])
-    return out.dropna(how="all", axis=1)
+    from varlablegacy.legacy.constants import RETAIN_EMPTY_COLUMNS   # VarLabLegacy (V4): see constants
+
+    return out if RETAIN_EMPTY_COLUMNS else out.dropna(how="all", axis=1)

@@ -67,6 +67,20 @@ EXCEL_DATE_EPOCH: date = date(1899, 12, 30)
 # config class default (Utils.py:935-936) is np.inf for both (no culling).
 MAX_DAYS_IN_AGGREGATE_HISTORY: int = 365 * 3
 MAX_DAYS_IN_ALL_TIME_DATA: int = 365 * 4
+# VarLabLegacy (V4): keep empty (all-NaN) columns in the input, the rolled state and the all-time frame. Legacy keeps
+# them for OZ only; DBLab has no exchange prices before ~2017 (DATA_NOTES B7), and dropping the empty price columns
+# changes the schema, the variables and the rolled state from month to month. Kept, missing prices give NaN.
+RETAIN_EMPTY_COLUMNS: bool = True
+# VarLabLegacy (V4, as-at): every date of a period is a decision day. Legacy tolerates a missing base result in the
+# ratings only on the 'current run date', which for a multi-day historic period is the day after it, so a run was
+# rated only if its own result was known. Here every date from the period start is a current run date (history rows
+# still need their result). A one-day period is unchanged.
+EVERY_PERIOD_DATE_IS_CURRENT: bool = True
+# VarLabLegacy (V4, as-at): post-race inputs never down-cast to uint8 (V173). Whether today's results are present must
+# not change values: legacy's log of a uint8 position is float16-precise, of a float32 one float32-precise.
+V173_KEEP_FLOAT: tuple[str, ...] = ("ru_position", "ru_com_mid", "ru_com_rai", "ru_com_lam", "ru_com_wid", "ru_com_clr",
+                                     "ru_com_tbl", "ru_com_tvn", "ru_com_stp", "ru_com_stn", "ru_com_atp", "ru_com_atn",
+                                     "ru_com_fip")
 # legacy/Python Projects/PyVarCalculator/PyVarCalculatorService.py:_CalcSinglePeriodVariables (lines 245-247): the
 # all-time frame is culled on its meeting-date id, the (competitor) aggregate frames on their latest meeting-date id.
 ALL_TIME_DATE_COLUMN: str = "me_race_date_id"
