@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VarLab pilot: what the first 1,044 features tell us</title>
+<title>VarLab pilot: what the first 1,543 features tell us</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -72,13 +72,13 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
 <div class="viz-root">
 <main>
 
-<h1>VarLab pilot: what the first 1,541 features tell us</h1>
+<h1>VarLab pilot: what the first 1,543 features tell us</h1>
 <p class="lede">Greyhound race and runner features built from DBLab's GBGB results and Betfair prices, for win and
-place probability models. Report of 14 December 2026, covering pilot steps 1 to 7 and the cross and depth search. Every number is from the
+place probability models. Report of 14 December 2026, covering pilot steps 1 to 7, the cross and depth search, and the ratings update (exact least squares, PageRank and Keener). Every number is from the
 selection years 2017–2019; 2020 onward is untouched, kept for ModelLab.</p>
 
 <div class="tiles">
-  <div class="card tile"><div class="k">1,541</div><div class="l">features in 31 tables: 7 pilot steps and the cross search</div></div>
+  <div class="card tile"><div class="k">1,543</div><div class="l">features in 32 tables: 7 pilot steps, the cross search and ratings</div></div>
   <div class="card tile"><div class="k">4.07M</div><div class="l">race entries with features, 2014–2026, all as-at</div></div>
   <div class="card tile"><div class="k">0.1462</div><div class="l">Betfair mid at 60 s, alone (nats / race, benchmark)</div></div>
   <div class="card tile"><div class="k">0.1556</div><div class="l">Betfair + speed_par + core 80 + transforms: <b>+0.0094</b></div></div>
@@ -93,7 +93,7 @@ seems to miss it) and <b>race shape</b>. <b>Speed vs par, ratings, match-up, geo
 strong, but a few features from each carry the family. Today's market beyond its mid price, connections, head to
 head and race-level context add little in a linear screen. Context is there for interactions.
 <br><br><b>Cross search (14 Dec).</b> Chosen from the data, the dog's own form crossed with grade, distance, track and
-trap (up to four dimensions) is the strongest new table: it adds <b>+0.0012 net</b> even over Betfair and the core 80.
+trap (up to four dimensions) is the strongest new table: it adds <b>+0.0013 net</b> even over Betfair and the core 80.
 Trainer, owner, sire and dam add a little each, but only once the dog's own runs are taken out of them; their crosses
 with track, distance, grade or trap add nothing beyond the dog's own form.</div>
 
@@ -122,114 +122,114 @@ with track, distance, grade or trap add nothing beyond the dog's own form.</div>
 <tr><td>Bookmaker SP (reference)</td><td class="num">0.1432</td><td class="num"></td></tr>
 <tr><td>Betfair mid at 60 s</td><td class="num">0.1462</td><td class="num"></td></tr>
 <tr><td>+ speed_par base (3 speed_par features)</td><td class="num">0.1482</td><td class="num">+0.0020</td></tr>
-<tr><td>+ core 80 (data-chosen, all families)</td><td class="num">0.1538</td><td class="num">+0.0056</td></tr>
-<tr><td>+ rank and z-score of the core 80 (160)*</td><td class="num">0.1556</td><td class="num">+0.0018</td></tr>
+<tr><td>+ core 80 (data-chosen, all families)</td><td class="num">0.1539</td><td class="num">+0.0057</td></tr>
+<tr><td>+ rank and z-score of the core 80 (160)*</td><td class="num">0.1556</td><td class="num">+0.0017</td></tr>
 </table>
 <p class="sub">* Fitted on Betfair + core 80 + transforms (without the separate speed_par base; the best speed_par feature is in the core). The last two steps add 240 coefficients, about 0.0011 of optimism, so the net gain over Betfair is about
 +0.008.</p>
 
 <h2>2. Which families are promising</h2>
 <p>Each family is the full table of features. The bars are relative within each column; hover a bar to see its
-value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535.</p>
+value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1536.</p>
 <table>
 <tr><th>Family</th><th class="num">n</th><th class="num" colspan="2">alone</th>
 <th class="num" colspan="2">+ over BF + speed_par</th><th class="num" colspan="2">+ over BF + core 80</th><th>verdict</th></tr>
 <tr>
 <td><b>Within-race transforms</b><div class="sub">rank, minus field mean, z-score of the 80 core features · <code>feat.trf</code> · step 7</div></td>
 <td class="num">240<div class="sub">0 in core</div></td>
-<td class="num">0.1098</td><td><div class="bar" title="Within-race transforms: 0.1098 nats alone"><span style="width:100.0%"></span></div></td>
+<td class="num">0.1099</td><td><div class="bar" title="Within-race transforms: 0.1099 nats alone"><span style="width:100.0%"></span></div></td>
 <td class="num">+0.0066</td><td><div class="bar" title="Within-race transforms: +0.0066 net (+0.0077 before optimism) over BF + speed_par"><span style="width:100.0%"></span></div></td>
-<td class="num">+0.0010</td><td><div class="bar" title="Within-race transforms: +0.0010 net (+0.0021 before optimism) over BF + core 80"><span style="width:47.4%"></span></div></td>
-<td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
+<td class="num">+0.0010</td><td><div class="bar" title="Within-race transforms: +0.0010 net (+0.0020 before optimism) over BF + core 80"><span style="width:45.1%"></span></div></td>
+<td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Historic form</b><div class="sub">runner, runner × grade / track / distance / trap: NFP, win, top 3, time, sectionals, behind · <code>feat.hist_rnr</code> · step 1</div></td>
 <td class="num">268<div class="sub">24 in core</div></td>
 <td class="num">0.0507</td><td><div class="bar" title="Historic form: 0.0507 nats alone"><span style="width:46.2%"></span></div></td>
-<td class="num">+0.0039</td><td><div class="bar" title="Historic form: +0.0039 net (+0.0051 before optimism) over BF + speed_par"><span style="width:58.9%"></span></div></td>
-<td class="num">+0.0021</td><td><div class="bar" title="Historic form: +0.0021 net (+0.0032 before optimism) over BF + core 80"><span style="width:100.0%"></span></div></td>
+<td class="num">+0.0039</td><td><div class="bar" title="Historic form: +0.0039 net (+0.0051 before optimism) over BF + speed_par"><span style="width:58.6%"></span></div></td>
+<td class="num">+0.0022</td><td><div class="bar" title="Historic form: +0.0022 net (+0.0032 before optimism) over BF + core 80"><span style="width:100.0%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
 <td><b>Crosses: dog × context</b><div class="sub">13 chosen crosses of the dog with track / distance / grade / trap, up to depth 4; chosen half-lives, offset from parent · <code>feat.xs_rnr</code> · cross search</div></td>
 <td class="num">192<div class="sub">0 in core</div></td>
 <td class="num">0.0647</td><td><div class="bar" title="Crosses: dog × context: 0.0647 nats alone"><span style="width:58.9%"></span></div></td>
-<td class="num">+0.0031</td><td><div class="bar" title="Crosses: dog × context: +0.0031 net (+0.0039 before optimism) over BF + speed_par"><span style="width:46.6%"></span></div></td>
-<td class="num">+0.0012</td><td><div class="bar" title="Crosses: dog × context: +0.0012 net (+0.0021 before optimism) over BF + core 80"><span style="width:58.2%"></span></div></td>
+<td class="num">+0.0031</td><td><div class="bar" title="Crosses: dog × context: +0.0031 net (+0.0039 before optimism) over BF + speed_par"><span style="width:46.3%"></span></div></td>
+<td class="num">+0.0013</td><td><div class="bar" title="Crosses: dog × context: +0.0013 net (+0.0021 before optimism) over BF + core 80"><span style="width:58.4%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
 <td><b>Match-up</b><div class="sub">quality of opponents faced, beaten and beaten by · <code>feat.mup</code> · step 4</div></td>
 <td class="num">18<div class="sub">3 in core</div></td>
 <td class="num">0.0385</td><td><div class="bar" title="Match-up: 0.0385 nats alone"><span style="width:35.1%"></span></div></td>
-<td class="num">+0.0025</td><td><div class="bar" title="Match-up: +0.0025 net (+0.0025 before optimism) over BF + speed_par"><span style="width:37.2%"></span></div></td>
-<td class="num">+0.0003</td><td><div class="bar" title="Match-up: +0.0003 net (+0.0004 before optimism) over BF + core 80"><span style="width:13.7%"></span></div></td>
+<td class="num">+0.0025</td><td><div class="bar" title="Match-up: +0.0025 net (+0.0025 before optimism) over BF + speed_par"><span style="width:37.0%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Match-up: +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:16.9%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Comments: style and trouble</b><div class="sub">run style, breaks, trouble shares from parsed comments · <code>feat.cmt_rnr</code> · step 3</div></td>
 <td class="num">60<div class="sub">0 in core</div></td>
 <td class="num">0.0113</td><td><div class="bar" title="Comments: style and trouble: 0.0113 nats alone"><span style="width:10.3%"></span></div></td>
-<td class="num">+0.0024</td><td><div class="bar" title="Comments: style and trouble: +0.0024 net (+0.0026 before optimism) over BF + speed_par"><span style="width:35.9%"></span></div></td>
+<td class="num">+0.0024</td><td><div class="bar" title="Comments: style and trouble: +0.0024 net (+0.0026 before optimism) over BF + speed_par"><span style="width:35.7%"></span></div></td>
 <td class="num">+0.0014</td><td><div class="bar" title="Comments: style and trouble: +0.0014 net (+0.0017 before optimism) over BF + core 80"><span style="width:67.3%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
 <td><b>Runner × track geometry</b><div class="sub">speed_par and NFP by lap-length band, hare type · <code>feat.geo_rnr</code> · step 2</div></td>
 <td class="num">16<div class="sub">2 in core</div></td>
 <td class="num">0.0437</td><td><div class="bar" title="Runner × track geometry: 0.0437 nats alone"><span style="width:39.8%"></span></div></td>
-<td class="num">+0.0023</td><td><div class="bar" title="Runner × track geometry: +0.0023 net (+0.0024 before optimism) over BF + speed_par"><span style="width:34.8%"></span></div></td>
-<td class="num">+0.0002</td><td><div class="bar" title="Runner × track geometry: +0.0002 net (+0.0002 before optimism) over BF + core 80"><span style="width:8.5%"></span></div></td>
+<td class="num">+0.0023</td><td><div class="bar" title="Runner × track geometry: +0.0023 net (+0.0024 before optimism) over BF + speed_par"><span style="width:34.5%"></span></div></td>
+<td class="num">+0.0002</td><td><div class="bar" title="Runner × track geometry: +0.0002 net (+0.0003 before optimism) over BF + core 80"><span style="width:9.4%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Last runs, days since, change</b><div class="sub">last 1-3 runs, best / mean of recent speed_par, layoffs, first time at track · <code>feat.seq_rnr</code> · step 1</div></td>
 <td class="num">74<div class="sub">10 in core</div></td>
 <td class="num">0.0529</td><td><div class="bar" title="Last runs, days since, change: 0.0529 nats alone"><span style="width:48.1%"></span></div></td>
-<td class="num">+0.0021</td><td><div class="bar" title="Last runs, days since, change: +0.0021 net (+0.0024 before optimism) over BF + speed_par"><span style="width:31.9%"></span></div></td>
-<td class="num">+0.0015</td><td><div class="bar" title="Last runs, days since, change: +0.0015 net (+0.0017 before optimism) over BF + core 80"><span style="width:68.1%"></span></div></td>
+<td class="num">+0.0021</td><td><div class="bar" title="Last runs, days since, change: +0.0021 net (+0.0024 before optimism) over BF + speed_par"><span style="width:31.7%"></span></div></td>
+<td class="num">+0.0015</td><td><div class="bar" title="Last runs, days since, change: +0.0015 net (+0.0018 before optimism) over BF + core 80"><span style="width:68.7%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
 <td><b>Speed vs par incl. trials</b><div class="sub">race + trial speed_par (trial offset by field size) · <code>feat.any_speed_par</code> · step 2</div></td>
 <td class="num">6<div class="sub">2 in core</div></td>
 <td class="num">0.0651</td><td><div class="bar" title="Speed vs par incl. trials: 0.0651 nats alone"><span style="width:59.3%"></span></div></td>
-<td class="num">+0.0019</td><td><div class="bar" title="Speed vs par incl. trials: +0.0019 net (+0.0019 before optimism) over BF + speed_par"><span style="width:28.4%"></span></div></td>
-<td class="num">+0.0004</td><td><div class="bar" title="Speed vs par incl. trials: +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:18.9%"></span></div></td>
+<td class="num">+0.0019</td><td><div class="bar" title="Speed vs par incl. trials: +0.0019 net (+0.0019 before optimism) over BF + speed_par"><span style="width:28.2%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Speed vs par incl. trials: +0.0004 net (+0.0005 before optimism) over BF + core 80"><span style="width:20.6%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Speed vs par</b><div class="sub">speed vs par: mean / max by runner × track / distance, decays · <code>feat.hist_speed_par</code> · step 2</div></td>
 <td class="num">109<div class="sub">6 in core</div></td>
 <td class="num">0.0464</td><td><div class="bar" title="Speed vs par: 0.0464 nats alone"><span style="width:42.2%"></span></div></td>
-<td class="num">+0.0017</td><td><div class="bar" title="Speed vs par: +0.0017 net (+0.0022 before optimism) over BF + speed_par"><span style="width:25.6%"></span></div></td>
-<td class="num">+0.0008</td><td><div class="bar" title="Speed vs par: +0.0008 net (+0.0013 before optimism) over BF + core 80"><span style="width:39.7%"></span></div></td>
+<td class="num">+0.0017</td><td><div class="bar" title="Speed vs par: +0.0017 net (+0.0022 before optimism) over BF + speed_par"><span style="width:25.4%"></span></div></td>
+<td class="num">+0.0009</td><td><div class="bar" title="Speed vs par: +0.0009 net (+0.0014 before optimism) over BF + core 80"><span style="width:42.0%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Past market vs results</b><div class="sub">how fancied, residuals, steam and late money · <code>feat.vsm</code> · step 6</div></td>
 <td class="num">29<div class="sub">4 in core</div></td>
 <td class="num">0.0321</td><td><div class="bar" title="Past market vs results: 0.0321 nats alone"><span style="width:29.2%"></span></div></td>
-<td class="num">+0.0015</td><td><div class="bar" title="Past market vs results: +0.0015 net (+0.0016 before optimism) over BF + speed_par"><span style="width:22.5%"></span></div></td>
-<td class="num">+0.0004</td><td><div class="bar" title="Past market vs results: +0.0004 net (+0.0005 before optimism) over BF + core 80"><span style="width:18.3%"></span></div></td>
+<td class="num">+0.0015</td><td><div class="bar" title="Past market vs results: +0.0015 net (+0.0016 before optimism) over BF + speed_par"><span style="width:22.3%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Past market vs results: +0.0004 net (+0.0005 before optimism) over BF + core 80"><span style="width:18.1%"></span></div></td>
+<td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
+<tr>
+<td><b>Run-rating least squares</b><div class="sub">runner + trap + sire + dam = seconds behind / speed_par; exact weekly solve · <code>feat.lsq</code> · step 5</div></td>
+<td class="num">10<div class="sub">3 in core</div></td>
+<td class="num">0.0353</td><td><div class="bar" title="Run-rating least squares: 0.0353 nats alone"><span style="width:32.1%"></span></div></td>
+<td class="num">+0.0014</td><td><div class="bar" title="Run-rating least squares: +0.0014 net (+0.0014 before optimism) over BF + speed_par"><span style="width:21.0%"></span></div></td>
+<td class="num">+0.0002</td><td><div class="bar" title="Run-rating least squares: +0.0002 net (+0.0003 before optimism) over BF + core 80"><span style="width:10.8%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Race shape</b><div class="sub">today&#x27;s field: early-pace rank, neighbours, crossing risk · <code>feat.shp</code> · step 4</div></td>
 <td class="num">18<div class="sub">0 in core</div></td>
 <td class="num">0.0435</td><td><div class="bar" title="Race shape: 0.0435 nats alone"><span style="width:39.6%"></span></div></td>
-<td class="num">+0.0014</td><td><div class="bar" title="Race shape: +0.0014 net (+0.0015 before optimism) over BF + speed_par"><span style="width:21.1%"></span></div></td>
-<td class="num">+0.0012</td><td><div class="bar" title="Race shape: +0.0012 net (+0.0013 before optimism) over BF + core 80"><span style="width:56.0%"></span></div></td>
+<td class="num">+0.0014</td><td><div class="bar" title="Race shape: +0.0014 net (+0.0015 before optimism) over BF + speed_par"><span style="width:21.0%"></span></div></td>
+<td class="num">+0.0012</td><td><div class="bar" title="Race shape: +0.0012 net (+0.0013 before optimism) over BF + core 80"><span style="width:56.3%"></span></div></td>
 <td><span class="tag strong">strong</span><div class="sub">adds beyond Betfair + speed_par and still beyond the core 80</div></td></tr>
 <tr>
 <td><b>Glicko ratings</b><div class="sub">sequential rating with uncertainty · <code>feat.elo</code> · step 5</div></td>
 <td class="num">8<div class="sub">2 in core</div></td>
 <td class="num">0.0565</td><td><div class="bar" title="Glicko ratings: 0.0565 nats alone"><span style="width:51.4%"></span></div></td>
-<td class="num">+0.0013</td><td><div class="bar" title="Glicko ratings: +0.0013 net (+0.0013 before optimism) over BF + speed_par"><span style="width:19.3%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Glicko ratings: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:5.7%"></span></div></td>
-<td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
-<tr>
-<td><b>Run-rating least squares</b><div class="sub">runner + trap + sire + dam = metres behind / speed_par · <code>feat.lsq</code> · step 5</div></td>
-<td class="num">10<div class="sub">3 in core</div></td>
-<td class="num">0.0347</td><td><div class="bar" title="Run-rating least squares: 0.0347 nats alone"><span style="width:31.6%"></span></div></td>
-<td class="num">+0.0012</td><td><div class="bar" title="Run-rating least squares: +0.0012 net (+0.0012 before optimism) over BF + speed_par"><span style="width:18.0%"></span></div></td>
-<td class="num">+0.0002</td><td><div class="bar" title="Run-rating least squares: +0.0002 net (+0.0002 before optimism) over BF + core 80"><span style="width:7.8%"></span></div></td>
+<td class="num">+0.0013</td><td><div class="bar" title="Glicko ratings: +0.0013 net (+0.0013 before optimism) over BF + speed_par"><span style="width:19.2%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Glicko ratings: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:5.4%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
 <td><b>Massey ratings</b><div class="sub">weekly solve on NFP and speed_par margins · <code>feat.massey</code> · step 5</div></td>
 <td class="num">3<div class="sub">1 in core</div></td>
 <td class="num">0.0464</td><td><div class="bar" title="Massey ratings: 0.0464 nats alone"><span style="width:42.3%"></span></div></td>
-<td class="num">+0.0011</td><td><div class="bar" title="Massey ratings: +0.0011 net (+0.0011 before optimism) over BF + speed_par"><span style="width:16.7%"></span></div></td>
+<td class="num">+0.0011</td><td><div class="bar" title="Massey ratings: +0.0011 net (+0.0011 before optimism) over BF + speed_par"><span style="width:16.6%"></span></div></td>
 <td class="num">-0.0000</td><td><div class="bar" title="Massey ratings: -0.0000 net (+0.0000 before optimism) over BF + core 80"><span style="width:0.0%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
 <tr>
@@ -237,34 +237,41 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">48<div class="sub">10 in core</div></td>
 <td class="num">0.0414</td><td><div class="bar" title="Comment-qualified speed_par: 0.0414 nats alone"><span style="width:37.6%"></span></div></td>
 <td class="num">+0.0010</td><td><div class="bar" title="Comment-qualified speed_par: +0.0010 net (+0.0012 before optimism) over BF + speed_par"><span style="width:15.5%"></span></div></td>
-<td class="num">+0.0003</td><td><div class="bar" title="Comment-qualified speed_par: +0.0003 net (+0.0005 before optimism) over BF + core 80"><span style="width:15.9%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Comment-qualified speed_par: +0.0004 net (+0.0006 before optimism) over BF + core 80"><span style="width:17.9%"></span></div></td>
 <td><span class="tag useful">useful</span><div class="sub">adds beyond Betfair + speed_par; its best features (in or near the core) carry it</div></td></tr>
+<tr>
+<td><b>PageRank and Keener</b><div class="sub">who beat whom, weekly, per game (PageRank 0.035 alone; Keener weak) · <code>feat.prk</code> · step 5</div></td>
+<td class="num">2<div class="sub">0 in core</div></td>
+<td class="num">0.0390</td><td><div class="bar" title="PageRank and Keener: 0.0390 nats alone"><span style="width:35.5%"></span></div></td>
+<td class="num">+0.0010</td><td><div class="bar" title="PageRank and Keener: +0.0010 net (+0.0010 before optimism) over BF + speed_par"><span style="width:15.0%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="PageRank and Keener: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.9%"></span></div></td>
+<td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Comments × trap / track</b><div class="sub">style and trouble by trap and track · <code>feat.cmt_ctx</code> · step 3</div></td>
 <td class="num">24<div class="sub">0 in core</div></td>
 <td class="num">0.0061</td><td><div class="bar" title="Comments × trap / track: 0.0061 nats alone"><span style="width:5.6%"></span></div></td>
-<td class="num">+0.0009</td><td><div class="bar" title="Comments × trap / track: +0.0009 net (+0.0011 before optimism) over BF + speed_par"><span style="width:14.4%"></span></div></td>
-<td class="num">+0.0004</td><td><div class="bar" title="Comments × trap / track: +0.0004 net (+0.0005 before optimism) over BF + core 80"><span style="width:16.9%"></span></div></td>
+<td class="num">+0.0009</td><td><div class="bar" title="Comments × trap / track: +0.0009 net (+0.0011 before optimism) over BF + speed_par"><span style="width:14.3%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Comments × trap / track: +0.0004 net (+0.0005 before optimism) over BF + core 80"><span style="width:16.7%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Trial speed_par</b><div class="sub">trial-only speed_par · <code>feat.trial_speed_par</code> · step 2</div></td>
 <td class="num">6<div class="sub">3 in core</div></td>
 <td class="num">0.0112</td><td><div class="bar" title="Trial speed_par: 0.0112 nats alone"><span style="width:10.2%"></span></div></td>
-<td class="num">+0.0007</td><td><div class="bar" title="Trial speed_par: +0.0007 net (+0.0007 before optimism) over BF + speed_par"><span style="width:10.9%"></span></div></td>
-<td class="num">+0.0002</td><td><div class="bar" title="Trial speed_par: +0.0002 net (+0.0002 before optimism) over BF + core 80"><span style="width:8.7%"></span></div></td>
+<td class="num">+0.0007</td><td><div class="bar" title="Trial speed_par: +0.0007 net (+0.0007 before optimism) over BF + speed_par"><span style="width:10.8%"></span></div></td>
+<td class="num">+0.0002</td><td><div class="bar" title="Trial speed_par: +0.0002 net (+0.0002 before optimism) over BF + core 80"><span style="width:9.0%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Crosses: sire (other dogs)</b><div class="sub">sire from the sire&#x27;s other offspring · <code>feat.xs_sir</code> · cross search</div></td>
 <td class="num">6<div class="sub">0 in core</div></td>
 <td class="num">0.0034</td><td><div class="bar" title="Crosses: sire (other dogs): 0.0034 nats alone"><span style="width:3.1%"></span></div></td>
 <td class="num">+0.0006</td><td><div class="bar" title="Crosses: sire (other dogs): +0.0006 net (+0.0006 before optimism) over BF + speed_par"><span style="width:9.4%"></span></div></td>
-<td class="num">+0.0004</td><td><div class="bar" title="Crosses: sire (other dogs): +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:16.8%"></span></div></td>
+<td class="num">+0.0004</td><td><div class="bar" title="Crosses: sire (other dogs): +0.0004 net (+0.0004 before optimism) over BF + core 80"><span style="width:17.7%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Trainer</b><div class="sub">trainer and trainer × track: win, NFP, speed_par, recent strike rate · <code>feat.conn_trn</code> · step 1</div></td>
 <td class="num">32<div class="sub">7 in core</div></td>
 <td class="num">0.0107</td><td><div class="bar" title="Trainer: 0.0107 nats alone"><span style="width:9.7%"></span></div></td>
-<td class="num">+0.0005</td><td><div class="bar" title="Trainer: +0.0005 net (+0.0007 before optimism) over BF + speed_par"><span style="width:8.2%"></span></div></td>
+<td class="num">+0.0005</td><td><div class="bar" title="Trainer: +0.0005 net (+0.0007 before optimism) over BF + speed_par"><span style="width:8.1%"></span></div></td>
 <td class="num">+0.0002</td><td><div class="bar" title="Trainer: +0.0002 net (+0.0003 before optimism) over BF + core 80"><span style="width:8.5%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
@@ -279,35 +286,35 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">12<div class="sub">0 in core</div></td>
 <td class="num">0.0039</td><td><div class="bar" title="Sire: 0.0039 nats alone"><span style="width:3.5%"></span></div></td>
 <td class="num">+0.0005</td><td><div class="bar" title="Sire: +0.0005 net (+0.0005 before optimism) over BF + speed_par"><span style="width:7.1%"></span></div></td>
-<td class="num">+0.0003</td><td><div class="bar" title="Sire: +0.0003 net (+0.0003 before optimism) over BF + core 80"><span style="width:13.6%"></span></div></td>
+<td class="num">+0.0003</td><td><div class="bar" title="Sire: +0.0003 net (+0.0004 before optimism) over BF + core 80"><span style="width:14.3%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Trials (placing, timing)</b><div class="sub">trial NFP (3+ runners), trials since last race, days since trial · <code>feat.trial_rnr</code> · step 1</div></td>
 <td class="num">6<div class="sub">0 in core</div></td>
 <td class="num">0.0071</td><td><div class="bar" title="Trials (placing, timing): 0.0071 nats alone"><span style="width:6.5%"></span></div></td>
 <td class="num">+0.0005</td><td><div class="bar" title="Trials (placing, timing): +0.0005 net (+0.0005 before optimism) over BF + speed_par"><span style="width:6.9%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Trials (placing, timing): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:6.2%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Trials (placing, timing): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:6.4%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Crosses: dam (other dogs)</b><div class="sub">dam from the dam&#x27;s other offspring · <code>feat.xs_dam</code> · cross search</div></td>
 <td class="num">6<div class="sub">0 in core</div></td>
 <td class="num">0.0034</td><td><div class="bar" title="Crosses: dam (other dogs): 0.0034 nats alone"><span style="width:3.1%"></span></div></td>
 <td class="num">+0.0004</td><td><div class="bar" title="Crosses: dam (other dogs): +0.0004 net (+0.0004 before optimism) over BF + speed_par"><span style="width:5.7%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Crosses: dam (other dogs): +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.4%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Crosses: dam (other dogs): +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.7%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Dam</b><div class="sub">dam&#x27;s runners: win, NFP, speed_par · <code>feat.conn_dam</code> · step 1</div></td>
 <td class="num">12<div class="sub">3 in core</div></td>
 <td class="num">0.0078</td><td><div class="bar" title="Dam: 0.0078 nats alone"><span style="width:7.1%"></span></div></td>
 <td class="num">+0.0003</td><td><div class="bar" title="Dam: +0.0003 net (+0.0004 before optimism) over BF + speed_par"><span style="width:4.8%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Dam: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:3.8%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Dam: +0.0001 net (+0.0001 before optimism) over BF + core 80"><span style="width:4.4%"></span></div></td>
 <td><span class="tag minor">minor</span><div class="sub">small addition</div></td></tr>
 <tr>
 <td><b>Crosses: trainer (other dogs)</b><div class="sub">trainer and trainer × track from the trainer&#x27;s other dogs&#x27; runs · <code>feat.xs_trn</code> · cross search</div></td>
 <td class="num">17<div class="sub">0 in core</div></td>
 <td class="num">0.0083</td><td><div class="bar" title="Crosses: trainer (other dogs): 0.0083 nats alone"><span style="width:7.6%"></span></div></td>
 <td class="num">+0.0003</td><td><div class="bar" title="Crosses: trainer (other dogs): +0.0003 net (+0.0004 before optimism) over BF + speed_par"><span style="width:4.3%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Crosses: trainer (other dogs): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:4.7%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Crosses: trainer (other dogs): +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:4.8%"></span></div></td>
 <td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
 <tr>
 <td><b>Crosses: owner (other dogs)</b><div class="sub">owner from the owner&#x27;s other dogs&#x27; runs · <code>feat.xs_own</code> · cross search</div></td>
@@ -321,14 +328,14 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <td class="num">6<div class="sub">0 in core</div></td>
 <td class="num">0.0017</td><td><div class="bar" title="Context: track × distance × trap: 0.0017 nats alone"><span style="width:1.6%"></span></div></td>
 <td class="num">+0.0002</td><td><div class="bar" title="Context: track × distance × trap: +0.0002 net (+0.0002 before optimism) over BF + speed_par"><span style="width:3.1%"></span></div></td>
-<td class="num">+0.0003</td><td><div class="bar" title="Context: track × distance × trap: +0.0003 net (+0.0003 before optimism) over BF + core 80"><span style="width:12.3%"></span></div></td>
+<td class="num">+0.0002</td><td><div class="bar" title="Context: track × distance × trap: +0.0002 net (+0.0003 before optimism) over BF + core 80"><span style="width:11.5%"></span></div></td>
 <td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
 <tr>
 <td><b>Head to head</b><div class="sub">past meetings with today&#x27;s opponents · <code>feat.h2h</code> · step 4</div></td>
 <td class="num">10<div class="sub">0 in core</div></td>
 <td class="num">0.0136</td><td><div class="bar" title="Head to head: 0.0136 nats alone"><span style="width:12.4%"></span></div></td>
 <td class="num">+0.0002</td><td><div class="bar" title="Head to head: +0.0002 net (+0.0002 before optimism) over BF + speed_par"><span style="width:2.5%"></span></div></td>
-<td class="num">+0.0001</td><td><div class="bar" title="Head to head: +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:5.2%"></span></div></td>
+<td class="num">+0.0001</td><td><div class="bar" title="Head to head: +0.0001 net (+0.0002 before optimism) over BF + core 80"><span style="width:5.1%"></span></div></td>
 <td><span class="tag weak">weak</span><div class="sub">little or nothing in a linear screen</div></td></tr>
 <tr>
 <td><b>Context: day allowance</b><div class="sub">the day&#x27;s track variant (race-level) · <code>feat.ctx_allow</code> · step 2</div></td>
@@ -358,7 +365,7 @@ value. References: Betfair + speed_par base = 0.1482, Betfair + core 80 = 0.1535
 <div class="cols">
 <div class="card"><b>Strong: they keep adding even with the core 80 in</b>
 <ul>
-<li><b>Historic form</b> (+0.0039, beyond core +0.0021). Most of this comes from runner × grade, the best key for
+<li><b>Historic form</b> (+0.0039, beyond core +0.0022). Most of this comes from runner × grade, the best key for
 time and placing.</li>
 <li><b>Last runs, days since and change</b> (+0.0021 / +0.0015). Partly non-linear (layoffs, first time at a
 track), so a tree model may get more.</li>
@@ -367,16 +374,16 @@ the largest additions once the market and speed_par are in. The market does not 
 trouble fully.</li>
 <li><b>Race shape</b> (+0.0014 / +0.0012). Today's field and draw. It is not in the core, being relative to the
 field already.</li>
-<li><b>Within-race transforms</b> (+0.0010 net beyond the core).</li>
-<li><b>Crosses: dog × context</b> (+0.0031 / +0.0012), from the cross search (section 4). The dog's form against
+<li><b>Within-race transforms</b> (+0.0010 net beyond the core, on the line between strong and useful).</li>
+<li><b>Crosses: dog × context</b> (+0.0031 / +0.0013), from the cross search (section 4). The dog's form against
 grade, distance, track and trap, at the half-lives the search chose: speed_par over the last 2 runs, win rate over the
 whole career.</li>
 </ul></div>
 <div class="card"><b>Useful: strong alone, but their best few features carry the family</b>
 <ul>
-<li><b>Ratings</b> (Glicko, Massey, least squares: +0.0011 to +0.0013 each). Strongest alone after the market and
-speed_par (Glicko 0.057), but almost nothing left beyond their core members. One or two rating features are
-enough.</li>
+<li><b>Ratings</b> (Glicko, Massey, least squares, PageRank: +0.0010 to +0.0014 each). Strongest alone after the
+market and speed_par (Glicko 0.057), but they overlap: all four together add +0.0032, and almost nothing is left
+beyond their core members. One or two rating features are enough.</li>
 <li><b>Speed vs par and clean speed_par</b> (+0.0010 to +0.0019). They form the base, and most of what is left
 is in the core.</li>
 <li><b>Match-up</b> (+0.0025) and <b>runner × track geometry</b> (+0.0023). Large additions over the speed_par base,
@@ -486,7 +493,7 @@ context crosses (<code>xs_rnr</code>), trainer, owner, sire and dam from other d
 crosses (<code>xs_ctx</code>). Each node gives the mean at each chosen half-life, its offset from the parent (how this dog
 does at this track against its overall level) and a run count: 497 features, all through the as-at harness. Their
 screen is in the family table in section 2: <b>dog × context is strong</b> (+0.0031 net over Betfair + speed_par,
-+0.0012 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
++0.0013 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
 zero in a linear screen.</p>
 
 <h2>5. How half-lives were decided</h2>
@@ -502,7 +509,7 @@ zero in a linear screen.</p>
   2014–2016. A dog with little history is close to average, not extreme.</li>
   <li><b>As-at:</b> decay is applied when a value is read, at the target's day. A day's runs count only from the
   next day.</li>
-  <li><b>Ratings</b> use their own windows (Massey and least squares: 2 years, 365-day half-life; Glicko: its
+  <li><b>Ratings</b> use their own windows (Massey, least squares, PageRank and Keener: 2 years, 365-day half-life; Glicko: its
   uncertainty grows while a dog is idle). These are not tuned yet.</li>
 </ul>
 
@@ -576,8 +583,23 @@ help together (recent against long-term form) is an open question to revisit (FE
   <li><b>Comments.</b> Weak alone (best 0.003), but a clean-run speed_par adds to the all-runs speed_par. Given the speed_par,
   early trouble gets a positive weight: dogs that often meet trouble are better than their speed_par say. That is the
   "ability in traffic" idea in your primer.</li>
-  <li><b>Ratings and match-up overlap.</b> Match-up adds +0.0025 and the ratings +0.0028 over Betfair + speed_par, but
-  together only +0.0036.</li>
+  <li><b>Ratings and match-up overlap.</b> Match-up adds +0.0025 and the four rating tables +0.0032 over Betfair +
+  speed_par (gross), but together only +0.0040.</li>
+  <li><b>Ratings update (14 Dec).</b>
+    <ul>
+      <li><b>Least squares is now exact and 21 times faster</b> (7 minutes, was 2.5 hours): the same equations solved
+      to full precision by preconditioned conjugate gradients, the weekly solves run in parallel. The old solver
+      stopped at 200 iterations each week, short of convergence: its runner ratings correlate only 0.89 with the
+      exact ones. The family is a little stronger (+0.0014 over Betfair + speed_par, was +0.0012).</li>
+      <li><b>PageRank</b> (who beat whom, weekly, same pairs as Massey) scores <b>0.035 alone</b>, level with the
+      other ratings (Massey 0.034, Glicko 0.039), but only once it is measured per game. Raw, it mostly counts
+      meetings (0.0007): every meeting brings a dog rating mass, so it is reported against what its games would give
+      if results were coin flips.</li>
+      <li><b>Keener</b> does not suit this data (0.008 per game): its rating vector converges, but 1% of the dogs hold
+      63% of it, because the method assumes a balanced schedule, as in a league.</li>
+      <li>With the core 80 in, PageRank adds +0.0001: it is as good as the other ratings and mostly the same
+      information.</li>
+    </ul></li>
   <li><b>Market.</b> At 60 s the mid price holds nearly everything the rest of the market knows: back, lay, place,
   exacta and drift together add +0.0006. The dog's past market adds more (+0.0016). How fancied it was in its last
   4 races is the best of these, and a dog that drew late money in past races runs better than its price.</li>
@@ -592,15 +614,14 @@ help together (recent against long-term form) is an open question to revisit (FE
   2020 onward, with tree models that can use interactions and non-linear features.</li>
   <li>Betfair coverage in the selection years is 50–70% of races (91% by 2026). Market features are missing where
   the race was not priced.</li>
-  <li>Not built yet: PageRank / Keener ratings.</li>
   <li>Cross search: its bars (10% support, variation 0.005, +0.0003) were set before the run and are a judgement; the
   variation test is easy to pass for grade crosses, because results differ by grade for every dog, so for those the
   added-value test does the real filtering. Trainer × track was kept by hand.</li>
   <li>Open questions recorded for later (FEATURE_FRAMEWORK section 6): should grades be grouped (grade names are
   per track)? should distances be grouped? is the owner field clean, or do syndicates and name variants split and
   merge owners? do two half-lives of one measure help together?</li>
-  <li>Build times: run-rating least squares takes 2.5 h (needs speeding up), race shape 4.5 min, everything else a
-  few minutes.</li>
+  <li>Build times: least squares 7 min, PageRank / Keener 4.5 min, race shape 4.5 min, crosses 15 min, everything
+  else a few minutes. The rating windows and half-lives (2 years, 365 days) are not tuned yet.</li>
   <li><code>best6__lap_speed</code> looks driven by outliers and needs checking.</li>
 </ul>
 
@@ -608,7 +629,7 @@ help together (recent against long-term form) is an open question to revisit (FE
 <ol>
   <li>Take up the open questions when the flow reaches them: grade and distance groups before the next cross search,
   the owner check before owner features are relied on.</li>
-  <li>Speed up least squares, then add PageRank / Keener using the weekly pair matrix.</li>
+  <li>Tune the ratings' windows and half-lives; keep one or two rating features per model, as they overlap.</li>
   <li>Publish <code>features.catalog</code> as VarLab's contract for ModelLab, whose walk-forward on 2020 onward is the
   real test.</li>
 </ol>

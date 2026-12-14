@@ -185,3 +185,9 @@ To take up when the flow reaches a natural point for each (noted during the cros
 4. **Half-lives in combination:** examine several half-lives of the same variable together (e.g. NFP at 7 days
    with NFP at 365 days, recent against long-term form), beyond the current delta features and the second decay
    the cross search allows. Natural point: the stage-2 half-life search or ModelLab's assessment.
+5. **Weight by run count:** give more weight to values backed by more runs: a historic NFP of 0.5 from one run
+   looks excellent but probably is not; from 100 runs it is significant. Now: every decayed mean is shrunk toward
+   its parent or a warm-up prior with a pseudo-count of 3 runs (one run of 0.5 gives (0.5 + 3 x 0) / 4 = 0.125), and
+   counts are published (`*__run__n__*`). Open: whether k = 3 is right per measure (fit it, e.g. empirical Bayes),
+   and whether models should also see the reliability explicitly (count, standard error, mean x count
+   interactions). Natural point: the next feature-tuning pass or ModelLab's assessment (the human, 2026-12-14).

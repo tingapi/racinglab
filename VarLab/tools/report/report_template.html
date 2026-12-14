@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VarLab pilot: what the first 1,044 features tell us</title>
+<title>VarLab pilot: what the first 1,543 features tell us</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -72,13 +72,13 @@ footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
 <div class="viz-root">
 <main>
 
-<h1>VarLab pilot: what the first 1,541 features tell us</h1>
+<h1>VarLab pilot: what the first 1,543 features tell us</h1>
 <p class="lede">Greyhound race and runner features built from DBLab's GBGB results and Betfair prices, for win and
-place probability models. Report of 14 December 2026, covering pilot steps 1 to 7 and the cross and depth search. Every number is from the
+place probability models. Report of 14 December 2026, covering pilot steps 1 to 7, the cross and depth search, and the ratings update (exact least squares, PageRank and Keener). Every number is from the
 selection years 2017–2019; 2020 onward is untouched, kept for ModelLab.</p>
 
 <div class="tiles">
-  <div class="card tile"><div class="k">1,541</div><div class="l">features in 31 tables: 7 pilot steps and the cross search</div></div>
+  <div class="card tile"><div class="k">1,543</div><div class="l">features in 32 tables: 7 pilot steps, the cross search and ratings</div></div>
   <div class="card tile"><div class="k">4.07M</div><div class="l">race entries with features, 2014–2026, all as-at</div></div>
   <div class="card tile"><div class="k">0.1462</div><div class="l">Betfair mid at 60 s, alone (nats / race, benchmark)</div></div>
   <div class="card tile"><div class="k">0.1556</div><div class="l">Betfair + speed_par + core 80 + transforms: <b>+0.0094</b></div></div>
@@ -93,7 +93,7 @@ seems to miss it) and <b>race shape</b>. <b>Speed vs par, ratings, match-up, geo
 strong, but a few features from each carry the family. Today's market beyond its mid price, connections, head to
 head and race-level context add little in a linear screen. Context is there for interactions.
 <br><br><b>Cross search (14 Dec).</b> Chosen from the data, the dog's own form crossed with grade, distance, track and
-trap (up to four dimensions) is the strongest new table: it adds <b>+0.0012 net</b> even over Betfair and the core 80.
+trap (up to four dimensions) is the strongest new table: it adds <b>+0.0013 net</b> even over Betfair and the core 80.
 Trainer, owner, sire and dam add a little each, but only once the dog's own runs are taken out of them; their crosses
 with track, distance, grade or trap add nothing beyond the dog's own form.</div>
 
@@ -122,8 +122,8 @@ with track, distance, grade or trap add nothing beyond the dog's own form.</div>
 <tr><td>Bookmaker SP (reference)</td><td class="num">0.1432</td><td class="num"></td></tr>
 <tr><td>Betfair mid at 60 s</td><td class="num">0.1462</td><td class="num"></td></tr>
 <tr><td>+ speed_par base (3 speed_par features)</td><td class="num">0.1482</td><td class="num">+0.0020</td></tr>
-<tr><td>+ core 80 (data-chosen, all families)</td><td class="num">0.1538</td><td class="num">+0.0056</td></tr>
-<tr><td>+ rank and z-score of the core 80 (160)*</td><td class="num">0.1556</td><td class="num">+0.0018</td></tr>
+<tr><td>+ core 80 (data-chosen, all families)</td><td class="num">0.1539</td><td class="num">+0.0057</td></tr>
+<tr><td>+ rank and z-score of the core 80 (160)*</td><td class="num">0.1556</td><td class="num">+0.0017</td></tr>
 </table>
 <p class="sub">* Fitted on Betfair + core 80 + transforms (without the separate speed_par base; the best speed_par feature is in the core). The last two steps add 240 coefficients, about 0.0011 of optimism, so the net gain over Betfair is about
 +0.008.</p>
@@ -232,7 +232,7 @@ context crosses (<code>xs_rnr</code>), trainer, owner, sire and dam from other d
 crosses (<code>xs_ctx</code>). Each node gives the mean at each chosen half-life, its offset from the parent (how this dog
 does at this track against its overall level) and a run count: 497 features, all through the as-at harness. Their
 screen is in the family table in section 2: <b>dog × context is strong</b> (+0.0031 net over Betfair + speed_par,
-+0.0012 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
++0.0013 net over Betfair + core 80); sire and dam minor, trainer and owner on the edge of weak; context-only about
 zero in a linear screen.</p>
 
 <h2>5. How half-lives were decided</h2>
@@ -248,7 +248,7 @@ zero in a linear screen.</p>
   2014–2016. A dog with little history is close to average, not extreme.</li>
   <li><b>As-at:</b> decay is applied when a value is read, at the target's day. A day's runs count only from the
   next day.</li>
-  <li><b>Ratings</b> use their own windows (Massey and least squares: 2 years, 365-day half-life; Glicko: its
+  <li><b>Ratings</b> use their own windows (Massey, least squares, PageRank and Keener: 2 years, 365-day half-life; Glicko: its
   uncertainty grows while a dog is idle). These are not tuned yet.</li>
 </ul>
 
@@ -322,8 +322,23 @@ help together (recent against long-term form) is an open question to revisit (FE
   <li><b>Comments.</b> Weak alone (best 0.003), but a clean-run speed_par adds to the all-runs speed_par. Given the speed_par,
   early trouble gets a positive weight: dogs that often meet trouble are better than their speed_par say. That is the
   "ability in traffic" idea in your primer.</li>
-  <li><b>Ratings and match-up overlap.</b> Match-up adds +0.0025 and the ratings +0.0028 over Betfair + speed_par, but
-  together only +0.0036.</li>
+  <li><b>Ratings and match-up overlap.</b> Match-up adds +0.0025 and the four rating tables +0.0032 over Betfair +
+  speed_par (gross), but together only +0.0040.</li>
+  <li><b>Ratings update (14 Dec).</b>
+    <ul>
+      <li><b>Least squares is now exact and 21 times faster</b> (7 minutes, was 2.5 hours): the same equations solved
+      to full precision by preconditioned conjugate gradients, the weekly solves run in parallel. The old solver
+      stopped at 200 iterations each week, short of convergence: its runner ratings correlate only 0.89 with the
+      exact ones. The family is a little stronger (+0.0014 over Betfair + speed_par, was +0.0012).</li>
+      <li><b>PageRank</b> (who beat whom, weekly, same pairs as Massey) scores <b>0.035 alone</b>, level with the
+      other ratings (Massey 0.034, Glicko 0.039), but only once it is measured per game. Raw, it mostly counts
+      meetings (0.0007): every meeting brings a dog rating mass, so it is reported against what its games would give
+      if results were coin flips.</li>
+      <li><b>Keener</b> does not suit this data (0.008 per game): its rating vector converges, but 1% of the dogs hold
+      63% of it, because the method assumes a balanced schedule, as in a league.</li>
+      <li>With the core 80 in, PageRank adds +0.0001: it is as good as the other ratings and mostly the same
+      information.</li>
+    </ul></li>
   <li><b>Market.</b> At 60 s the mid price holds nearly everything the rest of the market knows: back, lay, place,
   exacta and drift together add +0.0006. The dog's past market adds more (+0.0016). How fancied it was in its last
   4 races is the best of these, and a dog that drew late money in past races runs better than its price.</li>
@@ -338,15 +353,14 @@ help together (recent against long-term form) is an open question to revisit (FE
   2020 onward, with tree models that can use interactions and non-linear features.</li>
   <li>Betfair coverage in the selection years is 50–70% of races (91% by 2026). Market features are missing where
   the race was not priced.</li>
-  <li>Not built yet: PageRank / Keener ratings.</li>
   <li>Cross search: its bars (10% support, variation 0.005, +0.0003) were set before the run and are a judgement; the
   variation test is easy to pass for grade crosses, because results differ by grade for every dog, so for those the
   added-value test does the real filtering. Trainer × track was kept by hand.</li>
   <li>Open questions recorded for later (FEATURE_FRAMEWORK section 6): should grades be grouped (grade names are
   per track)? should distances be grouped? is the owner field clean, or do syndicates and name variants split and
   merge owners? do two half-lives of one measure help together?</li>
-  <li>Build times: run-rating least squares takes 2.5 h (needs speeding up), race shape 4.5 min, everything else a
-  few minutes.</li>
+  <li>Build times: least squares 7 min, PageRank / Keener 4.5 min, race shape 4.5 min, crosses 15 min, everything
+  else a few minutes. The rating windows and half-lives (2 years, 365 days) are not tuned yet.</li>
   <li><code>best6__lap_speed</code> looks driven by outliers and needs checking.</li>
 </ul>
 
@@ -354,7 +368,7 @@ help together (recent against long-term form) is an open question to revisit (FE
 <ol>
   <li>Take up the open questions when the flow reaches them: grade and distance groups before the next cross search,
   the owner check before owner features are relied on.</li>
-  <li>Speed up least squares, then add PageRank / Keener using the weekly pair matrix.</li>
+  <li>Tune the ratings' windows and half-lives; keep one or two rating features per model, as they overlap.</li>
   <li>Publish <code>features.catalog</code> as VarLab's contract for ModelLab, whose walk-forward on 2020 onward is the
   real test.</li>
 </ol>

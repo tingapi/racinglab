@@ -2,7 +2,7 @@
 <div class="cols">
 <div class="card"><b>Strong: they keep adding even with the core 80 in</b>
 <ul>
-<li><b>Historic form</b> (+0.0039, beyond core +0.0021). Most of this comes from runner × grade, the best key for
+<li><b>Historic form</b> (+0.0039, beyond core +0.0022). Most of this comes from runner × grade, the best key for
 time and placing.</li>
 <li><b>Last runs, days since and change</b> (+0.0021 / +0.0015). Partly non-linear (layoffs, first time at a
 track), so a tree model may get more.</li>
@@ -11,16 +11,16 @@ the largest additions once the market and speed_par are in. The market does not 
 trouble fully.</li>
 <li><b>Race shape</b> (+0.0014 / +0.0012). Today's field and draw. It is not in the core, being relative to the
 field already.</li>
-<li><b>Within-race transforms</b> (+0.0010 net beyond the core).</li>
-<li><b>Crosses: dog × context</b> (+0.0031 / +0.0012), from the cross search (section 4). The dog's form against
+<li><b>Within-race transforms</b> (+0.0010 net beyond the core, on the line between strong and useful).</li>
+<li><b>Crosses: dog × context</b> (+0.0031 / +0.0013), from the cross search (section 4). The dog's form against
 grade, distance, track and trap, at the half-lives the search chose: speed_par over the last 2 runs, win rate over the
 whole career.</li>
 </ul></div>
 <div class="card"><b>Useful: strong alone, but their best few features carry the family</b>
 <ul>
-<li><b>Ratings</b> (Glicko, Massey, least squares: +0.0011 to +0.0013 each). Strongest alone after the market and
-speed_par (Glicko 0.057), but almost nothing left beyond their core members. One or two rating features are
-enough.</li>
+<li><b>Ratings</b> (Glicko, Massey, least squares, PageRank: +0.0010 to +0.0014 each). Strongest alone after the
+market and speed_par (Glicko 0.057), but they overlap: all four together add +0.0032, and almost nothing is left
+beyond their core members. One or two rating features are enough.</li>
 <li><b>Speed vs par and clean speed_par</b> (+0.0010 to +0.0019). They form the base, and most of what is left
 is in the core.</li>
 <li><b>Match-up</b> (+0.0025) and <b>runner × track geometry</b> (+0.0023). Large additions over the speed_par base,

@@ -72,3 +72,4 @@ One dated line per decision, newest last.
 - 2026-12-14: E8 builds the cross set as six tables (xs_rnr, xs_trn, xs_own, xs_sir, xs_dam, xs_ctx): mean per chosen decay, offset from the shrink parent, run count; connection keys prefixed oth_ (other dogs' runs).
 - 2026-12-14: Run-rating least squares solved exactly (normal equations + preconditioned CG) instead of lsqr capped at 200 iterations; weekly solves run in parallel worker processes.
 - 2026-12-14: PageRank and Keener (table prk) on the Massey pairs, reported per game: PageRank against its coin-flip expectation for the runner's games; Keener against relative games. Raw versions dropped (they measure meetings, not ability).
+- 2026-12-14: Fifth question to revisit added to FEATURE_FRAMEWORK section 6: weight values by the run count behind them (the human).
