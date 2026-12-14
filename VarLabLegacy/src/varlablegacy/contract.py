@@ -44,6 +44,7 @@ EXPECTED = {
         "going_raw": "VARCHAR", "going_hundredths": "INTEGER", "prize_1st": "DOUBLE",
         "prize_total_calc": "DOUBLE", "n_declared": "INTEGER", "n_ran": "INTEGER",
         "win_margin_lengths": "DOUBLE",
+        "prize_total_stated": "DOUBLE",   # VarLabLegacy: legacy total prize money (mapping/inputs.csv)
     },
     "dog": {"dog_id": "BIGINT", "sire_id": "INTEGER", "dam_id": "INTEGER", "born_month": "DATE"},
     # Exchange views (DATA_NOTES B5-B8), read only through varlablegacy.market.

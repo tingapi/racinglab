@@ -1,5 +1,21 @@
 # Status
 
+**2026-12-14: V3 steps 4-6 done (gate V3a approved; code converted), at gate V3b.**
+- Inputs renamed to DBLab names inside the code's grammar (18 names + the date column; `mapping/rename.json`): a pure
+  refactor, all 818 variables identical on the legacy month before and after (`tools/rename/`); 86 names changed.
+- MySQL adapter removed; `varlablegacy.dblab_input.DBLabReader` builds the stage-1 input from DBLab (row set, global
+  run id, grade lookup, comment lookup + token rule) with prices via `varlablegacy.market.legacy_prices`.
+- Sample month end to end from DBLab: 2019-06, 29,761 runs x 818 variables in 23 s. Against the same code fed the
+  legacy month (an input check, both from an empty state): 29,595 matched runs, median correlation 0.998; 641
+  variables >= 0.99, 770 >= 0.95, 27 < 0.9 (min / max / weight-delta variables moved by single outlier values).
+  Differences come from the sources: DBLab merges duplicate sire / dog ids and uses race-day trainers; matched pool
+  totals are DBLab's 'off' snapshot, 2.5% (win) / 5% (place) below legacy's later total (no later point in DBLab).
+- Tests: 53 pass, incl. no legacy MySQL names or MySQL / credentials code in `src/` (`tests/test_legacy_names.py`)
+  and the reader on synthetic data (`tests/test_dblab_input.py`); live `check` passes.
+
+**Next (V4):** `build-legacy` over the full history (monthly periods, state rolled forward, two price passes) into
+`outputs/varlablegacy.duckdb` (`feat.*`, catalog), as-at harness per family.
+
 **2026-12-14: V3 steps 1-3 done (inventory, mapping, coverage), at gate V3a.** Details: `docs/MAPPING.md`.
 - Inventory: the 818 UK variables all plan on the legacy input schema and read 40 input columns (38 from the DB, 2
   computed). Mapping in `mapping/inputs.csv`: 14 direct, 16 derived (date ids, grade group, run id, 12 comment

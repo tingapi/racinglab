@@ -215,8 +215,6 @@ def assemble_historic_period(batch: BatchFrame, plan, ctx, period: tuple[date, d
     carry the V173 casts (:func:`optimise_result_tables`). Order as legacy: screening, (joins: already batch columns), the variable list (``write_variable_list``: last month
     when the run ends on a month end; returned, not written, S4), the column drop, the ``t_varrecords`` merges, the
     missing columns (float32 NaN, error log). No window cut here (the caller cuts the concatenation)."""
-    from varlablegacy.legacy.plan.var_records import attach_var_records
-
     keys = screened_keys()
     if optimise_results:
         whole = optimise_result_tables(batch.to_frame(list(batch.columns)), plan, retain_empty_columns)
@@ -228,8 +226,8 @@ def assemble_historic_period(batch: BatchFrame, plan, ctx, period: tuple[date, d
     if first is not None:
         screen_first_run(df, first, keys, screened_columns(plan, keys))
     requested = [] if not model else list(info) + list(model)
-    if var_records is not None and any(x.startswith(k.VAR_RECORDS_PREFIX) for x in requested):
-        df = attach_var_records(df, ctx, period[0], period[1], requested, var_records)
+    if var_records is not None:   # VarLabLegacy: the t_varrecords merge is not copied (docs/COPY_MANIFEST.md)
+        raise NotImplementedError("t_varrecords merges are not part of VarLabLegacy")
     missing = [] if not model else sorted(set(requested).difference(df.columns))
     if missing:
         log.debug("PrepareDataFrameToReturn: missing cols requested %s", missing)

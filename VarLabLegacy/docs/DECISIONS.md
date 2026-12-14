@@ -36,3 +36,11 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   price grammar, substring metric matching), so inputs keep their grammar prefix with the DBLab field in the body
   (`ru_startingtrap` -> `ru_trap`, `ra_csr_raceid` -> `ra_race_id`, `ru_runnerweight` -> `ru_weight_kg` ...); names
   the code invented (`ru_com_*`, `ru_exc_*`) stay. 18 names renamed; 86 of the 818 variable names change.
+- 2026-12-14: V3 step 5 done: the period date column is `me_race_date` (was the MySQL `me_local_meetingdate`); the
+  MySQL adapter is removed (`adapters/db.py`; its SQL helpers moved to `tools/mapping/legacy_sql.py`), replaced by
+  the `InputReader` protocol and `varlablegacy.dblab_input.DBLabReader`; the UK update-cell mapping is identity
+  over the DBLab-fed names; the US / OZ mappings (MySQL sources) are not carried; `t_varrecords` raises.
+- 2026-12-14: As-at: the legacy engine is already day-as-at (level-1 aggregates use earlier days only; higher
+  levels include same-day rows but blank same-day raw me / ra / ru metrics), so the monthly period machinery is
+  kept and checked by the as-at harness in V4. Prices: two passes per month, 'off' prices for everything and
+  the decision lead (m060) for the current-race price variables (gate V3a 1(a)).

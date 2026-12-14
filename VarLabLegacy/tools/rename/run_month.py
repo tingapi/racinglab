@@ -35,9 +35,21 @@ def main(ym, tag):
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     ctx = RunContext(Country.UK, Sport.GreyhoundRacing, RunMode.STATIC, end, is_post_race=True)
     cfg = Config(ctx)
-    raw = pd.read_parquet(ROOT / "outputs" / "mapping" / f"month_{y}{m:02d}.parquet")
+    if tag == "dblab":   # the converted code fed from DBLab (V3 step 5b)
+        from varlablegacy import source
+        from varlablegacy.dblab_input import DBLabReader
+        con = source.connect(retries=0, log=lambda *a: None)
+        raw = DBLabReader(con).update_cell(start, end)
+        con.close()
+    else:
+        raw = pd.read_parquet(ROOT / "outputs" / "mapping" / f"month_{y}{m:02d}.parquet")
     if tag == "after":   # renamed code: the identity-mapped raw columns carry the new names too
         raw = raw.rename(columns=json.loads((ROOT / "mapping" / "rename.json").read_text(encoding="utf-8")))
+        # since step 5b the code's update-cell mapping is identity over DBLab-fed names: translate MySQL names here
+        mp = pd.read_csv(ROOT / "mapping" / "inputs.csv")
+        mp = mp[mp["class"] != "computed"]
+        raw = raw.rename(columns=dict(zip(mp.legacy_source, mp.name_in_code)))
+        raw = raw.drop(columns=[c for c in raw.columns if c not in set(mp.name_in_code) | {"meetingDate", "me_race_date"}])
     frame = assemble_update_cell_months([postprocess_update_cell_sql(raw, retain_empty_columns=False)], start, end)
     frame = rename_update_cell(frame, cfg.update_cell_mapping)
     with tempfile.TemporaryDirectory() as tmp:
@@ -45,8 +57,12 @@ def main(ym, tag):
         t0 = time.time()
         res = run_period(api.default_registry(), PlanCache(), ctx, cfg, Period(start, end, "walk", start - end), frame,
                          tuple(cfg.variable_list), state, batch_rows=True)
+    keys = [c for c in ("me_race_date_id", "ra_race_id", "ru_trap", "rn_dog_id") if c in res.batch]
     cols = [c for c in cfg.variable_list if c in res.batch]
     out = res.batch.to_frame(cols)
+    out.attrs = {}
+    out = pd.concat([res.batch.to_frame(keys).add_prefix("key_"), out], axis=1)
+    cols = [c for c in out.columns if not c.startswith("key_")]
     out.to_parquet(OUT / f"{tag}_{y}{m:02d}.parquet")
     print(f"{tag}: {len(out):,} rows x {len(cols)} of {len(cfg.variable_list)} variables in {time.time() - t0:,.0f}s")
 

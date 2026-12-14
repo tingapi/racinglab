@@ -21,7 +21,7 @@ import pandas as pd
 from dateutil.relativedelta import relativedelta
 
 from varlablegacy.legacy import constants as k
-from varlablegacy.legacy.adapters.db import DbReader, available_columns, database_name, update_cell_sql
+from varlablegacy.legacy.adapters.input_reader import InputReader
 from varlablegacy.legacy.adapters.state_store import StateStore
 from varlablegacy.legacy.context import RunContext, batch_row_columns
 from varlablegacy.legacy.grammar.types import ColumnBlock, KernelCall, Node, Schema, Stage
@@ -33,11 +33,6 @@ from varlablegacy.legacy.kernels.update_cell import (
     rename_update_cell,
 )
 from varlablegacy.legacy.runconfig import Config
-
-# PyDatabaseConnectorService.py:26: columns forced into the update-cell select when t_updatecell lacks them.
-FORCED_UPDATE_CELL_COLUMNS: tuple[str, ...] = ("ra_racenumber", "ra_gradegroup")
-UPDATE_CELL_TABLE = "t_updatecell"
-
 
 @dataclass(frozen=True)
 class Period:
@@ -67,26 +62,18 @@ def final_period(live_start: date, live_end: date, is_resulter: bool) -> Period:
 
 
 class UpdateCellSource:
-    """DB side of V036: per-month SQL pulls (legacy SQL text) -> post-process -> assemble -> rename."""
+    """Input side of V036: per-month reads (VarLabLegacy: from DBLab, ``adapters.input_reader``) -> post-process ->
+    assemble -> rename."""
 
-    def __init__(self, db: DbReader, ctx: RunContext, cfg: Config) -> None:
+    def __init__(self, db: InputReader, ctx: RunContext, cfg: Config) -> None:
         self.db, self.ctx, self.cfg = db, ctx, cfg
-        self.database = database_name(ctx.country, ctx.sport, "master")
-        self._forced: tuple[str, ...] | None = None
-
-    def forced_columns(self) -> tuple[str, ...]:
-        if self._forced is None:   # legacy asks once per connector instance; the answer is the same each time
-            have = available_columns(self.db, self.database, UPDATE_CELL_TABLE)
-            self._forced = tuple(c for c in FORCED_UPDATE_CELL_COLUMNS if c not in have)
-        return self._forced
 
     def months(self, start: date, end: date) -> pd.DataFrame:
         """``DatabaseConnectorService.GetUpdateCellData(start, end)`` + ``rename(UpdateCellColumnDictionary)``."""
         frames, m = [], start.replace(day=1)
-        forced = self.forced_columns()
         while m <= end:
             m_end = m + relativedelta(months=1) - timedelta(days=1)
-            raw = self.db.query(update_cell_sql(m, m_end, forced), self.database)
+            raw = self.db.update_cell(m, m_end)
             frames.append(postprocess_update_cell_sql(raw, retain_empty_columns=self.cfg.retain_empty_columns))
             m += relativedelta(months=1)
         return rename_update_cell(assemble_update_cell_months(frames, start, end), self.cfg.update_cell_mapping)

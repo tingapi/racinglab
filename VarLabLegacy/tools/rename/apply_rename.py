@@ -18,7 +18,7 @@ REN = {"me_local_meetingdateid": "me_race_date_id", "ra_csr_raceid": "ra_race_id
        "tn_csr_trainerid": "tn_trainer_id", "ru_awaytime": "ru_sectional", "dm_csr_damid": "dm_dam_id",
        "si_csr_sireid": "si_sire_id", "ow_csr_ownerid": "ow_owner_group_id",
        "ra_total_prizemoney": "ra_prize_total_stated", "ru_runnerweight": "ru_weight_kg", "ru_csr_runid": "ru_run_id",
-       "ru_runnerdob": "ru_dog_born_month_id"}
+       "ru_runnerdob": "ru_dog_born_month_id", "me_local_meetingdate": "me_race_date"}
 PAT = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(map(re.escape, sorted(REN, key=len, reverse=True))) + r")(?![A-Za-z0-9])")
 
 
@@ -28,8 +28,10 @@ def main():
     counts = {}
     for p in files:
         t = p.read_bytes().decode("utf-8")
-        new, n = PAT.subn(lambda m: REN[m.group(1)], t)
-        if n:
+        # idempotent: skip a match that already reads as its new name (ra_distance inside ra_distance_m)
+        new, n = PAT.subn(lambda m: m.group(1) if m.string.startswith(REN[m.group(1)], m.start()) else REN[m.group(1)], t)
+        n = sum(1 for m in PAT.finditer(t) if not t.startswith(REN[m.group(1)], m.start()))
+        if new != t:
             with open(p, "w", encoding="utf-8", newline="") as fh:
                 fh.write(new)
             counts[str(p.relative_to(PKG))] = n

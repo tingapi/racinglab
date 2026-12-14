@@ -98,7 +98,7 @@ A run without a comment gets 0 flags, as in legacy.
    - **(b):** inputs renamed in the code, but the 226 output names mapped back to their legacy names when written, so
      they match the names the trading model knows.
 
-## 6. Then (V3 steps 5-6, after the gate)
+## 6. Done in V3 steps 5-6 (see docs/DECISIONS.md, docs/STATUS.md)
 
 - A DBLab reader builds the stage-1 frame by SQL from `model.run` / `model.race`, plus `varlablegacy.market` for
   prices, under the row set of section 2.
@@ -107,3 +107,13 @@ A run without a comment gets 0 flags, as in legacy.
 - **As-at:** the runner is fed day by day. The variables for day D come from the state of earlier days plus day D's
   rows with their results blanked, and day D's results are rolled into the state after. How the monthly period
   machinery reads same-period rows is checked first; any same-day read is moved to the day boundary.
+
+## 7. Known source differences (found in the V3b input check, 2019-06)
+
+- **Matched pools:** legacy's win / place matched totals equal no DBLab snapshot; the closest is `off`, where DBLab is
+  about 2.5% (win) and 5% (place) lower: legacy read the total later, after the off. DBLab has no later point, so
+  `off` is used. Prices (back / lay, volumes) equal DBLab's `off` on 99.4-99.6% of runs.
+- **Ids:** DBLab merges duplicate dogIds, sire and dam ids (D1, D3), splits trainers by race day (S6) and owners into
+  finer groups; sire / owner / trainer aggregates differ accordingly (lowest agreement in the `hs_`, `ho_`, `ht_`
+  families).
+- **Rows:** DBLab has about 0.6% more race runs than legacy (2019-06: 166).

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from varlablegacy.legacy import constants as k
-from varlablegacy.legacy.adapters.db import DbReader
+from varlablegacy.legacy.adapters.input_reader import InputReader as DbReader
 from varlablegacy.legacy.adapters.state_store import PriorState
 from varlablegacy.legacy.context import RunContext
 from varlablegacy.legacy.families.base import apply_batch_rows

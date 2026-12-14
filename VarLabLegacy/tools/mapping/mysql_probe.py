@@ -2,7 +2,7 @@
 
 Never imported by `src/`. Credentials are read from E:\\Claude\\Creds\\local_db.json in memory only and never printed
 or logged. Every session runs SET SESSION TRANSACTION READ ONLY, and only single SELECT / SHOW statements are sent
-(the legacy guard, `varlablegacy.legacy.adapters.db.check_read_only`). Results go to outputs/mapping/ (not in git).
+(the legacy guard, `legacy_sql.check_read_only`). Results go to outputs/mapping/ (not in git).
 
     python tools/mapping/mysql_probe.py schema              # columns of t_meeting / t_race / t_run / t_updatecell
     python tools/mapping/mysql_probe.py month 2019-06       # one month through the legacy update-cell SQL
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from varlablegacy.legacy.adapters.db import check_read_only, database_name, update_cell_sql
+from legacy_sql import check_read_only, database_name, update_cell_sql
 from varlablegacy.legacy.context import Country, Sport
 
 CREDS = Path(r"E:\Claude\Creds\local_db.json")

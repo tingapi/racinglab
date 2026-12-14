@@ -139,3 +139,43 @@ def coverage(con, table):
                round(100.0 * count(bf_place_back0) / count(*), 1) AS pct_bf_place,
                round(100.0 * count(bd_win_back0) / count(*), 1) AS pct_bd_win
         FROM {table} GROUP BY 1 ORDER BY 1""").fetchall()
+
+
+# --- VarLabLegacy: the legacy update-cell price inputs (docs/MAPPING.md, gate V3a option 1(a)) ------------------------
+LEGACY_PRICE_COLUMNS = {   # code name -> (market, column); BF only (legacy's 'one' exchange)
+    "ra_exc_one_inc_liv_win_pool": ("WIN", "matched"),
+    "ra_exc_one_inc_liv_pla_pool": ("PLACE", "matched"),
+    "ru_exc_one_inc_liv_win_bac_pri_0": ("WIN", "back0"),
+    "ru_exc_one_inc_liv_win_lay_pri_0": ("WIN", "lay0"),
+    "ru_exc_one_inc_liv_win_bac_vol_0": ("WIN", "back0_vol"),
+    "ru_exc_one_inc_liv_win_lay_vol_0": ("WIN", "lay0_vol"),
+    "ru_exc_one_inc_liv_pla_bac_pri_0": ("PLACE", "back0"),
+    "ru_exc_one_inc_liv_pla_lay_pri_0": ("PLACE", "lay0"),
+}
+
+
+def legacy_prices(con, start, end, lead_s=None):
+    """One row per (race_id, dog_id) of races dated start..end with the legacy price inputs (LEGACY_PRICE_COLUMNS).
+
+    lead_s=None: the 'off' point, as legacy used. Off prices are known only after the race, so they may serve only as
+    PAST-race data (rule 1): the caller uses them for aggregates over earlier days, never for a race's own features.
+    lead_s=L: each race's own snapshot exactly at decision lead L (rule 2), usable for its own features.
+    Missing points stay NULL (DATA_NOTES B7)."""
+    if lead_s is None:
+        point, cond = "off", "point = 'off'"
+    else:
+        point, cond = point_at(lead_s), current_filter(lead_s) + f" AND point = '{point_at(lead_s)}'"
+    sel = ",\n".join(
+        f"  max(CASE WHEN p.market = '{mk}' THEN p.{col} END) AS {name}" for name, (mk, col) in
+        LEGACY_PRICE_COLUMNS.items() if col != "matched")
+    return con.execute(f"""
+        WITH p AS (SELECT * FROM src.model.bf_price WHERE exchange = 'BF' AND race_date BETWEEN ? AND ? AND {cond}),
+             m AS (SELECT race_id,
+                          max(CASE WHEN market = 'WIN' THEN matched END) AS ra_exc_one_inc_liv_win_pool,
+                          max(CASE WHEN market = 'PLACE' THEN matched END) AS ra_exc_one_inc_liv_pla_pool
+                   FROM src.model.bf_market WHERE exchange = 'BF' AND race_date BETWEEN ? AND ? AND {cond}
+                   GROUP BY race_id)
+        SELECT p.race_id, p.dog_id, any_value(m.ra_exc_one_inc_liv_win_pool) AS ra_exc_one_inc_liv_win_pool,
+               any_value(m.ra_exc_one_inc_liv_pla_pool) AS ra_exc_one_inc_liv_pla_pool,
+{sel}
+        FROM p LEFT JOIN m USING (race_id) GROUP BY p.race_id, p.dog_id""", [start, end] * 2).df()

@@ -34,7 +34,7 @@ import pandas as pd
 from dateutil.relativedelta import relativedelta
 
 from varlablegacy.legacy import constants as k
-from varlablegacy.legacy.adapters.db import DbReader
+from varlablegacy.legacy.adapters.input_reader import InputReader as DbReader
 from varlablegacy.legacy.adapters.state_store import PriorState, StateNotAvailable, StateStore
 from varlablegacy.legacy.context import RunContext, price_columns
 from varlablegacy.legacy.families.base import (

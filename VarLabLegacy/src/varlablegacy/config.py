@@ -26,3 +26,6 @@ BF_POINTS = {"m120": 120, "m105": 105, "m090": 90, "m075": 75, "m060": 60,
 # When DBLab holds the write lock (its 06:00 update), retry this many times, this many seconds apart
 ATTACH_RETRIES = 3
 ATTACH_RETRY_SECONDS = 20
+
+# Mapping files (legacy -> DBLab, V3): grade groups, comment flags, comment tokens (docs/MAPPING.md)
+MAPPING_DIR = Path(os.environ.get("VLL_MAPPING_DIR", PROJECT_DIR / "mapping"))

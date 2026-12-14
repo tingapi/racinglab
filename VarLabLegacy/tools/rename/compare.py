@@ -13,6 +13,7 @@ ren = json.loads((ROOT / "mapping" / "rename.json").read_text(encoding="utf-8"))
 pat = re.compile(r"(?<![A-Za-z0-9])(" + "|".join(map(re.escape, sorted(ren, key=len, reverse=True))) + r")(?![A-Za-z0-9])")
 b = pd.read_parquet(ROOT / f"outputs/rename_check/before_{ym}.parquet")
 a = pd.read_parquet(ROOT / f"outputs/rename_check/after_{ym}.parquet")
+a = a[[c for c in a.columns if not c.startswith("key_")]]
 b.columns = [pat.sub(lambda m: ren[m.group(1)], c) for c in b.columns]
 print(f"columns before {b.shape[1]}, after {a.shape[1]}; renamed names differ from legacy: "
       f"{sum(c not in set(pd.read_parquet(ROOT / f'outputs/rename_check/before_{ym}.parquet').columns) for c in b.columns)}")
