@@ -7,6 +7,8 @@ dependencies = ["duckdb>=2.0", "pyarrow", "numpy", "pandas", "numba", "scipy", "
 
 [project.optional-dependencies]
 test = ["pytest"]
+# V3 field mapping only (tools/mapping/, read-only); never imported by src/
+mapping = ["mysql-connector-python"]
 
 [build-system]
 requires = ["setuptools>=69"]

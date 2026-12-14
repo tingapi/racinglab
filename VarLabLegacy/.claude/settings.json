@@ -26,7 +26,12 @@
       "Bash(*VariableFilter*)",
       "Bash(*Github/csrm*)",
       "Bash(*Github\\csrm*)",
-      "Bash(*woofwoof*)"
+      "Bash(*woofwoof*)",
+      "Read(//E:/Claude/Creds/**)",
+      "Read(//e/Claude/Creds/**)",
+      "Bash(mysql *)",
+      "Bash(*Claude/Creds*)",
+      "Bash(*Claude\\Creds*)"
     ]
   }
 }

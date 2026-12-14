@@ -1,5 +1,14 @@
 # Status
 
+**2026-12-14: V3 steps 1-3 done (inventory, mapping, coverage), at gate V3a.** Details: `docs/MAPPING.md`.
+- Inventory: the 818 UK variables all plan on the legacy input schema and read 40 input columns (38 from the DB, 2
+  computed). Mapping in `mapping/inputs.csv`: 14 direct, 16 derived (date ids, grade group, run id, 12 comment
+  flags), 8 exchange; every legacy row of 2019-06 matched a DBLab run; direct values equal 100%.
+- Coverage: all 818 computable from DBLab; none unavailable.
+- Open at the gate: exchange point (legacy = `off`), comment-flag method, variable names (226 change with the inputs).
+- Tools (read-only): `tools/mapping/mysql_probe.py`, `inventory.py`, `match.py`, `comment_flags.py`,
+  `write_inputs_csv.py`; their data in `outputs/mapping/` (not in git).
+
 **2026-12-14: V2 done, at gate V2.**
 - Legacy variable code copied from Cyber `ccc6c99` into `src/varlablegacy/legacy/` per `docs/COPY_MANIFEST.md`
   (68 kept, 3 partial, 5 dropped; `legacy/PROVENANCE.md`).

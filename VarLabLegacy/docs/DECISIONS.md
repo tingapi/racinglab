@@ -25,3 +25,10 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   the output archive and `t_varrecords` path), 5 dropped; nothing outside `src/newcalc` (plan, docs, tests,
   goldens, tools). Environment-variable names (`NEWCALC_*`) and metadata labels kept. Provenance and sha256 per
   file in `src/varlablegacy/legacy/PROVENANCE.md`.
+- 2026-12-14: Gate V3a approved (the human), recommended options (docs/MAPPING.md section 5): exchange inputs =
+  `off` for past races, the decision lead (m060) for the current race; comment flags = legacy comment lookup
+  (`mapping/comment_flags.parquet`) + token rule for unseen comments (`mapping/comment_tokens.csv`); variable
+  names follow the DBLab input names (226 of 818 change). Grade groups: legacy lookup (`mapping/grade_groups.csv`).
+  Creds / `mysql` deny rules restored in `.claude/settings.json` (mapping exception closed).
+- 2026-12-14: Legacy grade groups and comment flags are kept for now; whether to move to optimised versions is
+  an open question (docs/QUESTIONS.md Q1, Q2) (the human).
