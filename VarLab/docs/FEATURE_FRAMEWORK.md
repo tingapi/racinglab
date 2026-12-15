@@ -191,3 +191,10 @@ To take up when the flow reaches a natural point for each (noted during the cros
    counts are published (`*__run__n__*`). Open: whether k = 3 is right per measure (fit it, e.g. empirical Bayes),
    and whether models should also see the reliability explicitly (count, standard error, mean x count
    interactions). Natural point: the next feature-tuning pass or ModelLab's assessment (the human, 2026-12-14).
+6. **DBLab's track-geometry change:** on 2026-12-14 VarLab's geometry build (`varlab.geometry`, run by
+   `build-speed-par`) failed against DBLab build 36: DBLab's published track geometry no longer has a `hare`
+   column. Find out why (an intended DBLab contract change, a renamed or moved column, or a defect), and the
+   impact: `geo.*` still holds the last good build, so features are unchanged for now, but the next geometry
+   rebuild fails; the hare side feeds `geo.race` and the `rnr_hare` features (`geo_rnr`), and the track
+   geometry feeds lap and early-split measures. Check DBLab's `model.contract` and `DATA_NOTES.md`, then fix
+   VarLab's side (never DBLab's). Natural point: before the next geometry rebuild (the human, 2026-12-14).

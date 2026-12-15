@@ -15,8 +15,30 @@ a speed_par never changes when later data arrives (tested): the harness can use 
   lap_speed    lap_m / late_s (m/s over the last lap: comparable across distances and tracks)
   early_speed  x_early_m / cap_early_s (m/s from the traps to the first pass of the line)
 Trials get speed_par from race pars and that day's race allowance (`allowance_known` false when there was none).
+
+Version 2 (2026-12-14, docs/COMMENTS_COMPARISON.html, tools/speed_v2): two ingredients that made VariableFilter's
+figure better, written here as VarLab's own code.
+  clean_run       the run says something about ability: took part, timed, |ln(time / par)| < ln 1.12, and not
+                  hand-timed, hand-slipped, eased, stopped, lame or fell (meas.cmt, when built first)
+  allowance_proj  the day allowance judged from the runners' incoming ratings instead of the race medians:
+                    R_j = runner j's 30-day decayed mean of clean version-1 figures before the day (>= 1.5 runs)
+                    x_j = t_j R_j / (100 par_j) - 1, the allowance j's time implies given its rating
+                    allowance_proj_i = (sum of x_j over the OTHER rated clean race runs at the venue that day
+                                        + K allowance_i) / (n_others + K)
+  speed_par       100 x par x (1 + allowance_proj) / cap_time_s, clean runs only (NULL otherwise)
+  late_speed_par  as before with allowance_proj, clean runs only
+  speed_par_v1    the version-1 figure (reference only; no feature reads it)
+As-at: allowance_proj uses ratings from earlier days and results of day D only, so speed_par is still known from
+the next day and never changes when later data arrives.
 """
+import numpy as np
+import pyarrow as pa
+from numba import njit
+
 PAR_DAYS, PAR_MIN, PAR_MIN_ALL, GRADE_MIN = 365, 20, 5, 20
+CLEAN_BAND = float(np.log(1.12))
+PROJ_K = 12.0                    # shrinkage of the projection allowance towards the race-median allowance (runs)
+RATING_HL, RATING_MIN = 30.0, 1.5
 
 SQL = """
 CREATE OR REPLACE TABLE {table} AS
@@ -76,10 +98,102 @@ ORDER BY g.event_seq, g.start_pos, g.runner_id
 """
 
 
-def build(con, runs="meas.run", events="canon.event", table="meas.speed_par", log=print):
+@njit(cache=True)
+def _prev_days_kernel(dog, day, x, lam):
+    n = len(x)
+    mean = np.full(n, np.nan)
+    cnt = np.zeros(n)
+    i = 0
+    while i < n:
+        S = 0.0
+        W = 0.0
+        last = day[i]
+        g = dog[i]
+        while i < n and dog[i] == g:
+            j = i
+            while j < n and dog[j] == g and day[j] == day[i]:
+                j += 1                                     # rows i..j-1: one day of this dog
+            f = np.exp(-lam * (day[i] - last))
+            S *= f
+            W *= f
+            last = day[i]
+            for k in range(i, j):
+                cnt[k] = W
+                if W > 0:
+                    mean[k] = S / W
+            for k in range(i, j):
+                if np.isfinite(x[k]):
+                    S += x[k]
+                    W += 1.0
+            i = j
+    return mean, cnt
+
+
+def _prev_days_mean(dog, day, x, hl):
+    """Decayed mean of x over each row's EARLIER days of the same dog, and the effective count at the row's day.
+    Rows sorted by (dog, day); NaN x carries no weight. Carried forward day by day (exact at any career length)."""
+    return _prev_days_kernel(np.asarray(dog, np.int64), np.asarray(day, np.int64), np.asarray(x, np.float64),
+                             np.log(2) / hl)
+
+
+def _version2(con, table, cmt, log):
+    """Adds clean_run, allowance_proj and speed_par_v1; speed_par / late_speed_par become version 2."""
+    try:
+        con.execute(f"SELECT 1 FROM {cmt} LIMIT 0")
+        has_cmt = True
+    except Exception:          # duckdb.CatalogException: comments not built (or no comments capability)
+        has_cmt = False
+    flag = ("coalesce(c.hand_timed, FALSE) OR coalesce(c.handslip, FALSE) OR coalesce(c.unhealthy, FALSE)"
+            if has_cmt else "FALSE")
+    join = f"LEFT JOIN {cmt} c USING (race_id, runner_id)" if has_cmt else ""
+    d = con.execute(f"""
+        SELECT s.race_id, s.runner_id, s.runner_id AS dog, (s.race_date - DATE '2000-01-01')::BIGINT AS day,
+               s.race_kind = 'race' AS is_race, s.venue_id, s.par_s, coalesce(s.allowance, 0.0) AS allowance,
+               s.cap_time_s, s.entry_status IN ('ran', 'dnf', 'disqualified') AS took, {flag} AS unclean
+        FROM {table} s {join}
+        ORDER BY s.runner_id, day, s.race_id""").fetchnumpy()
+    f = {k: (v.filled(np.nan) if np.ma.isMaskedArray(v) and v.dtype.kind == "f" else
+             v.filled(False) if np.ma.isMaskedArray(v) and v.dtype.kind == "b" else
+             v.filled(-1) if np.ma.isMaskedArray(v) else np.asarray(v)) for k, v in d.items()}
+    t, P, a = f["cap_time_s"].astype(float), f["par_s"].astype(float), f["allowance"].astype(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        base = 100 * P * (1 + a) / t
+        r = np.log(t / P)
+    clean = f["took"].astype(bool) & np.isfinite(base) & (np.abs(r) < CLEAN_BAND) & ~f["unclean"].astype(bool)
+    R, w = _prev_days_mean(f["dog"], f["day"], np.where(clean, base, np.nan), RATING_HL)
+    R = np.where(w >= RATING_MIN, R, np.nan)
+    with np.errstate(invalid="ignore"):
+        x = t * R / (100 * P) - 1
+    use = clean & np.isfinite(x) & f["is_race"].astype(bool)
+    _, key = np.unique(np.stack([f["venue_id"].astype(np.int64), f["day"].astype(np.int64)]), axis=1,
+                       return_inverse=True)
+    key = key.ravel()
+    xs = np.where(use, x, 0.0)
+    S = np.bincount(key, weights=xs)[key] - xs                     # the other runners at the venue that day
+    N = np.bincount(key, weights=use.astype(float))[key] - use
+    a2 = (S + PROJ_K * a) / (N + PROJ_K)
+    p = pa.table({"race_id": f["race_id"], "runner_id": f["runner_id"], "allowance_proj": a2, "clean_run": clean})
+    con.register("_v2", p)
+    con.execute(f"""
+        CREATE OR REPLACE TABLE {table} AS
+        SELECT t.* REPLACE (
+                   CASE WHEN v.clean_run THEN 100 * t.par_s * (1 + v.allowance_proj) / t.cap_time_s END AS speed_par,
+                   CASE WHEN v.clean_run THEN 100 * t.par_late_s * (1 + v.allowance_proj) / t.late_s END
+                       AS late_speed_par),
+               t.speed_par AS speed_par_v1, v.allowance_proj, coalesce(v.clean_run, FALSE) AS clean_run
+        FROM {table} t LEFT JOIN _v2 v USING (race_id, runner_id)
+        ORDER BY t.event_seq, t.start_pos, t.runner_id""")
+    con.unregister("_v2")
+    log(f"{table}: version 2: clean runs {clean.mean():.1%}{'' if has_cmt else ' (no comments: time band only)'}; "
+        f"rated clean race runs {use.mean():.1%}")
+
+
+def build(con, runs="meas.run", events="canon.event", table="meas.speed_par", cmt="meas.cmt", log=print):
+    """meas.speed_par. Build meas.cmt (varlab.comments.build) first so the clean-run rule can read the comments."""
     con.execute("CREATE SCHEMA IF NOT EXISTS " + table.split(".")[0])
     con.execute(SQL.format(table=table, runs=runs, events=events, days=PAR_DAYS, pmin=PAR_MIN,
                            pmin_all=PAR_MIN_ALL, gmin=GRADE_MIN))
+    _version2(con, table, cmt, log)
     n = con.execute(f"SELECT count(*), count(speed_par), count(early_speed_par), count(lap_speed), "
                     f"count(*) FILTER (WHERE allowance_known) FROM {table}").fetchone()
     log(f"{table}: {n[0]:,} runs; speed_par {n[1]:,}, early_speed_par {n[2]:,}, lap_speed {n[3]:,}, allowance known {n[4]:,}")

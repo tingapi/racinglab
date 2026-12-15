@@ -49,6 +49,18 @@ MAX_ROUNDS, STOP = 4000, 100
 # ---------------------------------------------------------------- the panel
 SPF = ("rnr__speed_par__mean__hl30d", "rnr__speed_par__mean__hl120d", "rnr__speed_par__mean__hl2r",
        "best6__speed_par", "lst1__speed_par")
+EXTRA = ("spv_feat", "net_feat")   # cmp tables of speed variants (tools/speed_v2): sets SPV_<v> = v_<v>__* + race-centred
+
+
+def _extra(con):
+    have = {r[0] for r in con.execute("SELECT table_name FROM duckdb_tables() WHERE schema_name = 'cmp'").fetchall()}
+    cols = {}
+    for t in EXTRA:
+        if t in have:
+            cols[t] = [r[0] for r in con.execute(f"DESCRIBE cmp.{t}").fetchall() if r[0].startswith("v_")]
+    return cols
+
+
 def sets(con):
     cat = con.execute("SELECT name, tbl FROM feat.catalog WHERE capabilities LIKE '%comments%' AND tbl <> 'trf' "
                       "ORDER BY tbl, name").fetchall()
@@ -66,7 +78,12 @@ def sets(con):
         tbl_of[n] = con.execute("SELECT tbl FROM feat.catalog WHERE name = ?", [n]).fetchone()[0]
     net = [c for c in vf if c.startswith(("cm_fig_net", "cm_lost", "cm_netgap", "cm_best5_fignet", "cm_last_fig_net",
                                           "cm_last_lost"))]
-    return {"VFNET": net, "VFRATE": [c for c in vf if c not in net],
+    spv = {}
+    for cols in _extra(con).values():
+        for c in cols:
+            spv.setdefault("SPV_" + c[2:].split("__")[0], []).append(c)
+    spv = {k: v + [c + "_rc" for c in v] for k, v in spv.items()}
+    return {**spv, "VFNET": net, "VFRATE": [c for c in vf if c not in net],
             "SPB": list(report.SPEED_PAR_BASE), "SPF": spf + [n + "_rc" for n in spf], "BEY": bey, "VL": vl, "VF": vf, "VFALL": cm}, tbl_of
 
 
@@ -76,7 +93,9 @@ def build_panel():
     feats = S["SPB"] + list(SPF) + S["VL"]
     tbls = sorted(set(tbl_of[c] for c in feats))
     joins = " ".join(f"LEFT JOIN feat.{t} USING (race_id, runner_id)" for t in tbls)
-    cols = ", ".join(f'"{c}"' for c in feats + S["VFALL"])
+    extra = _extra(con)
+    xcols = [c for t in extra.values() for c in t]
+    cols = ", ".join(f'"{c}"' for c in feats + S["VFALL"] + xcols)
     d = con.execute(f"""
         WITH r AS (SELECT race_id FROM canon.event e
                    WHERE race_date BETWEEN DATE '2017-01-01' AND DATE '2019-12-31' AND race_kind = 'race'
@@ -90,23 +109,25 @@ def build_panel():
                ln(2 / (mk.bf_win_back0 + mk.bf_win_lay0)) AS bf, {cols}
         FROM canon.event e JOIN r USING (race_id) {joins}
              LEFT JOIN cmp.vf_cmt USING (race_id, runner_id)
+             {" ".join(f"LEFT JOIN cmp.{t} USING (race_id, runner_id)" for t in extra)}
              LEFT JOIN canon.market_m060 mk USING (race_id, runner_id)
         WHERE e.entry_status IN ('ran', 'dnf', 'disqualified') ORDER BY e.race_id, e.runner_id""").fetchnumpy()
     feats = list(dict.fromkeys(feats))
-    names = ["bf"] + feats + S["VFALL"]
+    names = ["bf"] + feats + S["VFALL"] + xcols
     X = np.column_stack([np.asarray(d[c].filled(np.nan) if np.ma.isMaskedArray(d[c]) else d[c], np.float32)
                          for c in names])
     race = np.asarray(d["race_id"])
     st = _starts(race)
     sizes = np.diff(np.append(st, len(race)))
     rc = []
-    for n in SPF:                                   # race-centred copies: value minus the race mean of known values
+    rcs = list(SPF) + xcols
+    for n in rcs:                                   # race-centred copies: value minus the race mean of known values
         v = X[:, names.index(n)].astype(np.float64)
         ok = ~np.isnan(v)
         mu = np.add.reduceat(np.where(ok, v, 0), st) / np.maximum(np.add.reduceat(ok.astype(float), st), 1)
         rc.append((v - np.repeat(mu, sizes)).astype(np.float32))
     X = np.column_stack([X] + rc)
-    names += [n + "_rc" for n in SPF]
+    names += [n + "_rc" for n in rcs]
     np.savez(PANEL, X=X, names=np.array(names), race=np.asarray(d["race_id"]), year=np.asarray(d["year"]),
              won=np.asarray(d["won"], np.float64), sets=json.dumps(S))
     print(f"panel: {X.shape[0]:,} rows, {len(np.unique(d['race_id'])):,} races, {X.shape[1]} columns; "

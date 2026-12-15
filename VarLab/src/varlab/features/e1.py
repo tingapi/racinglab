@@ -21,15 +21,17 @@ SHRINK_K = 3.0
 # Priors: race means of the warm-up years 2014-2016 (meas.run, build 32), fixed so they hold no later information.
 PRIORS = {"run": 1.0, "nfp": 0.0, "win": 0.171, "top3": 0.510, "time_rel": 1.0, "early_rel": 0.9996,
           "late_rel": 1.0003, "pos_gain": -0.0616, "behind_s": 0.328, "slow": 0.0714, "trial_nfp": 0.0,
-          # E2 (meas.speed_par, build 33): speed_par 100 = par
-          "speed_par": 100.087, "early_speed_par": 100.055, "late_speed_par": 100.039, "lap_speed": 16.544, "early_speed": 13.455,
-          "allowance": 0.0006, "speed_par_trl": 100.087, "speed_par_any": 100.087,
+          # E2 (meas.speed_par, build 33; speed_par values from version 2, 2026-12-14): speed_par 100 = par
+          "speed_par": 100.051, "early_speed_par": 100.055, "late_speed_par": 100.035, "lap_speed": 16.544, "early_speed": 13.455,
+          "allowance": 0.0006, "speed_par_trl": 100.051, "speed_par_any": 100.051,
           # E3 (meas.feat, build 33): comment measures and comment-qualified speed vs par
           "tr_any": 0.500, "tr_early": 0.4045, "tr_late": 0.2043, "tr_severe": 0.1415, "break_slow": 0.1714,
           "break_quick": 0.0751, "early_pace": 0.1487, "led_early": 0.1791, "line_rails": 0.1318,
           "line_middle": 0.2011, "line_wide": 0.1581, "fin_strong": 0.1162, "fin_weak": 0.0028, "clear_run": 0.0607,
-          "line_pos": 1.0865, "speed_par_clean": 100.523, "speed_par_cleanrace": 100.531, "speed_par_traffic": 99.667,
-          "nfp_clean": 0.130, "nfp_traffic": -0.129}
+          "line_pos": 1.0865, "speed_par_clean": 100.451, "speed_par_cleanrace": 100.199, "speed_par_traffic": 99.661,
+          "nfp_clean": 0.130, "nfp_traffic": -0.129,
+          # trouble-corrected speed (varlab.trouble; speed_par version 2, 2026-12-14)
+          "speed_par_net_any": 100.419, "trouble_lost": 0.370}
 
 # Trial -> race speed_par offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
 # years 2014-2016, by trial field size (1, 2, 3+). Early speed_par showed no offset.
@@ -37,6 +39,8 @@ TRIAL_SPEED_PAR_OFFSET = {1: -0.405, 2: -0.35, 3: -0.24}
 # Hand-slipped solo trials (comment "(Handslip)", E3) are left out: no traps, no away time, about 2 points slower.
 _TRL_ADJ = ("CASE WHEN coalesce(handslip, FALSE) THEN NULL ELSE speed_par + CASE least(n_took_part, 3) " +
             " ".join(f"WHEN {k} THEN {v}" for k, v in TRIAL_SPEED_PAR_OFFSET.items()) + " END END")
+_TRL_ADJ_NET = _TRL_ADJ.replace("ELSE speed_par +", "ELSE speed_par_net +")
+assert _TRL_ADJ_NET != _TRL_ADJ
 # E3 comment measures (varlab.comments, meas.feat): booleans as 0 / 1, NULL when the run has no comment
 COMMENT_MEASURES = ("tr_any", "tr_early", "tr_late", "tr_severe", "break_slow", "break_quick", "early_pace",
                     "led_early", "line_rails", "line_middle", "line_wide", "fin_strong", "fin_weak", "clear_run")
@@ -71,6 +75,9 @@ MEASURES = {
     "speed_par_traffic": ("speed_par_traffic", ("comments",)),  # speed_par when the runner met trouble
     "nfp_clean": ("nfp_clean", ("comments",)),
     "nfp_traffic": ("nfp_traffic", ("comments",)),
+    # trouble-corrected speed (varlab.trouble, 2026-12-14): races and trials (trials with the trial offset)
+    "speed_par_net_any": (f"CASE WHEN race_kind = 'race' THEN speed_par_net ELSE {_TRL_ADJ_NET} END", ("comments",)),
+    "trouble_lost": ("trouble_lost", ("comments",)),           # speed_par points lost to trouble in the run
 }
 
 
@@ -175,6 +182,9 @@ GROUPS = [
           decays=("hl120d", "hl365d", "all", "hl4r"), counts=False, chunks=8,
           gaps=tuple(("rnr", a, b, d) for a, b in (("speed_par_clean", "speed_par_traffic"), ("nfp_clean", "nfp_traffic"))
                      for d in ("hl120d", "hl365d", "all", "hl4r"))),
+    Group("net_speed_par", "speed", RNR, "TRUE", keys=(Key("rnr_net", (RNR,)),),
+          measures=("run", "speed_par_net_any", "trouble_lost"), decays=("hl30d", "hl120d", "hl365d", "hl4r"),
+          counts=False),
     Group("ctx_allow", "context", TRK, RACE, keys=(Key("trk", (TRK,)),), measures=("run", "allowance"),
           decays=("hl14d", "hl30d", "hl365d"), counts=False),
 ]

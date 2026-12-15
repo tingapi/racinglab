@@ -79,7 +79,7 @@ def test_qualified_speed_par():
     con.executemany("INSERT INTO ev VALUES (?, ?, ?)", [
         (1, 11, "QAw,Rls"), (1, 12, "Crd1"), (1, 14, "Mid,(HT)"), (2, 21, "Rls"), (2, 22, "Wide")])
     comments.build(con, events="ev", log=lambda *a: None)
-    comments.combine(con, speed_par="speed_par", log=lambda *a: None)
+    comments.combine(con, speed_par="speed_par", events="ev", trouble_costs=False, log=lambda *a: None)
     r = {x[0]: x[1:] for x in con.execute(
         "SELECT runner_id, speed_par_clean, speed_par_cleanrace, speed_par_traffic, nfp_clean FROM meas.feat").fetchall()}
     assert r[11] == (101.0, None, None, 0.5)       # clean run, but a race with trouble

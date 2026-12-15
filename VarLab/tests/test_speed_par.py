@@ -98,27 +98,54 @@ def test_speed_par_never_change_when_later_days_arrive(monkeypatch):
 
 
 def test_live_speed_par_never_change_when_later_days_arrive():
-    """Integration: rebuild meas.speed_par for one track on data cut at 2018-07-01 and compare with the full build."""
+    """Integration: rebuild meas.speed_par (version 2, all venues: ratings follow dogs between tracks) on data cut at
+    2018-07-01 and compare with the full build."""
     if not config.VARLAB_DB.exists():
         pytest.skip("not built")
+    con = duckdb.connect()
     try:
-        con = duckdb.connect(str(config.VARLAB_DB), read_only=True)
+        con.execute(f"ATTACH '{config.VARLAB_DB.as_posix()}' AS v (READ_ONLY)")
     except duckdb.Error as e:
         pytest.skip(str(e))
     try:
-        if con.execute("SELECT count(*) FROM duckdb_tables() WHERE schema_name = 'meas' AND table_name = 'speed_par'"
-                       ).fetchone()[0] == 0:
-            pytest.skip("meas.speed_par not built yet (build-speed-par)")
-        con.execute("""CREATE TEMP TABLE ev AS SELECT * FROM canon.event
-                       WHERE venue_id = 19 AND race_date < DATE '2018-07-01'""")
-        con.execute("CREATE TEMP TABLE r AS SELECT * FROM meas.run WHERE venue_id = 19 AND race_date < DATE '2018-07-01'")
-        sql = speed_par.SQL.format(table="f", runs="r", events="ev", days=speed_par.PAR_DAYS, pmin=speed_par.PAR_MIN,
-                                 pmin_all=speed_par.PAR_MIN_ALL, gmin=speed_par.GRADE_MIN)
-        con.execute(sql.replace("CREATE OR REPLACE TABLE f AS", "CREATE TEMP TABLE f AS"))
-        diff = con.execute("""SELECT count(*) FROM (
-            SELECT race_id, runner_id, par_s, grade_adj, allowance, speed_par, early_speed_par, late_speed_par FROM f
-            EXCEPT SELECT race_id, runner_id, par_s, grade_adj, allowance, speed_par, early_speed_par, late_speed_par FROM meas.speed_par
-            WHERE venue_id = 19 AND race_date < DATE '2018-07-01')""").fetchone()[0]
+        if con.execute("SELECT count(*) FROM duckdb_columns() WHERE database_name = 'v' AND schema_name = 'meas' "
+                       "AND table_name = 'speed_par' AND column_name = 'allowance_proj'").fetchone()[0] == 0:
+            pytest.skip("meas.speed_par version 2 not built yet (build-speed-par)")
+        con.execute("USE v")                                   # geo.race in speed_par.SQL resolves in the store
+        con.execute("CREATE TABLE memory.main.ev AS SELECT * FROM canon.event WHERE race_date < DATE '2018-07-01'")
+        con.execute("CREATE TABLE memory.main.r AS SELECT * FROM meas.run WHERE race_date < DATE '2018-07-01'")
+        sql = speed_par.SQL.format(table="memory.main.f", runs="memory.main.r", events="memory.main.ev",
+                                   days=speed_par.PAR_DAYS, pmin=speed_par.PAR_MIN, pmin_all=speed_par.PAR_MIN_ALL,
+                                   gmin=speed_par.GRADE_MIN)
+        con.execute(sql)
+        speed_par._version2(con, "memory.main.f", "meas.cmt", log=lambda *a: None)
+        cols = ("race_id, runner_id, par_s, grade_adj, allowance, round(allowance_proj, 9), clean_run, "
+                "round(speed_par, 9), early_speed_par, round(late_speed_par, 9)")
+        diff = con.execute(f"""SELECT count(*) FROM (
+            SELECT {cols} FROM memory.main.f
+            EXCEPT SELECT {cols} FROM meas.speed_par WHERE race_date < DATE '2018-07-01')""").fetchone()[0]
         assert diff == 0
     finally:
         con.close()
+
+
+def test_prev_days_mean_matches_brute_force():
+    """Decayed mean over each row's earlier days of the same dog (the projection allowance's ratings); long careers
+    (thousands of days at a 30-day half-life) and many dogs, where a cumulative-sum shortcut loses precision."""
+    rng = np.random.default_rng(3)
+    dog = np.sort(rng.integers(0, 15, 300))
+    day = np.zeros(300, np.int64)
+    for g in np.unique(dog):
+        m = dog == g
+        day[m] = np.sort(rng.integers(0, 3000, m.sum())) + int(rng.integers(0, 5000))  # dogs start on different days
+    x = rng.normal(100, 2, 300)
+    x[rng.random(300) < 0.2] = np.nan
+    got, cnt = speed_par._prev_days_mean(dog, day, x, 30.0)
+    for i in range(300):
+        m = (dog == dog[i]) & (day < day[i]) & ~np.isnan(x)
+        w = 0.5 ** ((day[i] - day[m]) / 30.0)
+        if w.sum() == 0:
+            assert np.isnan(got[i])
+        else:
+            assert got[i] == pytest.approx((w * x[m]).sum() / w.sum(), rel=1e-9)
+            assert cnt[i] == pytest.approx(w.sum(), rel=1e-9)            # effective runs at the row's day

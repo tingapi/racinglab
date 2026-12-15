@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>speed_par version 2: before and after</title>
+{{STYLE}}
+<style>.good{font-weight:600}.bad{font-style:italic}</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>speed_par version 2: before and after</h1>
+<p class="lede">The VariableFilter comparison (<code>docs/COMMENTS_COMPARISON.html</code>) found that VF's speed
+figure carried more signal than VarLab's <code>speed_par</code>, and that its trouble-cost "net figure" added a
+little on top of VarLab's comment features. Three steps followed: keep VarLab's comment features; rebuild
+<code>speed_par</code> with VF's ingredients, testing each; add a trouble-corrected figure. This report scores every
+VarLab feature set before and after, on the same races and models. Report of 14 December 2026; all numbers are out of
+sample within 2017–2019 (2020 on is untouched, kept for ModelLab).</p>
+
+<h2>1. Verdict</h2>
+{{VERDICT}}
+
+<h2>2. What changed</h2>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0"><code>speed_par</code> version 2 (<code>varlab.speed_par</code>)</h3>
+<p>Two of VF's ingredients, each tested on its own (section 3):</p>
+<ul>
+<li><b>Projection allowance.</b> The day's track allowance is re-estimated from how the meeting's other runners ran
+against their own incoming ratings (30-day half-life, at least 1.5 effective earlier runs, leave-one-out within the
+meeting), shrunk to the old allowance with 12 pseudo-runs. The 1st–99th percentile shift is {{ALLOW}}.</li>
+<li><b>Clean-run rule.</b> A run gets a figure only when it took part, was not hand-timed, not eased, stopped, lame
+or fell, and finished within 12% of par. {{CLEAN}} of runs are clean.</li>
+</ul>
+<p>The ratio scale is kept (100 = par; the log scale added nothing). The old figure stays in
+<code>meas.speed_par</code> as <code>speed_par_v1</code>. Run by run the two correlate {{CORR_V1}}.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Trouble costs and the net figure (<code>varlab.trouble</code>)</h3>
+<p>What each kind of trouble costs, fitted once on {{FIT_RUNS}} clean runs of 2014–2016 (dog × quarter fixed effects,
+trap × track) and stored in <code>meas.trouble_cost</code>. Each run with a comment gets
+<code>trouble_lost</code> (the time its trouble cost, in figure points) and <code>speed_par_net</code> =
+<code>speed_par</code> + <code>trouble_lost</code>. A new table <code>net_speed_par</code> holds their decayed means
+(30, 120, 365 days, 4 runs): 8 features, 1,551 in the catalog.</p>
+<p>Every feature table was rebuilt on version 2 (<code>build-features</code>, 7,404 s); the store as it was before is
+kept as <code>outputs/varlab_before_speedv2.duckdb</code> for this comparison.</p>
+</div>
+</div>
+
+<h2>3. Each ingredient on its own</h2>
+<p>Run in the VF comparison harness on the same {{RACES}} races, each variant built into the same five forms as VF's
+figure. Held-out nats per race against picking at random; higher is better.</p>
+<table>
+<tr><th rowspan="2">Variant</th><th colspan="2">Conditional logit</th><th colspan="2">LightGBM</th></tr>
+<tr><th class="num">alone</th><th class="num">with Betfair</th><th class="num">alone</th><th class="num">with Betfair</th></tr>
+{{ABL_ROWS}}
+</table>
+<div class="note">In the ablation script the projection's "at least 1.5 earlier runs" gate used the unscaled weight,
+so it was looser than in the version built into <code>src/</code>. The before/after comparison below is on the
+built version.</div>
+
+<h2>4. What trouble costs</h2>
+<div class="cols">
+<div class="card">
+<table>
+<tr><th>Term</th><th class="num">Figure points per unit of severity</th></tr>
+{{COST_ROWS}}
+</table>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Does the net figure add?</h3>
+<p class="sub">Paired per-race difference with a 95% interval, ablation harness.</p>
+<table>
+<tr><th></th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>
+{{NETTEST_ROWS}}
+</table>
+</div>
+</div>
+
+<h2>5. Before and after</h2>
+<p>{{RACES}} benchmark races, leave one year out over 2017–2019, {{FITS}} fits; LightGBM with VF's settings and
+early stopping (median {{ROUNDS}} rounds). Each set is the same list of feature names before and after; only the
+values differ. Bold difference: interval above zero; italic: below.</p>
+<table>
+<tr><th rowspan="2">Set</th><th colspan="3">Conditional logit</th><th colspan="3">LightGBM</th></tr>
+<tr><th class="num">before</th><th class="num">after</th><th class="num">after − before</th>
+<th class="num">before</th><th class="num">after</th><th class="num">after − before</th></tr>
+{{MAIN_ROWS}}
+</table>
+{{MAIN_NOTE}}
+
+<h3>The trouble-corrected table on top</h3>
+<table>
+<tr><th rowspan="2">After</th><th colspan="2">Conditional logit</th><th colspan="2">LightGBM</th></tr>
+<tr><th class="num">score</th><th class="num">gain</th><th class="num">score</th><th class="num">gain</th></tr>
+{{NET_ROWS}}
+</table>
+
+<h3>Table by table</h3>
+<p>Each feature table added to Betfair + the speed_par base, conditional logit: its gain before and after (each over
+its own base), and the change. Largest changes first.</p>
+<table>
+<tr><th>Table</th><th class="num">Features</th><th class="num">Gain before</th><th class="num">Gain after</th>
+<th class="num">change in gain</th></tr>
+{{TABLE_ROWS}}
+</table>
+
+<h2>6. Caveats</h2>
+{{CAVEATS}}
+
+</main>
+</div>
+</body>
+</html>

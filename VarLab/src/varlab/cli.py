@@ -3,8 +3,9 @@
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
     python -m varlab.cli build-measures  # meas.run: bounded per-run measures (needs canon.event)
-    python -m varlab.cli build-speed-par   # geo.* + meas.speed_par: geometry, pars, day allowance, speed_par (needs meas.run)
-    python -m varlab.cli build-comments  # cmt.token + meas.cmt + meas.feat: comments parsed (needs meas.speed_par)
+    python -m varlab.cli build-speed-par   # geo.* + cmt.token + meas.cmt + meas.speed_par: geometry, comments parsed,
+                                           # pars, day allowance, speed_par version 2 (needs meas.run)
+    python -m varlab.cli build-comments  # meas.trouble_cost (refitted) + meas.feat (needs meas.speed_par)
     python -m varlab.cli build-features [--tables hist_rnr ...]  # feat.* + feat.catalog (needs meas.run)
     python -m varlab.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
 """
@@ -51,9 +52,12 @@ def main(argv=None):
             measures.build(con)
         elif a.cmd == "build-speed-par":
             geometry.build(con)
+            comments.build(con)              # the clean-run rule reads meas.cmt
             speed_par.build(con)
         elif a.cmd == "build-comments":
+            from . import trouble
             comments.build(con)
+            trouble.fit(con)
             comments.combine(con)
         elif a.cmd == "build-features":
             from .features import build as fbuild

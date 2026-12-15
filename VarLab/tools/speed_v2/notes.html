@@ -1,0 +1,47 @@
+<!-- VERDICT -->
+<div class="tiles">
+<div class="card"><div class="k">speed_par base alone</div><div class="v">+0.0080</div><div class="sub">clogit (LightGBM +0.0041), 3 of 3 years</div></div>
+<div class="card"><div class="k">Betfair + core + comments</div><div class="v">+0.0011</div><div class="sub">clogit (LightGBM +0.0005), both intervals above 0</div></div>
+<div class="card"><div class="k">Trouble-corrected table over Betfair + core</div><div class="v">+0.0010</div><div class="sub">clogit (LightGBM +0.0006), 3 of 3 years</div></div>
+</div>
+<ul>
+<li><b>The figure itself is much better.</b> The three speed_par base features gain +0.0080 nats per race alone
+(clogit; LightGBM +0.0041), and every speed_par feature together +0.0181 (+0.0034). This is the gap to VF's figure
+closed: in the ablation the chosen version scores level with VF's Beyer figure.</li>
+<li><b>Next to the market the gain is smaller, but real.</b> Betfair already prices most of what a better figure
+knows: over Betfair the base gains +0.0004 with clogit and nothing with LightGBM. The richer sets gain more:
+Betfair + core 80 +0.0005 / +0.0003, Betfair + core + comments <b>+0.0011 / +0.0005</b>, both intervals above
+zero. With every catalog feature (LightGBM) +0.0003, an interval that spans zero.</li>
+<li><b>Nothing got worse.</b> Table by table, every feature table keeps or improves its gain over Betfair + base,
+except race shape (<code>shp</code>) and least squares (<code>lsq</code>), −0.0001 each, at the edge of
+noise.</li>
+<li><b>The trouble-corrected table earns its place.</b> Over Betfair + core it adds +0.0010 (clogit) / +0.0006
+(LightGBM), better in all three years; in the ablation it added +0.0003 over Betfair + version 2 + VarLab's comment
+features. It is part of the comment set after the rebuild, and part of that set's +0.0024 / +0.0014.</li>
+</ul>
+<p><b>Recommendation:</b> keep version 2 and the trouble-corrected table; delete the 23.8 GB "before" snapshot once
+this is accepted.</p>
+
+<!-- MAIN_NOTE -->
+<div class="note">The comment set after the rebuild has 189 features: the 181 before plus the 8 trouble-corrected
+ones (their inputs come from comments). A conditional logit with hundreds of correlated columns overfits: Betfair +
+every speed_par feature (405 columns) scores below Betfair + the base (3). For the large sets read the LightGBM
+columns; Betfair + every catalog feature was fitted with LightGBM only.</div>
+
+<!-- CAVEATS -->
+<ul>
+<li><b>Geometry not rebuilt.</b> DBLab build 36's track geometry has no <code>hare</code> column, so VarLab's
+geometry step fails; <code>geo.*</code> keeps the last good build and the rebuild ran the later steps directly.
+Features are consistent, but the next geometry rebuild fails until this is fixed (FEATURE_FRAMEWORK question 6).</li>
+<li><b>Priors</b> in E1 were refreshed from the 2014–2016 version-2 build (for example the clean-run mean moved to
+100.45), so part of every change is the new shrinkage target.</li>
+<li><b>Ablation gate.</b> The ingredient test (section 3) used a looser projection gate than the built version; the
+choice between variants is not sensitive to it (projection + clean led under both models).</li>
+<li><b>Trouble costs</b> are fitted once on 2014–2016 and applied to all years: no scored year leaks into the fit,
+but a change in how comments are written would drift them. Only runs with a comment get a <code>trouble_lost</code>.</li>
+<li><b>Selection years only.</b> Everything is scored within 2017–2019 on the 112,002 races with an SP and Betfair
+prices at 60 s; 2020 on stays untouched for ModelLab.</li>
+<li><b>Table by table</b> is clogit only; the large tables (<code>hist_rnr</code>, <code>hist_speed_par</code>,
+<code>xs_ctx</code>) score below the base for the overfitting reason above. Their change is still a like-for-like
+comparison.</li>
+</ul>

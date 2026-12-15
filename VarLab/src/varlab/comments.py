@@ -303,7 +303,9 @@ WITH u AS (
         bool_or(k.cat = 'marker' AND k.label = 'hand_timed') AS hand_timed,
         bool_or(k.cat = 'marker' AND k.label = 'handslip') AS handslip,
         bool_or(k.cat = 'marker' AND k.label = 'requalify') AS requalify,
-        bool_or(k.cat = 'run' AND k.label = 'not_chasing') AS not_chasing
+        bool_or(k.cat = 'run' AND k.label = 'not_chasing') AS not_chasing,
+        -- the run says nothing about ability: eased, stopped, lame or fell (speed_par is not given; varlab.speed_par)
+        bool_or(k.label IN ('eased', 'stopped', 'lame', 'fell')) AS unhealthy
     FROM u LEFT JOIN cmt.token k USING (token)
     GROUP BY u.race_id, u.runner_id
 )
@@ -337,15 +339,28 @@ SELECT f.*, c.* EXCLUDE (race_id, runner_id),
     CASE WHEN c.race_clean AND NOT coalesce(c.hand_timed, FALSE) THEN f.speed_par END AS speed_par_cleanrace,
     CASE WHEN c.tr_any THEN f.speed_par END AS speed_par_traffic,
     CASE WHEN c.tr_any IS FALSE THEN f.nfp END AS nfp_clean,
-    CASE WHEN c.tr_any THEN f.nfp END AS nfp_traffic
-FROM {speed_par} f LEFT JOIN {cmt} c USING (race_id, runner_id)
+    CASE WHEN c.tr_any THEN f.nfp END AS nfp_traffic,
+    -- trouble-corrected speed figure (varlab.trouble): what trouble cost the run, added back
+    t.trouble_lost, f.speed_par + coalesce(t.trouble_lost, 0.0) AS speed_par_net   -- no comment: nothing to add
+FROM {speed_par} f LEFT JOIN {cmt} c USING (race_id, runner_id) LEFT JOIN ({lost}) t USING (race_id, runner_id)
 ORDER BY f.event_seq, f.start_pos, f.runner_id
 """
 
 
-def combine(con, speed_par="meas.speed_par", cmt="meas.cmt", table="meas.feat", log=print):
-    """meas.feat = meas.speed_par + comment measures + comment-qualified speed vs par: what features are built from."""
-    con.execute(FEAT_SQL.format(table=table, speed_par=speed_par, cmt=cmt))
+def combine(con, speed_par="meas.speed_par", cmt="meas.cmt", table="meas.feat", events="canon.event",
+            cost="meas.trouble_cost", trouble_costs=True, log=print):
+    """meas.feat = meas.speed_par + comment measures + comment-qualified speed vs par: what features are built from.
+    Fits the trouble costs (varlab.trouble) first if `cost` does not exist yet (the CLI always refits them);
+    trouble_costs=False leaves trouble_lost / speed_par_net NULL."""
+    from . import trouble
+    if trouble_costs:
+        if not con.execute("SELECT count(*) FROM duckdb_tables() WHERE schema_name || '.' || table_name = ?",
+                           [cost]).fetchone()[0]:
+            trouble.fit(con, events=events, speed_par=speed_par, table=cost, log=log)
+        lost = trouble.lost_sql(events, speed_par, cost)
+    else:
+        lost = "SELECT NULL::BIGINT AS race_id, NULL::BIGINT AS runner_id, NULL::DOUBLE AS trouble_lost WHERE FALSE"
+    con.execute(FEAT_SQL.format(table=table, speed_par=speed_par, cmt=cmt, lost=lost))
     n = con.execute(f"SELECT count(*), count(speed_par_clean), count(speed_par_traffic), count(speed_par_cleanrace) FROM {table}"
                     ).fetchone()
     log(f"{table}: {n[0]:,} runs; speed_par_clean {n[1]:,}, speed_par_traffic {n[2]:,}, speed_par_cleanrace {n[3]:,}")

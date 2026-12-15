@@ -1,5 +1,20 @@
 # Status
 
+**2026-12-14: speed_par version 2 and a trouble-corrected figure; every table rebuilt (1,551 features): `docs/SPEED_PAR_V2.html`.**
+- `speed_par` v2 (`varlab.speed_par`): VF's projection allowance (meeting's runners against their incoming ratings,
+  leave-one-out, shrunk to the old allowance) and clean-run rule (12% of par; eased / stopped / lame / fell /
+  hand-timed get no figure). Ratio scale kept; old figure kept as `speed_par_v1` (corr 0.993). Chosen from an
+  ingredient ablation (`tools/speed_v2/variants.py`): projection + clean scores level with VF's figure.
+- `varlab.trouble`: trouble costs fitted on 2014-2016 clean runs into `meas.trouble_cost`; per run `trouble_lost`
+  and `speed_par_net`; new table `net_speed_par` (8 features). E1 priors refreshed.
+- Before / after (`tools/speed_v2/before_after.py`, 112,002 races, leave one year out, clogit / LightGBM): base alone
+  +0.0080 / +0.0041; Betfair + core +0.0005 / +0.0003; Betfair + core + comments +0.0011 / +0.0005; Betfair + all
+  (LightGBM) +0.0003 (spans 0). Net table over Betfair + core +0.0010 / +0.0006, 3 of 3 years. No table worse beyond
+  -0.0001 (shp, lsq).
+- **Workaround:** DBLab build 36 has no track-geometry `hare` column, so `geometry.build` fails; `geo.*` is the last
+  good build (FEATURE_FRAMEWORK question 6). Store before v2: `outputs/varlab_before_speedv2.duckdb` (23.8 GB,
+  delete once accepted). COMMENTS_COMPARISON.html regenerated with the like-for-like correction note.
+
 **2026-12-14: comment variables compared with VariableFilter's (rebuilt on DBLab): `docs/COMMENTS_COMPARISON.html`.**
 - VF's method (lexicon parse, Beyer-style figure with projection variant, trouble-cost regression, 67 `cm_` variables)
   rebuilt from its code in `tools/compare_vf/` (spec `VF_SPEC.md`; never in `src/`); tables `cmp.vf_cmt`, `cmp.vf_run`.
