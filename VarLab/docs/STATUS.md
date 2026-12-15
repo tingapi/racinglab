@@ -12,6 +12,11 @@
   `bys__*` (family speed); settings `e9.PARAMS` fitted by `e9.fit()` on 2015-2016 (refit when speed_par changes);
   built by `build-features`; as-at harness on both synthetic sources; 1,564 features. Matches the prototype
   (max |mu| diff 0.0008, p_win 0.0001: rounding of the stored settings).
+- **Spread widened** (2026-12-15): race probabilities use sd_out = 1.97 x sd_pred (`e9.OUTCOME`, fitted by
+  `e9.fit_outcome()` on 2015-2016 winners; a common race term fitted to 0). Raw p_win now close to calibrated:
+  direct log score 0.0578 (was 0.0295). Model gains barely move (+0.0001 / +0.0002 over the unwidened set); over
+  Betfair + core + comments +0.0013 / +0.0017; over all features (LightGBM) +0.0006 (0.0000 to +0.0012).
+  Method write-up: `docs/BAYES_SPEED_METHOD.html` (`tools/bayes_speed/method_report.py`).
 
 **2026-12-14: speed_par version 2 and a trouble-corrected figure; every table rebuilt (1,551 features): `docs/SPEED_PAR_V2.html`.**
 - `speed_par` v2 (`varlab.speed_par`): VF's projection allowance (meeting's runners against their incoming ratings,

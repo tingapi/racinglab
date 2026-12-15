@@ -30,8 +30,13 @@ feature table (the 13 features), with its six settings fitted on 2015–2016 and
 shots win more often than the model says. A race is not decided by independent normal runs. Trouble, early pace
 and running lines add a shared, non-normal spread, and the noise was fitted on clean runs only. The logit on
 <code>log p_win</code> alone (0.0574) puts its own weight on the number and so tempers it; it then beats the
-three-feature speed_par base (0.0564) with one column. Widening the spread for race outcomes, for example a race-level
-noise fitted on results, is the obvious refinement.</p>
+three-feature speed_par base (0.0564) with one column. <b>Widened since (2026-12-15):</b> the race probabilities in
+<code>feat.bayes_speed</code> now use an outcome spread of 1.97 × the predictive spread, fitted on 2015–2016 winners
+(a common race-level term fitted to zero). Used directly they now score 0.0578 (was 0.0295) and are close to
+calibrated (<code>docs/BAYES_SPEED_METHOD.html</code>). In the models the gain barely moves, because the models were
+already recalibrating: +0.0001 / +0.0002 over the unwidened set on Betfair + core + comments (now +0.0013 / +0.0017),
+<code>log p_win</code> alone +0.0011 / +0.0008, and over every feature (LightGBM) +0.0006 (interval 0.0000 to +0.0012;
+was +0.0003).</p>
 
 <!-- CAVEATS -->
 <ul>

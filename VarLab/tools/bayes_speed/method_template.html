@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bayesian speed rating: how it is calculated and how it becomes a probability</title>
+{{STYLE}}
+<style>
+.viz-root { --series-1: #257de0; --band: rgba(37, 125, 224, 0.14); --grid: rgba(0, 0, 0, 0.08); }
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root { --series-1: #338ced; --band: rgba(51, 140, 237, 0.20); --grid: rgba(255, 255, 255, 0.10); }
+}
+:root[data-theme="dark"] .viz-root { --series-1: #338ced; --band: rgba(51, 140, 237, 0.20); --grid: rgba(255, 255, 255, 0.10); }
+svg { width: 100%; height: auto; display: block; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .axis { stroke: var(--text-secondary); stroke-width: 1; }
+svg .tick { fill: var(--text-secondary); font-size: 11px; }
+svg .lab { fill: var(--text-secondary); font-size: 12px; }
+svg .focuslab { fill: var(--text-primary); font-weight: 600; }
+svg .band { fill: var(--band); stroke: none; }
+svg .mean { fill: none; stroke: var(--series-1); stroke-width: 2; }
+svg .obs { fill: var(--text-primary); stroke: var(--surface-1, #fff); stroke-width: 2; }
+svg .obs.trial { fill: var(--surface-1, #fff); stroke: var(--text-primary); stroke-width: 1.5; }
+svg .curve { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; opacity: 0.75; }
+svg .curve.focus { stroke: var(--series-1); stroke-width: 2.5; opacity: 1; }
+svg circle:hover, svg polyline.curve:hover { stroke-width: 3.5; }
+tr.hl td { background: var(--band); }
+.eq { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--band);
+      padding: 8px 12px; border-radius: 6px; margin: 8px 0; display: block; white-space: pre; overflow-x: auto; }
+.legend { font-size: 12px; color: var(--text-secondary); margin: 4px 0 0; }
+.legend b { color: var(--series-1); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>The Bayesian speed rating: how it is calculated and how it becomes a probability</h1>
+<p class="lede">A guide to VarLab's feature table <code>feat.bayes_speed</code> (code: <code>varlab.features.e9</code>).
+For every runner in a race it gives an <b>expected speed rating</b>, <b>how sure</b> that rating is and <b>how
+consistent</b> the dog is. From those it works out the probability of beating each rival, of winning, and of
+finishing in the first two or three. One real 2019 race runs through the whole calculation. Whether it adds
+value is in <code>docs/BAYES_SPEED.html</code>.</p>
+
+<h2>1. The idea in one paragraph</h2>
+<p>A dog has a true ability that we never see. Each run gives a noisy reading of it (a <code>speed_par</code>
+figure), and the ability itself drifts slowly as the dog matures, peaks and declines. A Kalman filter keeps, for each
+dog, a best guess of the ability and how uncertain that guess is. Before a run it widens the uncertainty for the time
+since the last run. After a run it moves the guess toward the figure, further when the guess was uncertain and less
+when the dog is erratic. Race day takes the state as it stood that morning. Each runner's run is then a bell curve,
+and the race probabilities come from how those curves overlap.</p>
+
+<h2>2. The input: clean speed figures</h2>
+<div class="cols">
+<div class="card">
+<p><b><code>speed_par</code></b> (version 2): 100 × the day-adjusted par time / the dog's time. 100 = par, higher =
+faster, about 0.3 points to a length at 480 m.</p>
+<p><b>Clean runs only.</b> A run counts when the dog took part, was not hand-timed, eased, stopped, lame or fell,
+and finished within 12% of par. Any other run carries no information: it neither moves the rating nor counts.</p>
+</div>
+<div class="card">
+<p><b>Trials</b> count, shifted to a race basis by E1's offset by field size ({{TRL_OFF}}). They are
+treated as noisier: their noise variance is ×{{KTRL}} a race's.</p>
+<p><b>Earlier days only.</b> A runner on race day D gets the state from runs before D. Its own run and any
+other run that day are never seen. This is VarLab's as-at rule, checked by the harness.</p>
+</div>
+</div>
+
+<h2>3. The filter, step by step</h2>
+<p>For each dog the filter carries three numbers: the expected ability <b>m</b>, its variance <b>P</b> (how unsure we
+are), and a consistency factor <b>φ</b> (1 = as consistent as the average dog). Six settings, fitted once (section 7):</p>
+<table>
+<tr><th>Setting</th><th class="num">Value</th><th>Meaning</th></tr>
+<tr><td>Prior mean m₀</td><td class="num">{{M0}}</td><td>where a dog with no clean runs starts</td></tr>
+<tr><td>Prior s.d. √P₀</td><td class="num">{{SD0}}</td><td>how unsure we are of a newcomer</td></tr>
+<tr><td>Drift q</td><td class="num">{{Q}}</td><td>variance added per day between runs: s.d. {{Q30}} points over 30 days, {{Q365}} over a year</td></tr>
+<tr><td>Run noise s</td><td class="num">{{S}}</td><td>s.d. of a typical dog's race figure around its ability</td></tr>
+<tr><td>Trial noise factor</td><td class="num">{{KTRL}}</td><td>a trial's noise variance relative to a race's</td></tr>
+<tr><td>Consistency weight ν₀</td><td class="num">{{NU0}}</td><td>runs' worth of trust in the average consistency before the dog's own errors take over</td></tr>
+</table>
+
+<h3>A new dog</h3>
+<span class="eq">m = m₀ = {{M0}},   P = P₀ (s.d. {{SD0}}),   φ = 1</span>
+
+<h3>Before each day it runs: drift</h3>
+<span class="eq">P ← P + q × (days since the last run)</span>
+<p>A long break makes the rating less certain, not lower: the guess stays where it was, but the next figure will move it further.</p>
+
+<h3>After each clean run with figure x: update</h3>
+<span class="eq">noise   R = φ × s² × (trial factor if a trial)
+spread  V = P + R                          (how far the figure could fall from the guess)
+error   e = x − m
+gain    K = P / V                          (0 = ignore the run, 1 = believe it fully)
+m ← m + K × e
+P ← (1 − K) × P</span>
+<p>The gain is the heart of it. A newcomer (large P) has a gain near 0.8: one run moves the rating most of the way.
+An established dog (small P) has a gain near 0.2–0.3: a single odd run moves it only a little. An erratic dog (large
+φ) has a smaller gain again, because its figures are less informative.</p>
+
+<h3>Consistency: learned from the dog's own errors</h3>
+<span class="eq">a ← a + ½,   b ← b + ½ × φ × e² / V,   φ = b / a        (starting a = b = ν₀ / 2)</span>
+<p>When the dog's figures keep landing further from the guess than expected (e² / V above 1), φ rises; when they land
+closer, it falls. The start (ν₀ = {{NU0}}) means about {{NU0}} runs are needed before the dog's own record outweighs
+the average.</p>
+
+<h3>Worked example: the trap {{FOCUS_TRAP}} dog before the race</h3>
+<p>{{N_RUNS}} clean runs. The blue line is the expected rating before each run, with the shaded band ± one s.d. (P).
+Filled dots are race figures, open dots trials (hover any dot for its numbers). The band narrows as runs accumulate
+and widens a little across breaks.</p>
+{{TRACE_SVG}}
+<p class="legend"><b>—</b> expected rating before the run, band ±1 s.d.; ● race figure; ○ trial figure</p>
+<p>The last eight clean runs, as the filter saw them:</p>
+<table>
+<tr><th>Date</th><th>Kind</th><th class="num">Expected m</th><th class="num">s.d. √P</th><th class="num">Noise √R</th>
+<th class="num">Figure x</th><th class="num">Error e</th><th class="num">Gain K</th><th class="num">After</th></tr>
+{{TRACE_ROWS}}
+</table>
+
+<h2>4. From the rating to the race</h2>
+<h3>Each runner's run as a bell curve</h3>
+<p>On race morning each runner has an expected rating μ (= m) and two spreads:</p>
+<span class="eq">posterior s.d.   √P                            how sure we are of its ability
+run noise s.d.   √(φ s²)                       how much its race figures scatter
+predictive s.d.  sd_pred = √(P + φ s²)         the spread of its next clean race figure</span>
+<p>A race result is not decided by clean figures alone. Trouble, early pace and running lines add a spread of
+their own, so the race probabilities use a wider <b>outcome spread</b>, fitted to 2015–2016 winners (section 7):</p>
+<span class="eq">sd_out = √( λ² × sd_pred² + τ² )        λ = {{LAM}}, τ = {{TAU}}</span>
+
+<h3>Probability of beating one rival</h3>
+<p>With independent normal runs, the difference between two runners is normal too:</p>
+<span class="eq">P(i beats j) = Φ( (μᵢ − μⱼ) / √(sd_outᵢ² + sd_outⱼ²) )        Φ = the standard normal distribution</span>
+<p>In the example race: trap {{FOCUS_TRAP}} (μ {{F_MU}}, sd_out {{F_SO}}) against trap {{R_TRAP}}
+(μ {{R_MU}}, sd_out {{R_SO}}): z = {{PB_Z}}, so P(trap {{FOCUS_TRAP}} faster) = <b>{{PB}}</b>.</p>
+
+<h3>Probability of beating all of them: winning</h3>
+<p>Runner i wins when its run x beats every rival. For a given x, each rival j is slower with probability
+Φ((x − μⱼ) / sd_outⱼ), and the rivals are independent, so the chances multiply. Averaging over i's own bell curve:</p>
+<span class="eq">P(i wins) = ∫ φᵢ(x) × Πⱼ≠ᵢ Φ( (x − μⱼ) / sd_outⱼ ) dx</span>
+<p>The integral is computed by Gauss–Hermite quadrature: 40 well-chosen values of x with weights, exact for smooth
+curves like these (the win probabilities of a race sum to 1 within 0.0001; checked against Monte Carlo).</p>
+<h3>Top two and top three</h3>
+<p>At each x the same rival probabilities give the chance that exactly 0, 1 or 2 rivals are faster (a running
+Poisson-binomial count). P(top 2) averages "0 or 1 faster", P(top 3) "0, 1 or 2 faster".</p>
+
+<h3>Worked example: the race ({{RACE}})</h3>
+{{RACE_SVG}}
+<p class="legend">Each curve is one runner's outcome distribution (hover for its numbers); <b>blue</b> = the trap
+{{FOCUS_TRAP}} dog of section 3. A curve far to the right of the others wins most of the overlaps; a wide curve
+wins and loses more often than a narrow one at the same centre.</p>
+<table>
+<tr><th>Trap</th><th class="num">Clean runs</th><th class="num">μ</th><th class="num">√P</th><th class="num">Noise</th>
+<th class="num">sd_pred</th><th class="num">sd_out</th><th class="num">P(win), run spread</th><th class="num">P(win)</th>
+<th class="num">P(top 3)</th><th class="num">Mean P(beat)</th><th class="num">Finished</th></tr>
+{{RACE_ROWS}}
+</table>
+<p class="sub">"P(win), run spread" uses sd_pred: it is the overconfident version, before the widening. The finishing
+position is shown for illustration; it is never an input.</p>
+
+<h2>5. The 13 features</h2>
+<table>
+<tr><th>Feature</th><th>Meaning</th></tr>
+{{FEATURE_ROWS}}
+</table>
+<p>The field for every race feature is every declared entry, as for VarLab's other race-level features. Whether a
+dog ran is a result, so it cannot shape the field.</p>
+
+<h2>6. Are the probabilities calibrated?</h2>
+<p>On the 112,002 benchmark races of 2017–2019 (every runner with an SP and a Betfair price at 60 s, as in the value report; p_win renormalised over the runners that ran): the share of runners that won,
+by predicted chance. Log score of the winner against picking at random: <b>{{LL_RUN}}</b> nats per race with the run
+spread alone, <b>{{LL_OUT}}</b> with the widened outcome spread.</p>
+<table>
+<tr><th class="num">P(win), run spread</th><th class="num">won</th><th class="num">P(win), outcome spread</th>
+<th class="num">won</th><th class="num">runners</th></tr>
+{{CALIB_ROWS}}
+</table>
+
+<h2>7. How the settings are fitted, and the checks</h2>
+<ul>
+<li><b>Filter settings</b> (m₀, P₀, q, s, trial factor, ν₀): <code>e9.fit()</code> chooses the values that make the
+filter's predictions of the next clean run most likely, on 2015–2016 runs (2014 is a warm-up). This is empirical Bayes;
+no year that is scored (2017 on) is used. They are stored as constants in <code>e9.PARAMS</code> and refitted when
+<code>speed_par</code> changes.</li>
+<li><b>Outcome spread</b> (λ, τ): <code>e9.fit_outcome()</code> chooses the values that give 2015–2016 winners the
+highest probability. Stored in <code>e9.OUTCOME</code>.</li>
+<li><b>As-at:</b> each runner's state comes from earlier days only, and VarLab's harness checks it. Every feature is
+recomputed from data cut at the race (later days removed, the race's results blanked), on both synthetic sources and
+on live races, and must come out the same.</li>
+<li><b>Tests</b> (<code>tests/test_e9.py</code>): the filter against hand-worked values, the earlier-days-only
+property, and the probabilities against 400,000-race Monte Carlo simulations.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>

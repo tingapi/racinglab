@@ -11,8 +11,11 @@ as-at rule); the target rows are today's declared entries (never entry_status, a
 
 Race probabilities: the runners' next runs taken as independent N(mu_i, sd_pred_i^2) (higher = faster):
 P(i beats j) = Phi((mu_i - mu_j) / sqrt(sd_i^2 + sd_j^2)); P(win), P(top 2), P(top 3) by a Gauss-Hermite integral
-over i's run (NODES nodes) with a Poisson-binomial count of the rivals faster than it. They are overconfident as
-probabilities (a race is not independent normal runs); models recalibrate them.
+over i's run (NODES nodes) with a Poisson-binomial count of the rivals faster than it. With the run spread alone
+they are overconfident (a race is not decided by independent clean runs: trouble, pace and running lines add a
+spread of their own), so the race probabilities use a wider outcome spread,
+  sd_out = sqrt(lam^2 sd_pred^2 + tau^2)
+with lam and tau (OUTCOME) fitted by fit_outcome() on the winners of FIT's races (log score of p_win).
 
 The six settings (PARAMS) are fitted by fit() once, on the predictive likelihood of clean runs in FIT (2014 is
 burn-in), and kept here as constants, like E1's priors, so that every build and the as-at harness use the same ones.
@@ -29,6 +32,9 @@ FIT = ("2015-01-01", "2016-12-31")
 NODES = 40
 # fitted by fit() on the 2015-2016 clean runs of the GBGB store, speed_par version 2 (2026-12-15)
 PARAMS = {"m0": 98.9235, "P0": 2.93240, "q": 0.00866786, "s2": 0.873713, "k_trl": 2.08747, "nu0": 27.3187}
+# fitted by fit_outcome() on 113,846 races of 2015-2016 with PARAMS (2026-12-15): the best spread is the run spread
+# scaled (lam 1.97), with no common race term (tau fitted to 0); mean log p_win of the winner -1.7134 (-1.7584 unscaled)
+OUTCOME = {"lam": 1.96898, "tau": 0.0}
 _START = {"m0": 99.5, "P0": 4.0, "q": 0.005, "s2": 2.0, "k_trl": 2.0, "nu0": 10.0}
 
 FEATURES = {
@@ -211,6 +217,48 @@ def probabilities(race, mu, s):
 
 # ---------------------------------------------------------------- entry points
 
+def sd_out(sd_pred, outcome=None):
+    o = outcome or OUTCOME
+    return np.sqrt((o["lam"] * np.asarray(sd_pred)) ** 2 + o["tau"] ** 2)
+
+
+def fit_outcome(con, events="canon.event", runs="meas.feat", params=None, log=print):
+    """lam, tau maximising the mean log p_win of FIT's race winners (p_win over the declared field, renormalised over
+    the runners that took part; races with one winner). Returns (outcome, info)."""
+    from scipy.optimize import minimize
+    d = load(con, runs, events)
+    r = run(d, params or PARAMS)
+    i = np.flatnonzero(d["target"])
+    i = i[np.lexsort((d["runner_id"][i], d["race_id"][i]))]
+    dates = d["race_date"][i].astype("datetime64[D]")
+    i = i[(dates >= np.datetime64(FIT[0])) & (dates <= np.datetime64(FIT[1]))]
+    res_ = con.execute(f"""SELECT race_id, runner_id, entry_status IN ('ran', 'dnf', 'disqualified') AS took,
+                           coalesce(entry_status = 'ran' AND finish_pos = 1, FALSE) AS won
+                           FROM {events} WHERE race_kind = 'race' AND race_date BETWEEN DATE '{FIT[0]}'
+                           AND DATE '{FIT[1]}' ORDER BY race_id, runner_id""").fetchnumpy()
+    assert (np.asarray(res_["race_id"]) == d["race_id"][i]).all()
+    race, mu, sp = d["race_id"][i], r["mu"][i], r["sd_pred"][i]
+    took, won = np.asarray(res_["took"], bool), np.asarray(res_["won"], float)
+    st = np.flatnonzero(np.r_[True, race[1:] != race[:-1]])
+    nwin = np.add.reduceat(won, st)
+    ok = np.repeat(nwin == 1, np.diff(np.append(st, len(race))))
+    race, mu, sp, took, won = race[ok], mu[ok], sp[ok], took[ok], won[ok]
+    st = np.flatnonzero(np.r_[True, race[1:] != race[:-1]])
+
+    def score(o):
+        pw = probabilities(race, mu, sd_out(sp, o))["bys__p_win"] * took
+        tot = np.add.reduceat(pw, st)
+        return float(np.mean(np.log(np.maximum(np.add.reduceat(pw * won, st), 1e-300) / tot)))
+
+    f = lambda v: -score({"lam": math.exp(v[0]), "tau": math.exp(v[1])})  # noqa: E731
+    res = minimize(f, np.array([0.0, 0.0]), method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-8})
+    o = {"lam": math.exp(res.x[0]), "tau": math.exp(res.x[1])}
+    base = score({"lam": 1.0, "tau": 0.0})
+    log(f"bayes_speed outcome fit: {len(st):,} races; lam {o['lam']:.5g}, tau {o['tau']:.5g}; mean log p_win "
+        f"{-res.fun:.5f} (run spread alone {base:.5f})")
+    return o, {"races": int(len(st)), "loglik": -res.fun, "loglik_run_spread": base}
+
+
 def compute_bayes(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, params=None):
     d = load(con, runs, events, race_ids)
     i = np.flatnonzero(d["target"])
@@ -219,7 +267,7 @@ def compute_bayes(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=N
     r = run(d, params or PARAMS)
     i = i[np.lexsort((d["runner_id"][i], d["race_id"][i]))]
     out = {f"bys__{k}": r[k][i] for k in ("mu", "sd_post", "sd_noise", "sd_pred", "n_runs")}
-    out.update(probabilities(d["race_id"][i], out["bys__mu"], out["bys__sd_pred"]))
+    out.update(probabilities(d["race_id"][i], out["bys__mu"], sd_out(out["bys__sd_pred"])))
     ids = {"source": d["source"][i], "race_id": d["race_id"][i], "runner_id": d["runner_id"][i]}
     if on_chunk:
         on_chunk(ids, out)
