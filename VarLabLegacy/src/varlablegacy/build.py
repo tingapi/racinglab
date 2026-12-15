@@ -261,6 +261,12 @@ class Builder:
         return True
 
     def catalog(self, families, current):
+        # tables of an earlier layout (a trial run) are not part of this build
+        for (tbl,) in self.con.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = ? "
+                                       "AND table_name LIKE 'lg\\_%' ESCAPE '\\'", [store.SCHEMA]).fetchall():
+            if tbl not in self.layout:
+                self.con.execute(f"DROP TABLE {store.SCHEMA}.{tbl}")
+                self.con.execute(f"DELETE FROM {store.SCHEMA}.catalog WHERE tbl = ?", [tbl])
         for tbl, cols in self.layout.items():
             entries = [catalog_entry(v, families.get(v, "unknown"), v in current) for v in cols]
             store.record(self.con, tbl, entries, source=SOURCE)
