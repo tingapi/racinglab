@@ -1,0 +1,51 @@
+<!-- VERDICT -->
+<div class="tiles">
+<div class="card"><div class="k">Over Betfair + core + comments</div><div class="v">+0.0013</div><div class="sub">clogit (LightGBM +0.0015), 3 of 3 years both</div></div>
+<div class="card"><div class="k">Over the speed_par base alone</div><div class="v">+0.0180</div><div class="sub">clogit (LightGBM +0.0214)</div></div>
+<div class="card"><div class="k">Over every feature (LightGBM)</div><div class="v">+0.0003</div><div class="sub">interval −0.0003 to +0.0009</div></div>
+</div>
+<ul>
+<li><b>Yes, it adds value, and it passes the agreed mark.</b> Over Betfair + core 80 + comment features it gains
++0.0013 (conditional logit) and +0.0015 (LightGBM), intervals above zero and better in all three years. That is
+more than the whole speed_par version 2 rebuild gained on the same base (+0.0011 / +0.0005).</li>
+<li><b>Every part earns its place.</b> The filter's expected rating beats the 4-run decayed mean (+0.0109 / +0.0091
+alone; +0.0008 / +0.0004 with Betfair). Its uncertainty adds a lot alone and +0.0008 / +0.0006 with Betfair. The race
+probabilities add +0.0004 / +0.0017 more; LightGBM uses them best.</li>
+<li><b>Consistency matters.</b> One pooled noise for every dog is clearly worse (−0.0025 / −0.0040 alone, −0.0006 /
+−0.0009 with Betfair). On top of the core and comment features the dog-specific version is still ahead with the
+logit (+0.0005), and level with LightGBM.</li>
+<li><b>Next to all 1,551 features, the gain is small and not sure</b> (+0.0003, interval spanning zero). A large
+LightGBM over every feature already rebuilds much of this from the 400 speed variants. The Bayes set gives the same
+information in 17 columns instead.</li>
+<li><b>The gain is broad.</b> It is not concentrated in lightly raced fields or close races; it is about +0.0013 in
+every group. The expected sharpest gain, for fields with a runner with 0–2 clean runs, shows only in LightGBM
+(+0.0042), on 2,648 races.</li>
+</ul>
+<p><b>Recommendation:</b> move the filter into <code>src/varlab/</code> as a measure (the state per runner) and a
+feature table (the 17 features), with its six settings fitted on 2015–2016 and stored, as the trouble costs are.</p>
+
+<!-- CALIB_NOTE -->
+<h3 style="margin-top:0">Overconfident, and the models fix it</h3>
+<p>The raw win probabilities are too sure of the favourite: at 34% the dog wins 26.5%, at 54% it wins 38%; long
+shots win more often than the model says. A race is not decided by independent normal runs. Trouble, early pace
+and running lines add a shared, non-normal spread, and the noise was fitted on clean runs only. The logit on
+<code>log p_win</code> alone (0.0574) puts its own weight on the number and so tempers it; it then beats the
+three-feature speed_par base (0.0564) with one column. Widening the spread for race outcomes, for example a race-level
+noise fitted on results, is the obvious refinement.</p>
+
+<!-- CAVEATS -->
+<ul>
+<li><b>Uncertainty also proxies experience.</b> The run count and posterior s.d. carry "how experienced is this
+dog", which correlates with ability and class. Part of the large stand-alone gain of the uncertainty columns is
+that, not just doubt about the rating. The gain with Betfair (+0.0008 / +0.0006) is the fairer number.</li>
+<li><b>Independent normal runs</b> are a simplification (section 3). The probabilities are useful features, but not
+calibrated probabilities as they stand.</li>
+<li><b>A new dog's prior</b> is one population value (98.9 ± 1.7), not by grade or age. A prior from the grade of its
+first race would sharpen debutants, the group where the gain should be largest.</li>
+<li><b>No track or distance terms.</b> The filter uses speed_par as it is (already par- and allowance-adjusted). A
+dog's own track or distance preference stays in the other features.</li>
+<li><b>Prototype only.</b> The code is in <code>tools/bayes_speed/</code>, its table <code>cmp.bayes_feat</code>, and
+it is outside <code>feat.catalog</code>. The live as-at check is clean on two races, with unit tests for the filter,
+the as-at property, and the quadrature against Monte Carlo.</li>
+<li><b>Selection years only</b> (2017–2019, 112,002 races with SP and Betfair at 60 s); settings fitted on 2015–2016.</li>
+</ul>

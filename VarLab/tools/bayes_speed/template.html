@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Bayesian speed rating: does it add value?</title>
+{{STYLE}}
+<style>.good{font-weight:600}.bad{font-style:italic}</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>A Bayesian speed rating: does it add value?</h1>
+<p class="lede">VarLab's speed features are decayed means of <code>speed_par</code>: one number per dog, with no
+measure of how sure it is or how consistent the dog is. This test estimates, for every runner, an expected rating
+<b>and</b> the uncertainty around it, by a Bayesian filter over its earlier clean runs. From those it works out the
+probability of beating each rival and all of them. Is that worth having, on its own, next to the market, and on
+top of VarLab's features? Report of 15 December 2026; out of sample within 2017–2019 (2020 on is kept for ModelLab).</p>
+
+<h2>1. Verdict</h2>
+{{VERDICT}}
+
+<h2>2. The model</h2>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Rating and uncertainty (<code>tools/bayes_speed/kalman.py</code>)</h3>
+<p>For each dog, day by day over its clean runs (<code>meas.speed_par</code>, version 2; trials with E1's offset):</p>
+<ul>
+<li><b>Ability drifts</b>: its variance grows between runs (s.d. {{Q30}} points over 30 days).</li>
+<li><b>Each run</b> = ability + noise. Race noise s.d. {{SDN}}; a trial's variance is ×{{KTRL}}.</li>
+<li><b>A new dog</b> starts at {{M0}} ± {{SD0}}.</li>
+<li><b>Consistency</b>: each dog's noise is learned from its own prediction errors, starting from the pooled value
+with the weight of {{NU0}} runs.</li>
+</ul>
+<p>The six settings are fitted once by maximising the predictive likelihood of {{FITRUNS}} clean runs in
+2015–2016 (2014 is burn-in). Each runner gets the state from earlier days only, and the live as-at check is clean.
+Posterior s.d. falls from {{SDP0}} for a debutant to {{SDP5}} after 5 runs and {{SDP20}} after 20.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Is the filter a better predictor of the next run?</h3>
+<table>
+<tr><th>2017 clean race runs</th><th class="num">Value</th></tr>
+<tr><td>Prediction error (root mean square), filter μ</td><td class="num">{{RMSE_BZ}}</td></tr>
+<tr><td>Prediction error, 4-run decayed mean</td><td class="num">{{RMSE_HL}}</td></tr>
+<tr><td>Predictive log-likelihood per run, dog-specific noise</td><td class="num">{{LL_BZ}}</td></tr>
+<tr><td>Predictive log-likelihood per run, pooled noise (s.d. {{SDN_POOL}})</td><td class="num">{{LL_BP}}</td></tr>
+<tr><td>Correlation of μ with the 4-run decayed mean</td><td class="num">{{CORR}}</td></tr>
+</table>
+<h3>Race probabilities (<code>race_prob.py</code>)</h3>
+<p>Each runner's next run is taken as normal with its own mean and predictive s.d. Then P(i beats j) =
+Φ((μ<sub>i</sub> − μ<sub>j</sub>) / √(s<sub>i</sub>² + s<sub>j</sub>²)), and P(win), P(top 2), P(top 3) come
+from a 40-node Gauss–Hermite integral over i's run with a count of the rivals faster than it. The field is every
+declared entry. These features were built for {{ROWS}} race entries; the quadrature matches Monte Carlo within 0.004.</p>
+</div>
+</div>
+
+<h2>3. The race model as it stands</h2>
+<p>Used directly with no fitting, the win probabilities (renormalised over the runners) score <b>{{DIRECT_BZ}}</b>
+nats per race (pooled noise {{DIRECT_BP}}). For comparison, the logit fitted on the speed_par base scores {{SPB_CL}},
+and the logit fitted on log p_win alone scores {{PW_CL}}.</p>
+<div class="cols">
+<div class="card">
+<table>
+<tr><th class="num">p_win (dog noise)</th><th class="num">won</th><th class="num">runners</th>
+<th class="num">p_win (pooled)</th><th class="num">won</th></tr>
+{{CALIB_ROWS}}
+</table>
+</div>
+<div class="card">{{CALIB_NOTE}}</div>
+</div>
+
+<h2>4. What each part adds</h2>
+<p>112,002 benchmark races, leave one year out, {{FITS}} new fits; the bases are the after-state fits of
+<code>docs/SPEED_PAR_V2.html</code> (same races, same folds). Held-out nats per race; each step against the row
+named. Bold: interval above zero; italic: below.</p>
+<table>
+<tr><th rowspan="2">Set</th><th rowspan="2">Against</th><th colspan="2">Conditional logit</th><th colspan="2">LightGBM</th></tr>
+<tr><th class="num">score</th><th class="num">difference</th><th class="num">score</th><th class="num">difference</th></tr>
+{{LADDER_ROWS}}
+</table>
+
+<h2>5. On top of VarLab's sets</h2>
+<table>
+<tr><th rowspan="2">Base</th><th colspan="2">Conditional logit</th><th colspan="2">LightGBM</th></tr>
+<tr><th class="num">base score</th><th class="num">+ Bayes set</th><th class="num">base score</th><th class="num">+ Bayes set</th></tr>
+{{ON_ROWS}}
+</table>
+
+<h3>Where it helps: gain over Betfair + core + comments by kind of race</h3>
+<table>
+<tr><th>Races</th><th class="num">Races</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>
+{{SPLIT_ROWS}}
+</table>
+
+<h2>6. Caveats and next steps</h2>
+{{CAVEATS}}
+
+</main>
+</div>
+</body>
+</html>
