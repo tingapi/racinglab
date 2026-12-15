@@ -1,5 +1,17 @@
 # Status
 
+**2026-12-15: Refinements of the Bayesian ratings tested (prototype, `tools/bayes_refine/`, not in src).**
+- Heavy tails (et): E10 with Student-t runs (robust Kalman step; nut fitted 10.1). Fit loglik -2.239 -> -1.875 per
+  run, lam 0.69 -> 1.07 (calibrated), nu0 243 -> 16 (dog consistency now used). Early leader, P(lead) direct
+  (2017-2019): **0.381** vs 0.343 nats. Win model (clogit / LightGBM): alone +0.0005 / +0.0010 (3/3); with Betfair +
+  E9 0.0000 / -0.0001; with Betfair + core + comments + E9 +0.0002 (0.0000 to +0.0003, 3/3) / +0.0002 (-0.0001 to
+  +0.0006, 2/3). A better early-pace measure; the win model gains little. Adopting it in E10 awaits the human.
+- Informed priors (sp for E9, ep for E10; etp both): a new dog's prior mean from age, sex, first event a trial,
+  track, and the as-at shrunk debut means of its sire's and first trainer's other dogs (r2 0.23 speed, 0.12 early on
+  the debut figure). No gain anywhere (direct 0.0609 vs 0.0610; win-model differences within +-0.0001): only 0.6%
+  of 2017-2019 race runners have 0-2 clean runs, the trials have replaced the prior by the first race. Not adopted.
+- `cmp.bayes_refine`; live as-at CLEAN for all four (also on races with debut runners); 3 unit tests.
+
 **2026-12-15: Bayesian early-pace rating tested (prototype E10, `tools/bayes_early/`): passes the mark.**
 - The E9 filter on early_speed_par (to the first timing point), own settings fitted on 2015-2016, trial shift and
   noise fitted. Variants: ee every measured early time, ec clean runs only, et ee less a trap allowance (per track x
