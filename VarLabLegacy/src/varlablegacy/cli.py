@@ -34,6 +34,8 @@ def main(argv=None):
     bl.add_argument("--resume", action="store_true", help="continue from the last saved month (outputs/legacy_state)")
     bl.add_argument("--stop-at", default=None, help="HH:MM: start no month that would end after this time "
                                                     "(e.g. 05:30, before DBLab's 06:00 update)")
+    bl.add_argument("--min-free-gb", type=float, default=None,
+                    help="pause after any month that leaves less free memory than this (GB)")
     ah = sub.add_parser("asat-legacy", help="as-at harness of the legacy build for target days")
     ah.add_argument("--day", action="append", required=True, help="target day YYYY-MM-DD (repeatable)")
     ah.add_argument("--warm", type=int, default=1, help="months of state before the target month")
@@ -66,8 +68,9 @@ def main(argv=None):
                 stop_at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
                 if stop_at <= now:
                     stop_at += dt.timedelta(days=1)
-            if not build.build(con, first, last, a.lead, resume=a.resume, stop_at=stop_at):
-                print(f"stopped before {a.stop_at}; continue with build-legacy --resume")
+            if not build.build(con, first, last, a.lead, resume=a.resume, stop_at=stop_at,
+                               min_free_gb=a.min_free_gb):
+                print("paused; continue with build-legacy --resume")
                 return 3
         elif a.cmd == "asat-legacy":
             from . import asat_legacy

@@ -92,6 +92,24 @@ def materialise(state):
     return PriorState({w: (lambda f=f: f) for w, f in frames.items()}, source=state.source)
 
 
+def free_memory_gb():
+    """Free physical memory of the machine (Windows GlobalMemoryStatusEx), GB; None elsewhere."""
+    import ctypes
+
+    class MemStatus(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [
+            (n, ctypes.c_ulonglong) for n in ("ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile",
+                                              "ullTotalVirtual", "ullAvailVirtual", "ullAvailExtendedVirtual")]
+    try:
+        m = MemStatus()
+        m.dwLength = ctypes.sizeof(m)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return None
+        return m.ullAvailPhys / 2**30
+    except (AttributeError, OSError):
+        return None
+
+
 def empty_state(first):
     """Legacy's empty state (no saved months): an empty store loads the defaults."""
     os.makedirs(STATE_DIR, exist_ok=True)
@@ -191,7 +209,7 @@ class Builder:
             w.write(ids, {c: (df[c].to_numpy(dtype=np.float32) if c in df else np.full(len(df), np.nan, np.float32))
                           for c in cols})
 
-    def run(self, first=FIRST_MONTH, last=None, resume=False, stop_at=None):
+    def run(self, first=FIRST_MONTH, last=None, resume=False, stop_at=None, min_free_gb=None):
         """Months `first`..`last`; with `resume`, from the month after the last saved state (rows of later months are
         deleted first). With `stop_at` (a datetime), no month starts that would end after it (estimate: 1.25 x the
         last month). Returns True when the build reached `last` (catalog written), False when it stopped early."""
@@ -230,9 +248,15 @@ class Builder:
             state = load_state(end)[1]          # a continuous run reads the same saved state a resumed run would
             last_t = time.time() - t
             top = sorted(self.timings[0].items(), key=lambda x: -x[1])[:3] if self.timings else []
+            free = free_memory_gb()
             self.log(f"{start:%Y-%m}: {len(df):,} runs, {len(cur)} current-race price variables, "
                      f"{last_t:,.0f}s (total {time.time() - t_all:,.0f}s); slowest "
-                     + ", ".join(f"{n} {v:.0f}s" for n, v in top))
+                     + ", ".join(f"{n} {v:.0f}s" for n, v in top)
+                     + (f"; free memory {free:.1f} GB" if free is not None else ""))
+            if min_free_gb is not None and free is not None and free < min_free_gb and end < last:
+                self.log(f"pause: free memory {free:.1f} GB < {min_free_gb} GB after {start:%Y-%m}; "
+                         "continue with --resume")
+                return False
         self.catalog(fam_all, cur_all)
         return True
 
@@ -256,7 +280,7 @@ def catalog_entry(name, family, current_race_price):
     return e
 
 
-def build(con, first=FIRST_MONTH, last=None, lead_s=60, log=print, resume=False, stop_at=None):
+def build(con, first=FIRST_MONTH, last=None, lead_s=60, log=print, resume=False, stop_at=None, min_free_gb=None):
     """Full rebuild of the legacy feature tables (pass-A state starts empty at `first`), or `resume` from the last
     saved month; stops before `stop_at`. True when complete."""
-    return Builder(con, lead_s, log).run(first, last, resume, stop_at)
+    return Builder(con, lead_s, log).run(first, last, resume, stop_at, min_free_gb)
