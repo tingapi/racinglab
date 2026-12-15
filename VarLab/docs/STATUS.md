@@ -1,5 +1,14 @@
 # Status
 
+**2026-12-15: Beaten times scaled by speed tested (`tools/beaten_time/test.py`): no improvement, kept as published.**
+- GBGB's run_time for a beaten dog = winner's time + 0.08 s per length at every distance (median 0.080, 238-660 m).
+  Winners average 15.6-17.1 m/s at every distance (the start slows sprints), last-lap speed ~3% above average, so a
+  length as a fixed distance (L 1.30 m) would change the time per length by only about +-4%.
+- Variants fed into the E9 rating (settings and lam refitted per variant on 2015-2016): flat (published; refit
+  reproduces e9.PARAMS) next-run loglik -1.47276, winner score 0.05347 (2017-2019); wspeed (L / winner's speed)
+  -1.47730, 0.05226 (-0.0012, -0.0015 to -0.0010, worse in 3/3 years); own (the dog's own speed) 0.05223 (-0.0012).
+  Figures moved by 0.03-0.05% on average. The published flat 0.08 s is the better time; no rebuild.
+
 **2026-12-15: Refinements of the Bayesian ratings tested (prototype, `tools/bayes_refine/`, not in src).**
 - Heavy tails (et): E10 with Student-t runs (robust Kalman step; nut fitted 10.1). Fit loglik -2.239 -> -1.875 per
   run, lam 0.69 -> 1.07 (calibrated), nu0 243 -> 16 (dog consistency now used). Early leader, P(lead) direct
