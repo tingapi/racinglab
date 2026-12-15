@@ -115,4 +115,8 @@ class DBLabReader:
         df = pd.concat([df, flags, prices.set_index(df.index)], axis=1)
         cols = [c for c in df.columns if c not in ("meetingDate",)]
         df[cols[1:]] = df[cols[1:]].astype(np.float64)   # the update-cell table holds doubles (V173 casts later)
+        if df.empty:
+            # a month without racing (April 2020): legacy's MySQL reader gave an empty cursor, i.e. object columns,
+            # which the code's empty-month path casts to float32 (a datetime64 column cannot be)
+            return df.astype(object)
         return df
