@@ -1,5 +1,25 @@
 # Status
 
+**2026-12-15: Shrunk event rates (BR) and trainer form (TF) tested (prototype, `tools/bayes_form/`): together they pass the mark.**
+- BR: per dog, decayed actual-vs-expected counts with gamma-Poisson shrinkage for 12 events (win, top3, led early,
+  slow / quick break, any / early / severe trouble, rails / wide, strong / weak finish); expected = field share or
+  365-day trap / venue x distance base rate; a and half-life fitted per event on 2015-2016 (shrinkage beats the raw
+  share for all 12; win a 27.9 with no decay). 56 features (ae, sd, p, exp; field share and rank for 4 events).
+- TF: a Kalman filter per trainer on the E9 surprises of the trainer's runs (P0 0.036, q 2e-5, s2 0.84, nut 14.7),
+  plus trainer win A/E against E9 p_win (a 59.9, h 4525 d). 7 features; a slow kennel effect, not a hot streak.
+- Win model (clogit / LightGBM, 2017-2019, 112,002 races): BR alone vs the raw decayed shares +0.0100 / +0.0040;
+  over Betfair + E9 + E10: BR +0.0017 / +0.0015, TF +0.0004 / +0.0002 (TF is no better than T_conn_trn, -0.0001 /
+  -0.0002); over Betfair + core + comments + E9 + E10: BR +0.0009 / +0.0002, TF +0.0004 / +0.0004, **BR + TF +0.0013
+  (+0.0009 to +0.0017) / +0.0009 (+0.0004 to +0.0013), 3/3 years both**; Betfair + every feature (LightGBM) +0.0004
+  (-0.0002 to +0.0010, 3/3).
+- `cmp.bayes_form` (4,068,103 entries, 63 features); live as-at CLEAN on races 450338 and 597291 (rates, trainer);
+  4 unit tests.
+
+**2026-12-15: E9 with heavy-tailed (t) runs tested (`tools/bayes_refine/`, variant st): not adopted.**
+- Fit loglik -1.4728 -> -1.4633 per run (nut 12.0); p_win direct 0.0614 vs 0.0610. Win model (clogit / LightGBM):
+  alone +0.0010 / +0.0014 (3/3); with Betfair +0.0000 / +0.0002; with Betfair + core + comments + E10 +0.0002
+  (0.0000 to +0.0003) / 0.0000. Live as-at CLEAN.
+
 **2026-12-15: Beaten times scaled by speed tested (`tools/beaten_time/test.py`): no improvement, kept as published.**
 - GBGB's run_time for a beaten dog = winner's time + 0.08 s per length at every distance (median 0.080, 238-660 m).
   Winners average 15.6-17.1 m/s at every distance (the start slows sprints), last-lap speed ~3% above average, so a

@@ -24,7 +24,8 @@ from varlab.features import e1, e9, e10  # noqa: E402
 
 FIT = e9.FIT
 KS = 20.0                       # shrinkage (dogs) of the sire and trainer debut means
-VARIANTS = {"sp": ("speed", False, True), "et": ("early", True, False), "ep": ("early", False, True),
+VARIANTS = {"sp": ("speed", False, True), "st": ("speed", True, False), "et": ("early", True, False),
+            "ep": ("early", False, True),
             "etp": ("early", True, True)}
 
 

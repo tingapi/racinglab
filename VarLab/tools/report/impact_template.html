@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impact of speed_par version 2 and the Bayesian ratings</title>
+{{STYLE}}
+<style>
+.good{font-weight:600}.bad{font-style:italic}
+.legend{display:flex;gap:18px;margin:6px 0 8px;font-size:13px;color:var(--text-secondary)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+ul.tight li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>Impact of speed_par version 2 and the Bayesian ratings</h1>
+<p class="lede">Three pieces of work from 14–15 December 2026: a rebuilt speed figure (<code>speed_par</code> version 2,
+with a trouble-corrected net figure), a Bayesian speed rating (E9, <code>feat.bayes_speed</code>) and a Bayesian
+early-pace rating (E10, <code>feat.bayes_early</code>). This report puts them on one ladder, on the same {{N}}
+benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
+Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
+kept for ModelLab.</p>
+
+<h2>1. Verdict</h2>
+<div class="tiles">
+  <div class="card tile"><div class="k">{{TOT_C}}</div><div class="l">nats per race over Betfair + core 80 + comments,
+  conditional logit ({{TOT_C_CI}}, every year)</div></div>
+  <div class="card tile"><div class="k">{{TOT_L}}</div><div class="l">the same in LightGBM ({{TOT_L_CI}}, every
+  year)</div></div>
+  <div class="card tile"><div class="k">{{EDGE_CP}}</div><div class="l">more edge over the market: the features' gain
+  over Betfair alone went from {{EDGE_C0}} to {{EDGE_C1}} (conditional logit)</div></div>
+  <div class="card tile"><div class="k">{{ALL1}}</div><div class="l">best score yet: LightGBM on Betfair + every
+  feature + E9 + E10 (was {{ALL0}})</div></div>
+</div>
+<div class="note">Each of the three pieces adds on its own, in both models and in every year, on top of what was there
+before. The two Bayesian ratings carry most of it: +0.0014 to +0.0020 each against +0.0005 to +0.0011 for the new figure. With every
+catalog feature in LightGBM the gain is smaller ({{ALLT}} in all, {{ALLT_CI}}, better in {{ALLT_W}} of 3 years)
+because 1,551 features already overlap with much of it.</div>
+
+<h2>2. The ladder</h2>
+<p>Each step adds one piece to the one before: first the strongest linear set as it stood before this work, then the
+same set rebuilt on <code>speed_par</code> version 2, then E9, then E10. Step gains are paired per-race differences
+with a 95% interval; <b>bold</b> = the interval is above zero.</p>
+{{CHART}}
+{{MAIN_TABLE}}
+<p class="sub">Betfair alone scores {{BF}}. Edge over Betfair, before → after: conditional logit {{EDGE_C0}} →
+{{EDGE_C1}} ({{EDGE_CP}} more), LightGBM {{EDGE_L0}} → {{EDGE_L1}} ({{EDGE_LP}} more).</p>
+
+<h2>3. Each piece in a sentence</h2>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0"><code>speed_par</code> version 2</h3>
+<p>The day's track allowance is re-estimated from how the meeting's runners ran against their own ratings, and only
+clean runs get a figure (not eased, lame, fallen or hand-timed, within 12% of par). The 3-feature speed base alone
+went from 0.048 to 0.056 nats (conditional logit). Inside the full sets the gain is smaller (+0.0011) because other
+features already corrected for part of it.</p>
+<p>The trouble-corrected net figure (<code>speed_par</code> + time lost to trouble) adds {{NET_C}} / {{NET_L}} over
+Betfair + core as its own table. It is not in the ladder above: E9 is built on the net figure, so it carries that
+gain.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">E9: Bayesian speed rating</h3>
+<p>A Kalman filter per dog on its net figures. It gives the dog's expected rating, how sure we are (posterior s.d.), how
+consistent the dog is (its own noise, learned from its residuals) and how its rating drifts over time. Trials are
+offset and down-weighted. From these, each runner's chance of winning, placing and beating each rival in today's
+declared field (13 <code>bys__</code> features). Its p_win, used as it is, beats a fitted model on the three decayed
+means (section 4).</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">E10: Bayesian early-pace rating</h3>
+<p>The same filter on the early sectional (to the first timing point), corrected for the trap draw at each track
+and distance (from the previous 365 days), with heavy-tailed (Student-t) runs so a single bad break does not drag the
+rating. From it: P(first away), P(top two early), and against the dogs drawn either side, P(beat the inside / outside
+dog away) and P(clear of both) (17 <code>bep__</code> features). The expected
+early pace alone is about the old decayed early mean, and the race-relative probabilities carry the gain.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Where it is</h3>
+<ul class="tight">
+<li><code>varlab.speed_par</code>, <code>varlab.trouble</code> → <code>meas.feat</code>, <code>feat.net_speed_par</code></li>
+<li><code>varlab.features.e9</code> → <code>feat.bayes_speed</code> (13), <code>e10</code> →
+<code>feat.bayes_early</code> (17); 1,581 features in the catalog</li>
+<li>Settings fitted on 2015–2016 only (2014 burn-in); every table passes the as-at harness on synthetic sources and
+live races</li>
+<li>Method in detail: <code>docs/SPEED_PAR_V2.html</code>, <code>docs/BAYES_SPEED.html</code>,
+<code>docs/BAYES_SPEED_METHOD.html</code></li>
+</ul>
+</div>
+</div>
+
+<h2>4. The ratings on their own</h2>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Fitted alone, no market</h3>
+{{ALONE_TABLE}}
+<p class="sub">E9's 13 features score over a quarter more than the three decayed speed means they replace. E10 is
+about early pace, not winning, so it scores lower alone; its value is in combination (section 2).</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Probabilities used as they are (no fitting)</h3>
+<table><tr><th>E9 p_win, on the winner</th><th class="num">nats / race</th></tr>{{WIN_ROWS}}</table>
+<table><tr><th>E10 P(first away), on the early leader</th><th class="num">nats / race</th></tr>{{LEAD_ROWS}}</table>
+<p class="sub">Against picking at random. Early leader: races with one measured early leader and at least two
+measured runners.</p>
+</div>
+</div>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Is E9's p_win calibrated?</h3>
+{{CALIB}}
+<p class="sub">Runners grouped by predicted p_win in bands of 0.1 (bands with 100 or more runners), 2017–2019. The
+first version was overconfident: dogs given 0.4–0.5 won about a third of the time. Widening the spread fitted on
+2015–2016 winners brought it onto the diagonal.</p>
+</div>
+</div>
+<h3>With a smaller set: Betfair + the speed base</h3>
+{{SMALL_TABLE}}
+
+<h2>5. With every catalog feature (LightGBM)</h2>
+{{ALL_TABLE}}
+<p class="sub">This set was run with the first E10 (normal-noise runs, clean + trap allowance); the heavy-tailed
+version was a little better in every other set and is what is now built.</p>
+
+<h2>6. Tried and not adopted</h2>
+<table>
+<tr><th>Idea</th><th>Result</th></tr>
+<tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
+<tr><td>E9 with one pooled noise for every dog</td><td>Worse than dog-specific noise (direct 0.018 vs 0.029 at the
+time): consistency matters.</td></tr>
+<tr><td>E9 on the raw figure with noise inflated by trouble (BT)</td><td>Direct 0.0596, between the raw and the net
+figure; no better than BN alongside core + comments.</td></tr>
+<tr><td>Informed priors for new dogs (age, sex, track, sire's and trainer's debut means)</td><td>No gain anywhere
+(within ±0.0001): only 0.6% of race runners have 0–2 clean runs; the trials have replaced the prior by the first
+race.</td></tr>
+<tr><td>Beaten times scaled by the winner's or the dog's own speed, instead of 0.08 s per length</td><td>Worse: −0.0012
+(−0.0015 to −0.0010) in every year. Winners run 15.6–17.1 m/s at every distance, so a length costs much the same time
+everywhere; the published times are kept.</td></tr>
+</table>
+
+<h2>7. How to read the numbers</h2>
+<ul class="tight">
+<li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
+were fitted on 2015–2016, before any scored race.</li>
+<li>The runs come from four scripts written over two days, all on one panel (same races, same row order, checked by
+each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
+to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise.</li>
+<li>One nat per race is large: Betfair alone is 0.146 above random, so +0.004 is about 3% of the market's own
+information, on top of it.</li>
+</ul>
+
+<footer>Generated by <code>tools/report/impact_report.py</code> from saved per-race scores in
+<code>outputs/reports/</code> (no refitting). VarLab, 15 December 2026.</footer>
+</main>
+</div>
+</body>
+</html>

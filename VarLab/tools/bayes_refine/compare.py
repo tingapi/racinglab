@@ -33,7 +33,7 @@ SPEED = ("mu", "sd_post", "sd_noise", "sd_pred", "n_runs", "p_win", "log_p_win",
          "p_beat_min", "mu_rank", "mu_gap")
 EARLY = E.STATE + E.PROB
 BSETS = {"BS": [f"bys__{c}" for c in SPEED], "BEP": [f"bep__{c}" for c in EARLY],
-         "SP": [f"sp__{c}" for c in SPEED]}
+         "SP": [f"sp__{c}" for c in SPEED], "ST": [f"st__{c}" for c in SPEED]}
 for _v in ("et", "ep", "etp"):
     BSETS[_v.upper()] = [f"{_v}__{c}" for c in EARLY]
 EPH = "A:rnr__early_speed_par__mean__hl365d"
@@ -123,8 +123,10 @@ def run(args):
 
 
 def cells():
-    light = ["BS", "SP", "BEP", "ET", "EP", "ETP", "BF+BS+BEP", "BF+SP+BEP", "BF+BS+ET", "BF+BS+EP", "BF+BS+ETP"]
-    heavy = ["BF+CORE+CMT+BS+BEP", "BF+CORE+CMT+SP+BEP", "BF+CORE+CMT+BS+ET", "BF+CORE+CMT+BS+EP", "BF+CORE+CMT+BS+ETP"]
+    light = ["BS", "SP", "BEP", "ET", "EP", "ETP", "BF+BS+BEP", "BF+SP+BEP", "BF+BS+ET", "BF+BS+EP", "BF+BS+ETP",
+             "ST", "BF+BS", "BF+ST", "BF+ST+ET"]
+    heavy = ["BF+CORE+CMT+BS+BEP", "BF+CORE+CMT+SP+BEP", "BF+CORE+CMT+BS+ET", "BF+CORE+CMT+BS+EP", "BF+CORE+CMT+BS+ETP",
+             "BF+CORE+CMT+ST+ET"]
     return [(c, m) for m in ("clogit", "lgbm") for c in light + heavy]
 
 
@@ -144,7 +146,7 @@ def direct():
     sz = np.diff(np.append(st, len(race)))
     yr = Q["year"][st]
     out = {}
-    for v in ("bys", "sp"):
+    for v in ("bys", "sp", "st"):
         p = Q["B"][:, Q["bcol"][f"{v}__p_win"]].astype(np.float64)
         g = np.add.reduceat(np.log(np.maximum(p / np.repeat(np.add.reduceat(p, st), sz), 1e-12)) * won, st) + np.log(sz)
         out[v] = {"gain": float(g.mean()), "by_year": [float(g[yr == y].mean()) for y in YEARS]}

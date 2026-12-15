@@ -1,0 +1,253 @@
+"""docs/SPEED_BAYES_IMPACT.html: what speed_par version 2 and the Bayesian ratings (E9 bayes_speed, E10 bayes_early)
+added, as one ladder on the same 112,002 benchmark races (2017-2019, leave one year out, conditional logit and
+LightGBM). Reads the saved per-race scores only (no fitting):
+  outputs/reports/compare_vf_ll/        Betfair alone
+  outputs/reports/before_after/         B = store before speed_par v2, A = after (tools/speed_v2/before_after.py)
+  outputs/reports/bayes/                E9 variants (tools/bayes_speed/compare.py, variants.py)
+  outputs/reports/bayes_early/scores/   E9 as built (BS) and E10 prototypes (tools/bayes_early/compare.py)
+  outputs/reports/bayes_refine/scores/  E10 with t runs (ET, now in src) (tools/bayes_refine/compare.py)
+All panels share one row order (asserted by their builders against before_after/meta.npz).
+Usage: python tools/report/impact_report.py"""
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+REP = ROOT / "outputs" / "reports"
+YEARS = (2017, 2018, 2019)
+MODELS = ("clogit", "lgbm")
+MNAME = {"clogit": "Conditional logit", "lgbm": "LightGBM"}
+BLUE, ORANGE = "#257de0", "#f47230"
+
+
+def path(src, cell, model, y):
+    return {"vf": REP / "compare_vf_ll" / f"{model}__{cell}__{y}.npy",
+            "B": REP / "before_after" / f"B__{cell}__{model}__{y}.npy",
+            "A": REP / "before_after" / f"A__{cell}__{model}__{y}.npy",
+            "bayes": REP / "bayes" / f"{cell}__{model}__{y}.npy",
+            "early": REP / "bayes_early" / "scores" / f"{cell}__{model}__{y}.npy",
+            "refine": REP / "bayes_refine" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+
+
+def load(src, cell, model):
+    return [np.load(path(src, cell, model, y)) for y in YEARS]
+
+
+def score(s):
+    return float(np.concatenate(s).mean())
+
+
+def paired(a, b):
+    d = np.concatenate(a) - np.concatenate(b)
+    se = d.std(ddof=1) / np.sqrt(len(d))
+    return {"mu": d.mean(), "lo": d.mean() - 1.96 * se, "hi": d.mean() + 1.96 * se,
+            "w": sum(x.mean() > y.mean() for x, y in zip(a, b)), "n": len(d)}
+
+
+# ---------- the ladders: (label, detail, (src, cell)) ----------
+MAIN = [("Betfair 60 s alone", "the market benchmark", ("vf", "BF")),
+        ("+ core 80 + comments, old speed_par", "the strongest linear set before this work", ("B", "BF+CORE+CMT")),
+        ("speed_par version 2", "every table rebuilt on the new figure", ("A", "BF+CORE+CMT")),
+        ("+ E9 Bayesian speed rating", "feat.bayes_speed, 13 bys__ features", ("early", "BF+CORE+CMT+BS")),
+        ("+ E10 Bayesian early-pace rating", "feat.bayes_early, 17 bep__ features (t runs)",
+         ("refine", "BF+CORE+CMT+BS+ET"))]
+SMALL = [("Betfair + speed_par base (3), old", "", ("B", "BF+SPB")),
+         ("speed_par version 2", "", ("A", "BF+SPB")),
+         ("E9 in place of the base", "13 bys__ features replace the 3 decayed means", ("early", "BF+BS")),
+         ("+ E10", "", ("refine", "BF+BS+ET"))]
+ALL = [("Betfair + every catalog feature, old", "1,551 features", ("B", "BF+ALL")),
+       ("speed_par version 2", "", ("A", "BF+ALL")),
+       ("+ E9", "", ("early", "BF+ALL+BS")),
+       ("+ E10 (normal-noise version)", "the t version was not run on this set", ("early", "BF+ALL+BS+CT"))]
+ALONE = [("speed_par base (3 decayed means), old", ("B", "SPB")),
+         ("speed_par base, version 2", ("A", "SPB")),
+         ("E9 features alone (13)", ("refine", "BS")),
+         ("E10 features alone (17)", ("refine", "ET"))]
+
+
+def ladder(steps, models=MODELS):
+    out = []
+    for m in models:
+        s = [load(src, cell, m) for _, _, (src, cell) in steps]
+        rows = [{"label": steps[0][0], "detail": steps[0][1], "score": score(s[0])}]
+        for i in range(1, len(s)):
+            rows.append({"label": steps[i][0], "detail": steps[i][1], "score": score(s[i]), **paired(s[i], s[i - 1])})
+        out.append((m, rows, paired(s[-1], s[1] if steps is MAIN else s[0])))
+    return out
+
+
+# ---------- html pieces ----------
+def f4(x, sign=False):
+    return f"{x:+.4f}" if sign else f"{x:.4f}"
+
+
+def diffcell(r):
+    cls = "good" if r["lo"] > 0 else "bad" if r["hi"] < 0 else ""
+    return (f'<td class="num {cls}">{f4(r["mu"], True)}<br><span class="sub">{r["lo"]:+.4f} to {r["hi"]:+.4f}'
+            f'</span><br><span class="sub">better in {r["w"]} of 3 years</span></td>')
+
+
+def ladder_table(lad):
+    (_, r1, _), (_, r2, _) = lad
+    h = ('<table><tr><th rowspan="2">Step</th><th colspan="2" class="num">Conditional logit</th>'
+         '<th colspan="2" class="num">LightGBM</th></tr><tr><th class="num">score</th><th class="num">step gain'
+         '</th><th class="num">score</th><th class="num">step gain</th></tr>')
+    for a, b in zip(r1, r2):
+        det = f'<br><span class="sub">{a["detail"]}</span>' if a["detail"] else ""
+        h += (f'<tr><td>{a["label"]}{det}</td><td class="num">{f4(a["score"])}</td>'
+              f'{diffcell(a) if "mu" in a else "<td></td>"}<td class="num">{f4(b["score"])}</td>'
+              f'{diffcell(b) if "mu" in b else "<td></td>"}</tr>')
+    return h + "</table>"
+
+
+def one_model_table(lad):
+    m, rows, _ = lad[0]
+    h = ('<table><tr><th>Step (LightGBM only)</th><th class="num">score</th><th class="num">step gain</th></tr>')
+    for a in rows:
+        det = f'<br><span class="sub">{a["detail"]}</span>' if a["detail"] else ""
+        h += (f'<tr><td>{a["label"]}{det}</td><td class="num">{f4(a["score"])}</td>'
+              f'{diffcell(a) if "mu" in a else "<td></td>"}</tr>')
+    return h + "</table>"
+
+
+def step_chart(lad):
+    """Grouped horizontal bars: the gain of each step over the one before, 95% interval whiskers, both models."""
+    labels = [r["label"].lstrip("+ ").replace(" Bayesian", "").replace(" rating", "") for r in lad[0][1][2:]]
+    labels.append("All three together")
+    vals = {m: [r for r in rows[2:]] + [tot] for m, rows, tot in lad}
+    W, left, right, top, bh, gap, grp = 720, 200, 70, 34, 16, 2, 20
+    vmax = max(r["hi"] for m in vals for r in vals[m]) * 1.08
+    pw = W - left - right
+    x = lambda v: left + v / vmax * pw
+    H = top + len(labels) * (2 * bh + gap + grp) + 26
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Gain of each step in nats per race" '
+         f'style="max-width:{W}px;font:12.5px system-ui,sans-serif">']
+    for t in np.arange(0, vmax, 0.001):
+        s.append(f'<line x1="{x(t):.1f}" y1="{top - 6}" x2="{x(t):.1f}" y2="{H - 24}" stroke="var(--line)"/>'
+                 f'<text x="{x(t):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-secondary)">'
+                 f'{t:.3f}</text>')
+    s.append(f'<text x="{left}" y="14" fill="var(--text-secondary)">gain over the step before, nats per race '
+             f'(whisker: 95% interval)</text>')
+    for i, lab in enumerate(labels):
+        y0 = top + i * (2 * bh + gap + grp)
+        s.append(f'<text x="{left - 10}" y="{y0 + bh + 4}" text-anchor="end" fill="var(--text-primary)">{lab}</text>')
+        for j, (m, col) in enumerate(zip(MODELS, (BLUE, ORANGE))):
+            r = vals[m][i]
+            yy = y0 + j * (bh + gap)
+            w = max(x(r["mu"]) - left, 1)
+            s.append(f'<g><title>{MNAME[m]}: {r["mu"]:+.4f} ({r["lo"]:+.4f} to {r["hi"]:+.4f}), better in '
+                     f'{r["w"]} of 3 years</title>'
+                     f'<path d="M{left},{yy} h{w - 4:.1f} a4,4 0 0 1 4,4 v{bh - 8} a4,4 0 0 1 -4,4 h-{w - 4:.1f} z" '
+                     f'fill="{col}"/>'
+                     f'<line x1="{x(r["lo"]):.1f}" x2="{x(r["hi"]):.1f}" y1="{yy + bh / 2}" y2="{yy + bh / 2}" '
+                     f'stroke="var(--text-primary)" stroke-width="1.5"/>'
+                     f'<text x="{x(r["hi"]) + 6:.1f}" y="{yy + bh - 4}" fill="var(--text-secondary)">'
+                     f'{r["mu"]:+.4f}</text></g>')
+    s.append("</svg>")
+    leg = (f'<div class="legend"><span><i style="background:{BLUE}"></i>conditional logit</span>'
+           f'<span><i style="background:{ORANGE}"></i>LightGBM</span></div>')
+    return leg + "".join(s)
+
+
+def alone_table():
+    h = ('<table><tr><th>Set, fitted alone (no market)</th><th class="num">Conditional logit</th>'
+         '<th class="num">LightGBM</th></tr>')
+    for lab, (src, cell) in ALONE:
+        h += f'<tr><td>{lab}</td>' + "".join(f'<td class="num">{f4(score(load(src, cell, m)))}</td>'
+                                              for m in MODELS) + "</tr>"
+    return h + "</table>"
+
+
+def direct_rows():
+    """E9 versions from outputs/reports/bayes/direct.json (bz first, bys widened at the time, bn = E9 now); the first
+    three early-pace versions' scores are from docs/STATUS.md (their per-race files were not kept apart)."""
+    b = json.loads((REP / "bayes" / "direct.json").read_text())
+    r = json.loads((REP / "bayes_refine" / "scores" / "direct.json").read_text())
+    win = [("First version (normal spread, raw figure)", b["bz"]["gain"]),
+           ("Spread widened ×1.97 (sd_out)", b["bys"]["gain"]),
+           ("Trouble-corrected figure (BN), now E9", b["bn"]["gain"])]
+    lead = [("Every measured early time", 0.322), ("Clean runs only", 0.326),
+            ("Every time, less a trap allowance", 0.338), ("Clean + trap allowance (first E10)", r["bep"]["gain"]),
+            ("+ heavy-tailed (t) runs, now E10", r["et"]["gain"])]
+    mk = lambda rows: "".join(f'<tr><td>{a}</td><td class="num">{f4(v)}</td></tr>' for a, v in rows)
+    return mk(win), mk(lead), b
+
+
+def calib_chart(b):
+    """Predicted p_win against the observed win rate, per 0.1 band of p_win (bands with 100+ runners)."""
+    W, H, m = 360, 300, 44
+    x = lambda v: m + v / 0.6 * (W - m - 12)
+    y = lambda v: H - m + 10 - v / 0.6 * (H - m - 22)
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;font:12px system-ui,sans-serif" '
+         'role="img" aria-label="Calibration of E9 p_win">']
+    for t in (0, 0.2, 0.4, 0.6):
+        s.append(f'<line x1="{x(t):.1f}" y1="{y(0):.1f}" x2="{x(t):.1f}" y2="{y(0.6):.1f}" stroke="var(--line)"/>'
+                 f'<line x1="{x(0):.1f}" y1="{y(t):.1f}" x2="{x(0.6):.1f}" y2="{y(t):.1f}" stroke="var(--line)"/>'
+                 f'<text x="{x(t):.1f}" y="{y(0) + 16:.1f}" text-anchor="middle" fill="var(--text-secondary)">{t:.1f}'
+                 f'</text><text x="{x(0) - 6:.1f}" y="{y(t) + 4:.1f}" text-anchor="end" '
+                 f'fill="var(--text-secondary)">{t:.1f}</text>')
+    s.append(f'<line x1="{x(0)}" y1="{y(0)}" x2="{x(0.6)}" y2="{y(0.6)}" stroke="var(--muted)" '
+             'stroke-dasharray="4 4"/>')
+    s.append(f'<text x="{(x(0) + x(0.6)) / 2:.1f}" y="{H - 4}" text-anchor="middle" fill="var(--text-secondary)">'
+             'predicted p_win</text><text x="12" y="{0}" fill="var(--text-secondary)" '
+             'transform="rotate(-90 12 {0})" text-anchor="middle">observed win rate</text>'.format((y(0) + y(0.6)) / 2))
+    for k, col, lab in (("bz", ORANGE, "first version"), ("bn", BLUE, "E9 now")):
+        pts = [(p, o, n) for p, o, n in b[k]["calibration"] if n >= 100]
+        d = " ".join(f"{'M' if i == 0 else 'L'}{x(p):.1f},{y(o):.1f}" for i, (p, o, _) in enumerate(pts))
+        s.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
+        for p, o, n in pts:
+            s.append(f'<circle cx="{x(p):.1f}" cy="{y(o):.1f}" r="4.5" fill="{col}" stroke="var(--surface-1)" '
+                     f'stroke-width="2"><title>{lab}: predicted {p:.3f}, won {o:.3f}, {n:,} runners</title>'
+                     '</circle>')
+    s.append("</svg>")
+    leg = (f'<div class="legend"><span><i style="background:{BLUE}"></i>E9 now</span>'
+           f'<span><i style="background:{ORANGE}"></i>first version</span></div>')
+    return leg + "".join(s)
+
+
+def main():
+    style = re.search(r"<style>.*?</style>", (HERE / "report_template.html").read_text(encoding="utf-8"),
+                      re.S).group(0)
+    main_l, small_l, all_l = ladder(MAIN), ladder(SMALL), ladder(ALL, ("lgbm",))
+    bf = {m: rows[0]["score"] for m, rows, _ in main_l}
+    old = {m: rows[1]["score"] for m, rows, _ in main_l}
+    new = {m: rows[-1]["score"] for m, rows, _ in main_l}
+    tot = {m: t for m, _, t in main_l}
+    win_rows, lead_rows, bdir = direct_rows()
+    all_rows = all_l[0][1]
+    all_tot = paired(load("early", "BF+ALL+BS+CT", "lgbm"), load("B", "BF+ALL", "lgbm"))
+    net = {m: paired(load("A", "BF+CORE+NET", m), load("A", "BF+CORE", m)) for m in MODELS}
+    twin = {m: paired(load("early", "BF+CORE+CMT+BS", m), load("bayes", "BF+CORE+CMT+BN", m)) for m in MODELS}
+    edge = lambda m: (old[m] - bf[m], new[m] - bf[m])
+    e_c, e_l = edge("clogit"), edge("lgbm")
+    F = {
+        "N": f"{tot['clogit']['n']:,}",
+        "TOT_C": f4(tot["clogit"]["mu"], True), "TOT_L": f4(tot["lgbm"]["mu"], True),
+        "TOT_C_CI": f'{tot["clogit"]["lo"]:+.4f} to {tot["clogit"]["hi"]:+.4f}',
+        "TOT_L_CI": f'{tot["lgbm"]["lo"]:+.4f} to {tot["lgbm"]["hi"]:+.4f}',
+        "EDGE_C0": f4(e_c[0]), "EDGE_C1": f4(e_c[1]), "EDGE_CP": f"{(e_c[1] / e_c[0] - 1) * 100:.0f}%",
+        "EDGE_L0": f4(e_l[0]), "EDGE_L1": f4(e_l[1]), "EDGE_LP": f"{(e_l[1] / e_l[0] - 1) * 100:.0f}%",
+        "BF": f4(bf["clogit"]), "NEW_C": f4(new["clogit"]), "NEW_L": f4(new["lgbm"]),
+        "ALL0": f4(all_rows[0]["score"]), "ALL1": f4(all_rows[-1]["score"]), "ALLT": f4(all_tot["mu"], True),
+        "ALLT_CI": f'{all_tot["lo"]:+.4f} to {all_tot["hi"]:+.4f}', "ALLT_W": str(all_tot["w"]),
+        "NET_C": f4(net["clogit"]["mu"], True), "NET_L": f4(net["lgbm"]["mu"], True),
+        "TWIN_C": f'{twin["clogit"]["mu"]:+.5f}', "TWIN_L": f'{twin["lgbm"]["mu"]:+.4f}',
+        "CHART": step_chart(main_l), "MAIN_TABLE": ladder_table(main_l), "SMALL_TABLE": ladder_table(small_l),
+        "ALL_TABLE": one_model_table(all_l), "ALONE_TABLE": alone_table(), "WIN_ROWS": win_rows,
+        "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
+    }
+    t = (HERE / "impact_template.html").read_text(encoding="utf-8")
+    for k, v in F.items():
+        t = t.replace("{{" + k + "}}", v)
+    left = re.findall(r"\{\{[A-Z_0-9]+\}\}", t)
+    assert not left, left
+    out = ROOT / "docs" / "SPEED_BAYES_IMPACT.html"
+    out.write_text(t, encoding="utf-8", newline="\n")
+    print(f"-> {out}")
+
+
+if __name__ == "__main__":
+    main()
