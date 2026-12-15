@@ -98,13 +98,13 @@ probabilities add +0.0004 / +0.0017 more; LightGBM uses them best.</li>
 logit (+0.0005), and level with LightGBM.</li>
 <li><b>Next to all 1,551 features, the gain is small and not sure</b> (+0.0003, interval spanning zero). A large
 LightGBM over every feature already rebuilds much of this from the 400 speed variants. The Bayes set gives the same
-information in 17 columns instead.</li>
+information in 13 columns instead.</li>
 <li><b>The gain is broad.</b> It is not concentrated in lightly raced fields or close races; it is about +0.0013 in
 every group. The expected sharpest gain, for fields with a runner with 0–2 clean runs, shows only in LightGBM
 (+0.0042), on 2,648 races.</li>
 </ul>
 <p><b>Recommendation:</b> move the filter into <code>src/varlab/</code> as a measure (the state per runner) and a
-feature table (the 17 features), with its six settings fitted on 2015–2016 and stored, as the trouble costs are.</p>
+feature table (the 13 features), with its six settings fitted on 2015–2016 and stored, as the trouble costs are.</p>
 
 <h2>2. The model</h2>
 <div class="cols">
@@ -180,14 +180,14 @@ named. Bold: interval above zero; italic: below.</p>
 <tr><td>4-run decayed mean</td><td></td><td class="num">0.0418</td><td></td><td class="num">0.0416</td><td></td></tr>
 <tr><td>expected rating μ</td><td>4-run decayed mean</td><td class="num">0.0527</td><td class="num good">+0.0109<br><span class="sub">+0.0096 to +0.0122</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.0507</td><td class="num good">+0.0091<br><span class="sub">+0.0079 to +0.0104</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
 <tr><td>expected rating μ + uncertainty (4)</td><td>expected rating μ</td><td class="num">0.0688</td><td class="num good">+0.0161<br><span class="sub">+0.0150 to +0.0171</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.0700</td><td class="num good">+0.0193<br><span class="sub">+0.0180 to +0.0206</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
-<tr><td>Bayes set (17)</td><td>expected rating μ + uncertainty (4)</td><td class="num">0.0703</td><td class="num good">+0.0016<br><span class="sub">+0.0012 to +0.0019</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.0770</td><td class="num good">+0.0070<br><span class="sub">+0.0062 to +0.0077</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
-<tr><td>Bayes set, pooled noise (16)</td><td>Bayes set (17)</td><td class="num">0.0678</td><td class="num bad">-0.0025<br><span class="sub">-0.0030 to -0.0021</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num">0.0730</td><td class="num bad">-0.0040<br><span class="sub">-0.0046 to -0.0034</span><br><span class="sub">better in 0 of 3 years</span></td></tr>
+<tr><td>Bayes set (13)</td><td>expected rating μ + uncertainty (4)</td><td class="num">0.0703</td><td class="num good">+0.0016<br><span class="sub">+0.0012 to +0.0019</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.0770</td><td class="num good">+0.0070<br><span class="sub">+0.0062 to +0.0077</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
+<tr><td>Bayes set, pooled noise (12)</td><td>Bayes set (13)</td><td class="num">0.0678</td><td class="num bad">-0.0025<br><span class="sub">-0.0030 to -0.0021</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num">0.0730</td><td class="num bad">-0.0040<br><span class="sub">-0.0046 to -0.0034</span><br><span class="sub">better in 0 of 3 years</span></td></tr>
 <tr><td>log p_win alone</td><td>expected rating μ</td><td class="num">0.0574</td><td class="num good">+0.0047<br><span class="sub">+0.0043 to +0.0051</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.0569</td><td class="num good">+0.0062<br><span class="sub">+0.0056 to +0.0068</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
 <tr><td>Betfair 60 s + 4-run decayed mean</td><td></td><td class="num">0.1468</td><td></td><td class="num">0.1463</td><td></td></tr>
 <tr><td>Betfair 60 s + expected rating μ</td><td>Betfair 60 s + 4-run decayed mean</td><td class="num">0.1477</td><td class="num good">+0.0008<br><span class="sub">+0.0006 to +0.0011</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1466</td><td class="num good">+0.0004<br><span class="sub">+0.0002 to +0.0006</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
 <tr><td>Betfair 60 s + expected rating μ + uncertainty (4)</td><td>Betfair 60 s + expected rating μ</td><td class="num">0.1484</td><td class="num good">+0.0008<br><span class="sub">+0.0005 to +0.0010</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1473</td><td class="num good">+0.0006<br><span class="sub">+0.0002 to +0.0011</span><br><span class="sub">better in 2 of 3 years</span></td></tr>
-<tr><td>Betfair 60 s + Bayes set (17)</td><td>Betfair 60 s + expected rating μ + uncertainty (4)</td><td class="num">0.1488</td><td class="num good">+0.0004<br><span class="sub">+0.0002 to +0.0005</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1490</td><td class="num good">+0.0017<br><span class="sub">+0.0013 to +0.0021</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
-<tr><td>Betfair 60 s + Bayes set, pooled noise (16)</td><td>Betfair 60 s + Bayes set (17)</td><td class="num">0.1482</td><td class="num bad">-0.0006<br><span class="sub">-0.0008 to -0.0004</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num">0.1481</td><td class="num bad">-0.0009<br><span class="sub">-0.0012 to -0.0006</span><br><span class="sub">better in 0 of 3 years</span></td></tr>
+<tr><td>Betfair 60 s + Bayes set (13)</td><td>Betfair 60 s + expected rating μ + uncertainty (4)</td><td class="num">0.1488</td><td class="num good">+0.0004<br><span class="sub">+0.0002 to +0.0005</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1490</td><td class="num good">+0.0017<br><span class="sub">+0.0013 to +0.0021</span><br><span class="sub">better in 3 of 3 years</span></td></tr>
+<tr><td>Betfair 60 s + Bayes set, pooled noise (12)</td><td>Betfair 60 s + Bayes set (13)</td><td class="num">0.1482</td><td class="num bad">-0.0006<br><span class="sub">-0.0008 to -0.0004</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num">0.1481</td><td class="num bad">-0.0009<br><span class="sub">-0.0012 to -0.0006</span><br><span class="sub">better in 0 of 3 years</span></td></tr>
 </table>
 
 <h2>5. On top of VarLab's sets</h2>
@@ -224,8 +224,10 @@ calibrated probabilities as they stand.</li>
 first race would sharpen debutants, the group where the gain should be largest.</li>
 <li><b>No track or distance terms.</b> The filter uses speed_par as it is (already par- and allowance-adjusted). A
 dog's own track or distance preference stays in the other features.</li>
-<li><b>Prototype only.</b> The code is in <code>tools/bayes_speed/</code>, its table <code>cmp.bayes_feat</code>, and
-it is outside <code>feat.catalog</code>. The live as-at check is clean on two races, with unit tests for the filter,
+<li><b>Now in VarLab.</b> Prototyped in <code>tools/bayes_speed/</code> (table <code>cmp.bayes_feat</code>, which these
+numbers come from), then moved into <code>src/varlab/features/e9.py</code> as the feature table
+<code>feat.bayes_speed</code> (13 features <code>bys__*</code>; the same values to the rounding of the stored settings).
+The live as-at check is clean on two races, with unit tests for the filter,
 the as-at property, and the quadrature against Monte Carlo.</li>
 <li><b>Selection years only</b> (2017–2019, 112,002 races with SP and Betfair at 60 s); settings fitted on 2015–2016.</li>
 </ul>

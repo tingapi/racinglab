@@ -16,13 +16,13 @@ probabilities add +0.0004 / +0.0017 more; LightGBM uses them best.</li>
 logit (+0.0005), and level with LightGBM.</li>
 <li><b>Next to all 1,551 features, the gain is small and not sure</b> (+0.0003, interval spanning zero). A large
 LightGBM over every feature already rebuilds much of this from the 400 speed variants. The Bayes set gives the same
-information in 17 columns instead.</li>
+information in 13 columns instead.</li>
 <li><b>The gain is broad.</b> It is not concentrated in lightly raced fields or close races; it is about +0.0013 in
 every group. The expected sharpest gain, for fields with a runner with 0–2 clean runs, shows only in LightGBM
 (+0.0042), on 2,648 races.</li>
 </ul>
 <p><b>Recommendation:</b> move the filter into <code>src/varlab/</code> as a measure (the state per runner) and a
-feature table (the 17 features), with its six settings fitted on 2015–2016 and stored, as the trouble costs are.</p>
+feature table (the 13 features), with its six settings fitted on 2015–2016 and stored, as the trouble costs are.</p>
 
 <!-- CALIB_NOTE -->
 <h3 style="margin-top:0">Overconfident, and the models fix it</h3>
@@ -44,8 +44,10 @@ calibrated probabilities as they stand.</li>
 first race would sharpen debutants, the group where the gain should be largest.</li>
 <li><b>No track or distance terms.</b> The filter uses speed_par as it is (already par- and allowance-adjusted). A
 dog's own track or distance preference stays in the other features.</li>
-<li><b>Prototype only.</b> The code is in <code>tools/bayes_speed/</code>, its table <code>cmp.bayes_feat</code>, and
-it is outside <code>feat.catalog</code>. The live as-at check is clean on two races, with unit tests for the filter,
+<li><b>Now in VarLab.</b> Prototyped in <code>tools/bayes_speed/</code> (table <code>cmp.bayes_feat</code>, which these
+numbers come from), then moved into <code>src/varlab/features/e9.py</code> as the feature table
+<code>feat.bayes_speed</code> (13 features <code>bys__*</code>; the same values to the rounding of the stored settings).
+The live as-at check is clean on two races, with unit tests for the filter,
 the as-at property, and the quadrature against Monte Carlo.</li>
 <li><b>Selection years only</b> (2017–2019, 112,002 races with SP and Betfair at 60 s); settings fitted on 2015–2016.</li>
 </ul>

@@ -4,11 +4,14 @@
 - Per dog a local-level Kalman filter on clean speed_par runs (trials offset, noise x2.1), dog-specific noise learned
   from its residuals (prior worth 27 runs); six settings fitted on 2015-2016 predictive likelihood. Race probabilities
   (win, top 2, top 3, pairwise) by Gauss-Hermite over independent normal runs; field = every declared entry.
-  `cmp.bayes_feat` (17 features `bz_`, pooled-noise variant `bp_`); live as-at check clean; 4 unit tests.
+  `cmp.bayes_feat` (13 features `bz_`, pooled-noise variant `bp_`); live as-at check clean; 4 unit tests.
 - Results (same 112,002 races and folds as SPEED_PAR_V2): over Betfair + core + comments **+0.0013 / +0.0015**
   (clogit / LightGBM, 3 of 3 years); over Betfair + all features (LightGBM) +0.0003 (spans 0). μ beats the 4-run
   decayed mean (RMSE 1.096 vs 1.150); dog-specific noise beats pooled. Raw p_win overconfident (models recalibrate).
-- **Open (the human's call):** move it into `src/` as a measure plus feature table (recommended).
+- **Moved into `src/`** (the human, 2026-12-15): `varlab.features.e9`, table `feat.bayes_speed`, 13 features
+  `bys__*` (family speed); settings `e9.PARAMS` fitted by `e9.fit()` on 2015-2016 (refit when speed_par changes);
+  built by `build-features`; as-at harness on both synthetic sources; 1,564 features. Matches the prototype
+  (max |mu| diff 0.0008, p_win 0.0001: rounding of the stored settings).
 
 **2026-12-14: speed_par version 2 and a trouble-corrected figure; every table rebuilt (1,551 features): `docs/SPEED_PAR_V2.html`.**
 - `speed_par` v2 (`varlab.speed_par`): VF's projection allowance (meeting's runners against their incoming ratings,

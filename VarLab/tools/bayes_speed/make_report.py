@@ -16,7 +16,7 @@ BZ, BA = REP / "bayes", REP / "before_after"
 YEARS = (2017, 2018, 2019)
 MODELS = ("clogit", "lgbm")
 NAME = {"HL4R": "4-run decayed mean", "MU": "expected rating μ", "UNC": "uncertainty (4)", "PROB": "race probabilities",
-        "BZ": "Bayes set (17)", "BP": "Bayes set, pooled noise (16)", "PW": "log p_win alone", "BF": "Betfair 60 s",
+        "BZ": "Bayes set (13)", "BP": "Bayes set, pooled noise (12)", "PW": "log p_win alone", "BF": "Betfair 60 s",
         "SPB": "speed_par base (3)", "CORE": "core 80", "CMT": "comments (189)", "ALL": "every feature (1,551)"}
 
 
