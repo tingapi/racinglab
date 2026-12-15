@@ -5,7 +5,10 @@
   run, lam 0.69 -> 1.07 (calibrated), nu0 243 -> 16 (dog consistency now used). Early leader, P(lead) direct
   (2017-2019): **0.381** vs 0.343 nats. Win model (clogit / LightGBM): alone +0.0005 / +0.0010 (3/3); with Betfair +
   E9 0.0000 / -0.0001; with Betfair + core + comments + E9 +0.0002 (0.0000 to +0.0003, 3/3) / +0.0002 (-0.0001 to
-  +0.0006, 2/3). A better early-pace measure; the win model gains little. Adopting it in E10 awaits the human.
+  +0.0006, 2/3). A better early-pace measure; the win model gains little.
+- **E10 switched to t runs** (the human, 2026-12-15): `e10._filter` (nut 0 = E9's normal filter), PARAMS refitted
+  (nut 10.06, s2 1.55, nu0 15.5), OUTCOME lam 1.071; feat.bayes_early rebuilt, matches the et prototype (max |mu|
+  diff 4e-5); live as-at CLEAN; 6 tests in test_e10.
 - Informed priors (sp for E9, ep for E10; etp both): a new dog's prior mean from age, sex, first event a trial,
   track, and the as-at shrunk debut means of its sire's and first trainer's other dogs (r2 0.23 speed, 0.12 early on
   the debut figure). No gain anywhere (direct 0.0609 vs 0.0610; win-model differences within +-0.0001): only 0.6%

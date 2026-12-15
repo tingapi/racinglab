@@ -83,3 +83,16 @@ def test_nothing_without_sectionals(trots):
     assert "sectionals" not in caps and e10.catalog(e10.TBL, caps) == []
     ids, f, skipped = e10.compute(trots, e10.TBL, "canon.event", "meas.feat", [902, 903], caps)
     assert not ids and skipped == [("bep__*", {"sectionals"})]
+
+
+def test_t_runs():
+    rng = np.random.default_rng(0)
+    d = {"dog": np.repeat(np.arange(5), 30).astype(np.int64), "day": np.tile(np.arange(30) * 7, 5).astype(np.int64),
+         "x": 100 + rng.normal(0, 1, 150), "trial": np.zeros(150, bool), "off": np.zeros(150)}
+    p = dict(P, nu0=10.0)
+    from varlab.features import e9
+    np.testing.assert_allclose(e10.run(d, dict(p, nut=0.0))["mu"], e9.run(d, p)["mu"])        # nut 0: normal
+    np.testing.assert_allclose(e10.run(d, dict(p, nut=1e7))["mu"], e9.run(d, p)["mu"], atol=1e-4)
+    o = {"dog": np.ones(3, np.int64), "day": np.array([0, 7, 14], np.int64), "x": np.array([100.0, 90.0, np.nan]),
+         "trial": np.zeros(3, bool), "off": np.zeros(3)}
+    assert abs(e10.run(o, dict(p, nut=4.0))["mu"][2] - 100) < abs(e10.run(o, dict(p, nut=0.0))["mu"][2] - 100)

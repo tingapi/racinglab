@@ -2,10 +2,16 @@
 2026-12-15): for every runner, an expected early figure, the uncertainty about it, and the race features it implies
 for the start: the chance of being first away and of clearing its trap neighbours.
 
-The E9 filter (e9._filter: drift Q per day, dog-specific noise learned from its residuals, earlier days only) run on
-early_speed_par (100 x early par / the time to the first timing point; higher = faster away) of clean runs
+E9's filter (drift Q per day, dog-specific noise learned from its residuals, earlier days only) with heavy-tailed
+runs (tools/bayes_refine, the human 2026-12-15), run on early_speed_par (100 x early par / the time to the first timing point; higher = faster away) of clean runs
 (clean_run) with a measured early time (early_rank set, not hand-timed or a handslip). Trials: noise x K_TRL and a
 shift D_TRL to a race basis.
+
+Heavy tails: a run is Student-t (NUT degrees of freedom) around the dog's ability: with e the run's error and V its
+predictive variance, the run's noise is scaled by (NUT + e^2/V) / (NUT + 1) before the update, so a surprising run
+(a missed break) moves the rating less, and the consistency update uses the weight (NUT + 1) / (NUT + e^2/V). The
+settings maximise the t predictive density. Against normal runs: fit loglik -2.239 -> -1.875 per run, lam 0.69 ->
+1.07, the early leader 0.381 vs 0.343 nats (2017-2019, direct).
 
 Trap allowance: the early par is per track x distance, not per trap. A run's allowance is the mean residual of its
 track x distance x trap (a runner's early_speed_par less its race's mean, races with 2+ early times) over the 365 days
@@ -34,19 +40,19 @@ CAPS = ("sectionals",)
 VALID = ("early_rank IS NOT NULL AND early_speed_par IS NOT NULL AND NOT coalesce(hand_timed, FALSE) "
          "AND NOT coalesce(handslip, FALSE)")
 RULE = VALID + " AND coalesce(clean_run, FALSE)"
-# fitted by fit() on the 2015-2016 clean early runs of the GBGB store (2026-12-15; tools/bayes_early variant ct)
-PARAMS = {"m0": 99.7505, "P0": 2.22812, "q": 0.0105093, "s2": 4.79725, "k_trl": 0.710184, "nu0": 242.599,
-          "d_trl": 0.363336}
-# fitted by fit_lam() on 92,376 races of 2015-2016 with PARAMS: lam < 1, the run spread is too wide for the early
-# leader (heavy-tailed early figures); mean log P(lead) of the leader -1.40990 (-1.43950 unscaled, uniform -1.76949)
-OUTCOME = {"lam": 0.684987}
-_START = {"m0": 99.0, "P0": 4.0, "q": 0.01, "s2": 3.0, "k_trl": 1.5, "nu0": 20.0, "d_trl": -0.3}
+# fitted by fit() on the 2015-2016 clean early runs of the GBGB store, t runs (2026-12-15; tools/bayes_refine et)
+PARAMS = {"m0": 99.7647, "P0": 2.02298, "q": 0.00789189, "s2": 1.54545, "k_trl": 1.36564, "nu0": 15.5071,
+          "d_trl": 0.308649, "nut": 10.0588}
+# fitted by fit_lam() on 92,376 races of 2015-2016 with PARAMS: mean log P(lead) of the leader -1.37489 (-1.37625
+# unscaled, uniform -1.76949); with normal runs lam was 0.685
+OUTCOME = {"lam": 1.07100}
+_START = {"m0": 99.0, "P0": 4.0, "q": 0.01, "s2": 3.0, "k_trl": 1.5, "nu0": 20.0, "d_trl": -0.3, "nut": 6.0}
 
 FEATURES = {
     "bep__mu": "expected early figure (early_speed_par, trap allowance added for today's trap) before the race day",
     "bep__sd_post": "posterior s.d. of the dog's early ability",
-    "bep__sd_noise": "the dog's run-to-run noise s.d. of its early figure in a race",
-    "bep__sd_pred": "predictive s.d. of the next early figure: sqrt(sd_post^2 + sd_noise^2)",
+    "bep__sd_noise": "the dog's run-to-run noise scale of its early figure in a race (t runs)",
+    "bep__sd_pred": "predictive scale of the next early figure: sqrt(sd_post^2 + sd_noise^2)",
     "bep__n_runs": "clean runs with an early time (races and trials) behind the rating",
     "bep__p_lead": "P(first at the first timing point) in the declared field",
     "bep__log_p_lead": "log of bep__p_lead",
@@ -113,12 +119,66 @@ def load(con, runs, events, race_ids=None):
     return out
 
 
+@njit(cache=True)
+def _filter(dog, day, x, kappa, fit, m0, P0, q, s2, nu0, nut):
+    """e9._filter with t runs (nut > 0; nut = 0: normal runs, as e9). Rows sorted by (dog, day); each row gets the
+    state before its day, then the day's valid runs update it."""
+    n = len(x)
+    out_m, out_P, out_phi, out_n = np.empty(n), np.empty(n), np.empty(n), np.zeros(n)
+    ll, nfit = 0.0, 0
+    c0 = 0.0
+    if nut > 0:
+        c0 = math.lgamma((nut + 1) / 2) - math.lgamma(nut / 2) - 0.5 * math.log(nut * math.pi)
+    i = 0
+    while i < n:
+        g = dog[i]
+        m, P, a, b = m0, P0, nu0 / 2.0, nu0 / 2.0
+        last = day[i]
+        cnt = 0.0
+        while i < n and dog[i] == g:
+            j = i
+            while j < n and dog[j] == g and day[j] == day[i]:
+                j += 1
+            P += q * (day[i] - last)
+            last = day[i]
+            phi = b / a
+            for k in range(i, j):
+                out_m[k], out_P[k], out_phi[k], out_n[k] = m, P, phi, cnt
+            for k in range(i, j):
+                if not math.isfinite(x[k]):
+                    continue
+                R = phi * s2 * kappa[k]
+                V = P + R
+                e = x[k] - m
+                z = e * e / V
+                w = 1.0
+                if nut > 0:
+                    if fit[k]:
+                        ll += c0 - 0.5 * math.log(V) - (nut + 1) / 2 * math.log1p(z / nut)
+                        nfit += 1
+                    w = (nut + 1) / (nut + z)
+                    V = P + R / w
+                elif fit[k]:
+                    ll += -0.5 * (math.log(2.0 * math.pi * V) + z)
+                    nfit += 1
+                K = P / V
+                m += K * e
+                P = (1.0 - K) * P
+                a += 0.5
+                b += 0.5 * phi * w * z
+                phi = b / a
+                cnt += 1.0
+            i = j
+    return out_m, out_P, out_phi, out_n, ll, nfit
+
+
 def run(d, p, fit=None):
     """The state before each row's day; mu includes the row's trap allowance."""
     x = d["x"] - d["off"] + np.where(d["trial"], p["d_trl"], 0.0)
     kappa = np.where(d["trial"], p["k_trl"], 1.0)
     f = np.zeros(len(x), np.bool_) if fit is None else fit
-    m, P, phi, n, ll, nf = e9._filter(d["dog"], d["day"], x, kappa, f, p["m0"], p["P0"], p["q"], p["s2"], p["nu0"])
+    m, P, phi, n, ll, nf = _filter(d["dog"], d["day"], x, kappa, f, p["m0"], p["P0"], p["q"], p["s2"], p["nu0"],
+                                   p.get("nut", 0.0))
     noise = phi * p["s2"]
     return {"mu": m + d["off"], "sd_post": np.sqrt(P), "sd_noise": np.sqrt(noise), "sd_pred": np.sqrt(P + noise),
             "n_runs": n, "ll": ll, "n_fit": nf}
@@ -130,7 +190,7 @@ def _fit_mask(d):
 
 
 def fit(con, runs="meas.feat", events="canon.event", log=print):
-    """Empirical Bayes: the PARAMS maximising the predictive log-likelihood of FIT's valid early runs."""
+    """Empirical Bayes: the PARAMS maximising the predictive (t) log-likelihood of FIT's valid early runs."""
     from scipy.optimize import minimize
     d = load(con, runs, events)
     mask = _fit_mask(d)
