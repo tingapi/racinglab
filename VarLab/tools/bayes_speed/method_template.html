@@ -53,8 +53,10 @@ and the race probabilities come from how those curves overlap.</p>
 <h2>2. The input: clean speed figures</h2>
 <div class="cols">
 <div class="card">
-<p><b><code>speed_par</code></b> (version 2): 100 × the day-adjusted par time / the dog's time. 100 = par, higher =
-faster, about 0.3 points to a length at 480 m.</p>
+<p><b>The figure x</b> is the trouble-corrected <code>speed_par_net</code>: <code>speed_par</code> (version 2,
+100 × the day-adjusted par time / the dog's time; 100 = par, higher = faster, about 0.3 points to a length at 480 m)
+plus the time the run's comment says the dog lost to trouble (bumped, crowded, checked …). A run with no comment keeps
+its <code>speed_par</code>. The net figure filtered better than the raw one (log score 0.0610 against 0.0578).</p>
 <p><b>Clean runs only.</b> A run counts when the dog took part, was not hand-timed, eased, stopped, lame or fell,
 and finished within 12% of par. Any other run carries no information: it neither moves the rating nor counts.</p>
 </div>
@@ -179,7 +181,7 @@ spread alone, <b>{{LL_OUT}}</b> with the widened outcome spread.</p>
 <li><b>Filter settings</b> (m₀, P₀, q, s, trial factor, ν₀): <code>e9.fit()</code> chooses the values that make the
 filter's predictions of the next clean run most likely, on 2015–2016 runs (2014 is a warm-up). This is empirical Bayes;
 no year that is scored (2017 on) is used. They are stored as constants in <code>e9.PARAMS</code> and refitted when
-<code>speed_par</code> changes.</li>
+<code>speed_par</code> or the trouble costs change.</li>
 <li><b>Outcome spread</b> (λ, τ): <code>e9.fit_outcome()</code> chooses the values that give 2015–2016 winners the
 highest probability. Stored in <code>e9.OUTCOME</code>.</li>
 <li><b>As-at:</b> each runner's state comes from earlier days only, and VarLab's harness checks it. Every feature is

@@ -1,7 +1,8 @@
 """E9 Bayesian speed rating (docs/BAYES_SPEED.html; prototype in tools/bayes_speed): for every runner, an expected
 speed_par and the uncertainty about it, and the race probabilities they imply.
 
-Model, per dog, day by day over its clean runs (speed_par version 2, clean_run; trials with E1's field-size offset):
+Model, per dog, day by day over its clean runs (clean_run) of the trouble-corrected figure speed_par_net
+(= speed_par version 2 + trouble_lost; speed_par where it has no comment), trials with E1's field-size offset:
   ability  a_t = a_{t-1} + drift              drift variance Q per day between runs
   run      x   = a_t + e,  e ~ N(0, phi s2 k)  k = 1 for a race, K_TRL for a trial
   new dog  a ~ N(M0, P0); phi (the dog's consistency) starts at 1 with the weight of NU0 runs and is learned from
@@ -30,15 +31,16 @@ from . import e1
 TBL = "bayes_speed"
 FIT = ("2015-01-01", "2016-12-31")
 NODES = 40
-# fitted by fit() on the 2015-2016 clean runs of the GBGB store, speed_par version 2 (2026-12-15)
-PARAMS = {"m0": 98.9235, "P0": 2.93240, "q": 0.00866786, "s2": 0.873713, "k_trl": 2.08747, "nu0": 27.3187}
+# fitted by fit() on the 2015-2016 clean runs of the GBGB store, speed_par_net on speed_par version 2 (2026-12-15;
+# the net figure beat the raw one, tools/bayes_speed/variants.py)
+PARAMS = {"m0": 99.2186, "P0": 2.98597, "q": 0.00939313, "s2": 0.638762, "k_trl": 3.13623, "nu0": 30.3300}
 # fitted by fit_outcome() on 113,846 races of 2015-2016 with PARAMS (2026-12-15): the best spread is the run spread
-# scaled (lam 1.97), with no common race term (tau fitted to 0); mean log p_win of the winner -1.7134 (-1.7584 unscaled)
-OUTCOME = {"lam": 1.96898, "tau": 0.0}
+# scaled (lam 2.15), with no common race term (tau 0, as fitted on the raw figure); mean log p_win of the winner -1.7097
+OUTCOME = {"lam": 2.14758, "tau": 0.0}
 _START = {"m0": 99.5, "P0": 4.0, "q": 0.005, "s2": 2.0, "k_trl": 2.0, "nu0": 10.0}
 
 FEATURES = {
-    "bys__mu": "expected speed_par: the filter's mean before the race day",
+    "bys__mu": "expected trouble-corrected speed_par (speed_par_net): the filter's mean before the race day",
     "bys__sd_post": "posterior s.d. of the dog's ability (how sure the rating is)",
     "bys__sd_noise": "the dog's run-to-run noise s.d. in a race (its consistency), learned from its residuals",
     "bys__sd_pred": "predictive s.d. of the next race run: sqrt(sd_post^2 + sd_noise^2)",
@@ -108,8 +110,9 @@ def run(d, p, fit=None):
 
 def _x_sql():
     off = " ".join(f"WHEN {k} THEN {v}" for k, v in e1.TRIAL_SPEED_PAR_OFFSET.items())
+    x = "coalesce(speed_par_net, speed_par)"
     return (f"CASE WHEN NOT coalesce(clean_run, FALSE) OR speed_par IS NULL THEN NULL WHEN race_kind = 'race' "
-            f"THEN speed_par ELSE speed_par + CASE least(n_took_part, 3) {off} ELSE 0 END END")
+            f"THEN {x} ELSE {x} + CASE least(n_took_part, 3) {off} ELSE 0 END END")
 
 
 def _ids_sql(race_ids):
