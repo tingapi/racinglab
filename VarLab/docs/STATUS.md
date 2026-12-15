@@ -13,7 +13,12 @@
   +0.0021 / +0.0027; over every feature (LightGBM) +0.0006 (0.0000 to +0.0012), 2/3. Mu alone is about the decayed
   early mean; the race-relative features carry the gain.
 - Fit notes: lam 0.69 (run spread too wide for the leader) and nu0 ~250 (dog consistency barely used): heavy-tailed
-  early figures; a t / down-weighted run model is the obvious refinement. Moving ct into src awaits the human.
+  early figures; a t / down-weighted run model is the obvious refinement.
+- **Moved into `src/`** (the human, 2026-12-15): variant ct as `varlab.features.e10`, table `feat.bayes_early`, 17
+  features `bep__*` (family speed, needs sectionals; skipped for sources without); settings `e10.PARAMS` and
+  `e10.OUTCOME` (lam 0.685) fitted by `e10.fit()` / `e10.fit_lam()` on 2015-2016; built by `build-features`
+  (4,068,103 rows); matches the prototype (max |mu| diff 0.00014, p_lead 1e-5); live as-at CLEAN; 5 tests
+  (`tests/test_e10.py`); 1,581 features.
 
 **2026-12-15: Bayesian speed rating tested (prototype, `tools/bayes_speed/`): adds value; `docs/BAYES_SPEED.html`.**
 - Per dog a local-level Kalman filter on clean speed_par runs (trials offset, noise x2.1), dog-specific noise learned
