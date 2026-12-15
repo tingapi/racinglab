@@ -24,3 +24,13 @@ When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed h
   parses 98.3% of tokens) with flags chosen and checked for predictive value, and consistent across years.
 - **To decide:** ModelLab's value of the legacy flags against re-derived ones; the per-year coverage of the lookup
   (lowest 2017, 99.1%); how stable the legacy flag rules are across years.
+
+## Q3. Field = runners that ran, or all declared runners? (open, 2026-12-14)
+
+- **Now:** legacy's row set: the runners that ran (DBLab status ran / dnf / disqualified). Field-level variables (the
+  starter count, places paid, within-race ranks and normalised prices) see the final field. A withdrawal is usually
+  known before the off (vet / reserve), but not always at the decision lead.
+- **Alternative:** VarLab's rule: today's field = all declared runners (a later withdrawal is a result), which needs
+  the legacy code to carry non-runners through its batch-row step.
+- **To decide:** how often a runner is withdrawn after the decision lead (DBLab non-runners with a price at m060),
+  and ModelLab's view of the difference.

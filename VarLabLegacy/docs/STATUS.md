@@ -1,5 +1,45 @@
 # Status
 
+**2026-12-15: V4 done, at gate V4.** `outputs/varlablegacy.duckdb` holds the legacy variables for 2014-01..2026-11.
+- Tables (VarLab's layout, key `(source, race_id, runner_id)`, FLOAT values): `feat.lg_historic` 703 variables,
+  `lg_competitor` 47, `lg_delta` 23, `lg_price_price_final` 11, `lg_days_since` 10, `lg_head_to_head` 9,
+  `lg_run_ratings` 8, `lg_matchup_ratings` 4, `lg_trap_position` 2, `lg_first_run` 1: 818 variables, each table
+  3,966,917 rows, no duplicate keys; `feat.catalog` 818 entries with rows filled; `feat.skipped` empty.
+- Rows: DBLab's row set (resulted races, runs ran / dnf / disqualified) less 112 rows: 59 races with 1-2 runners,
+  which legacy's batch-row step drops (its places-paid table has no row for them). Every row is in `canon.event`
+  (rebuilt from DBLab build 37: 4,973,188 entries, 1,244,806 races).
+- Coverage by year (mean non-null share over the 818 variables; variables >= 50% non-null):
+
+  | Year | Runs | Mean coverage | Variables >= 50% |
+  |---|---|---|---|
+  | 2014 | 326,925 | 0.754 | 688 |
+  | 2015 | 337,292 | 0.795 | 695 |
+  | 2016 | 333,549 | 0.806 | 695 |
+  | 2017 | 334,324 | 0.901 | 804 |
+  | 2018 | 352,170 | 0.939 | 815 |
+  | 2019 | 353,142 | 0.941 | 818 |
+  | 2020 | 246,122 | 0.941 | 817 |
+  | 2021 | 293,493 | 0.944 | 817 |
+  | 2022 | 288,207 | 0.941 | 817 |
+  | 2023 | 297,383 | 0.935 | 817 |
+  | 2024 | 295,859 | 0.941 | 817 |
+  | 2025 | 274,736 | 0.940 | 817 |
+  | 2026 | 233,715 | 0.936 | 817 |
+
+  The early years fill as the history builds up; the 11 price variables are empty before 2017 (no exchange prices
+  in DBLab), 0.43 in 2017, 0.8-0.9 from 2021. April-May 2020 had no racing (both months run with 0 rows).
+- Build: about 13.7 h of build time over four runs (resumed with `--resume`; paused for DBLab's 06:00 update and on
+  request), 30 s per month in 2014 rising to 300-480 s from 2018 (run ratings ~90 s, matchup ratings ~60 s a month).
+  Free memory stayed above 70 GB after the state fix. The months to 2019-08 read DBLab build 36, later ones build 37
+  (the daily update adds new days only).
+- As-at harness: 0 mismatches over the 818 variables, control `ru_nfp` differs, on 2014-03-12, 2016-05-11,
+  2019-06-15, 2023-08-01, 2025-04-15 and 2026-11-30 (the last two after the build changes).
+- Tests: 56 (55 pass, the live store layout test included; canonical passes after the canon rebuild).
+- Fixes during the build: the carried state is computed each month (a lazy chain kept every month in memory); the
+  state is saved per month for `--resume`; `--stop-at`, `--min-free-gb`; empty months; stale tables dropped.
+
+**Next (V5):** hand-over: the root contracts index gains the `varlablegacy` store; ModelLab's chat adds it.
+
 **2026-12-14: V3 steps 4-6 done (gate V3a approved; code converted), at gate V3b.**
 - Inputs renamed to DBLab names inside the code's grammar (18 names + the date column; `mapping/rename.json`): a pure
   refactor, all 818 variables identical on the legacy month before and after (`tools/rename/`); 86 names changed.
