@@ -1,5 +1,20 @@
 # Status
 
+**2026-12-15: Bayesian early-pace rating tested (prototype E10, `tools/bayes_early/`): passes the mark.**
+- The E9 filter on early_speed_par (to the first timing point), own settings fitted on 2015-2016, trial shift and
+  noise fitted. Variants: ee every measured early time, ec clean runs only, et ee less a trap allowance (per track x
+  distance x trap residual, 365 days before the day, shrunk by 50 runs), ct clean + trap allowance. Race features:
+  P(first away) with lam fitted on 2015-2016 early leaders, top 2, pairwise, rank, gap, and against the trap
+  neighbours P(beat inside / outside), P(clear of both), gaps. `cmp.bayes_early` (17 features per variant); live
+  as-at CLEAN for all four; 3 unit tests (`tools/bayes_early/tests`).
+- Early leader, P(lead) used directly (2017-2019, vs uniform): ee 0.322, ec 0.326, et 0.338, **ct 0.343** nats.
+- Win model (same 112,002 races; clogit / LightGBM): ct over Betfair + core + comments + E9 **+0.0012 (+0.0009 to
+  +0.0016) / +0.0014 (+0.0009 to +0.0020)**, 3/3 years (et the same; ee, ec +0.0009 / +0.0011); over Betfair + E9
+  +0.0021 / +0.0027; over every feature (LightGBM) +0.0006 (0.0000 to +0.0012), 2/3. Mu alone is about the decayed
+  early mean; the race-relative features carry the gain.
+- Fit notes: lam 0.69 (run spread too wide for the leader) and nu0 ~250 (dog consistency barely used): heavy-tailed
+  early figures; a t / down-weighted run model is the obvious refinement. Moving ct into src awaits the human.
+
 **2026-12-15: Bayesian speed rating tested (prototype, `tools/bayes_speed/`): adds value; `docs/BAYES_SPEED.html`.**
 - Per dog a local-level Kalman filter on clean speed_par runs (trials offset, noise x2.1), dog-specific noise learned
   from its residuals (prior worth 27 runs); six settings fitted on 2015-2016 predictive likelihood. Race probabilities
