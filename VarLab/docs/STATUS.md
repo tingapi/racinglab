@@ -17,6 +17,12 @@
   direct log score 0.0578 (was 0.0295). Model gains barely move (+0.0001 / +0.0002 over the unwidened set); over
   Betfair + core + comments +0.0013 / +0.0017; over all features (LightGBM) +0.0006 (0.0000 to +0.0012).
   Method write-up: `docs/BAYES_SPEED_METHOD.html` (`tools/bayes_speed/method_report.py`).
+- **Trouble-aware variants tested** (2026-12-15, `tools/bayes_speed/variants.py` -> `cmp.bayes_var`, not in src):
+  BN filters the trouble-corrected figure (speed_par_net); BT keeps the raw figure and inflates its noise by
+  (1 + 0.45 x trouble_lost). Direct log score BN 0.0610, BT 0.0596, current 0.0578. Against the current set
+  (clogit / LightGBM): BF+BN vs BF+BW +0.0008 / +0.0009 (3/3 years); with core + comments BN +0.0002 (0.0000 to
+  +0.0003) / +0.0003 (-0.0001 to +0.0007); BT no better there. BN is the better rating, by a small margin;
+  adopting it in e9 awaits the human.
 
 **2026-12-14: speed_par version 2 and a trouble-corrected figure; every table rebuilt (1,551 features): `docs/SPEED_PAR_V2.html`.**
 - `speed_par` v2 (`varlab.speed_par`): VF's projection allowance (meeting's runners against their incoming ratings,

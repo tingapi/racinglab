@@ -35,6 +35,8 @@ BSETS = {"MU": ["bz_mu"], "UNC": ["bz_sd_post", "bz_sd_noise", "bz_sd_pred", "bz
 BSETS["BZ"] = BSETS["MU"] + BSETS["UNC"] + BSETS["PROB"]
 BSETS["BW"] = ["bys__mu", "bys__sd_post", "bys__sd_noise", "bys__sd_pred", "bys__n_runs"] + [f"bys__{c}" for c in PROB]
 BSETS["PWW"] = ["bys__log_p_win"]                  # BW / PWW: feat.bayes_speed, race probabilities on the widened spread
+for _v in ("bn", "bt"):                            # trouble-aware variants (variants.py, cmp.bayes_var)
+    BSETS[_v.upper()] = [f"{_v}__{c}" for c in ("mu", "sd_post", "sd_noise", "sd_pred", "n_runs")] + [f"{_v}__{c}" for c in PROB]
 HL4R = "A:rnr__speed_par__mean__hl4r"
 
 
@@ -52,9 +54,10 @@ def build_panel():
                       AND count(*) FILTER (WHERE entry_status IN ('ran', 'dnf', 'disqualified') AND (sp_decimal IS NULL
                           OR race_id || '-' || runner_id NOT IN (SELECT race_id || '-' || runner_id FROM canon.market_m060
                           WHERE bf_win_back0 IS NOT NULL AND bf_win_lay0 IS NOT NULL))) = 0)
-        SELECT e.race_id, e.runner_id, """ + ", ".join(f"{'w' if c.startswith('bys__') else 'b'}.{c}" for c in cols) + """
+        SELECT e.race_id, e.runner_id, """ + ", ".join(
+            f"{'w' if c.startswith('bys__') else 'v' if c[:4] in ('bn__', 'bt__') else 'b'}.{c}" for c in cols) + """
         FROM canon.event e JOIN r USING (race_id) LEFT JOIN cmp.bayes_feat b USING (race_id, runner_id)
-        LEFT JOIN feat.bayes_speed w USING (race_id, runner_id)
+        LEFT JOIN feat.bayes_speed w USING (race_id, runner_id) LEFT JOIN cmp.bayes_var v USING (race_id, runner_id)
         WHERE e.entry_status IN ('ran', 'dnf', 'disqualified') ORDER BY e.race_id, e.runner_id""").fetchnumpy()
     assert (np.asarray(keys["race_id"]) == m["race"]).all(), "row order differs from the before/after panel"
     B = np.column_stack([np.asarray(keys[c].filled(np.nan) if np.ma.isMaskedArray(keys[c]) else keys[c], np.float32)
@@ -121,10 +124,11 @@ def run(args):
 LADDER = ["HL4R", "MU", "MU+UNC", "BZ", "BP", "PW", "BF+HL4R", "BF+MU", "BF+MU+UNC", "BF+BZ", "BF+BP"]
 ON = ["SPB+BZ", "BF+SPB+BZ", "BF+CORE+BZ", "BF+CORE+CMT+BZ", "BF+CORE+CMT+BP"]
 WIDE = ["BW", "PWW", "BF+BW", "BF+CORE+CMT+BW"]
+TROUBLE = ["BN", "BT", "BF+BN", "BF+BT", "BF+CORE+CMT+BN", "BF+CORE+CMT+BT"]
 
 
 def jobs(res, threads):
-    cells = [(c, m) for c in LADDER + ON + WIDE for m in ("clogit", "lgbm")] + [("BF+ALL+BZ", "lgbm"),
+    cells = [(c, m) for c in LADDER + ON + WIDE + TROUBLE for m in ("clogit", "lgbm")] + [("BF+ALL+BZ", "lgbm"),
                                                                                ("BF+ALL+BW", "lgbm")]
     out = [(c, m, y, threads) for c, m in cells for y in YEARS if f"{c}|{m}|{y}" not in res]
     out.sort(key=lambda j: (j[1] == "clogit", -sum(len(x) for x in split(j[0]))))
@@ -138,8 +142,8 @@ def direct():
     st = C._starts(race)
     sizes = np.diff(np.append(st, len(race)))
     out = {}
-    for v in ("bz", "bp", "bys"):
-        p = Q["B"][:, Q["bcol"][f"{v}_p_win" if v != "bys" else "bys__p_win"]].astype(np.float64)
+    for v in ("bz", "bp", "bys", "bn", "bt"):
+        p = Q["B"][:, Q["bcol"][f"{v}_p_win" if v in ("bz", "bp") else f"{v}__p_win"]].astype(np.float64)
         p = p / np.repeat(np.add.reduceat(p, st), sizes)
         g = np.add.reduceat(np.log(np.maximum(p, 1e-12)) * won, st) + np.log(sizes)
         yr = Q["year"][st]
@@ -157,7 +161,7 @@ def main():
     ap.add_argument("--workers", type=int, default=9)
     ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
-    if not (OUTD / "B.npy").exists() or "bys__mu" not in json.loads((OUTD / "cols.json").read_text()):
+    if not (OUTD / "B.npy").exists() or "bn__mu" not in json.loads((OUTD / "cols.json").read_text()):
         build_panel()
     direct()
     out = OUTD / "results.json"
