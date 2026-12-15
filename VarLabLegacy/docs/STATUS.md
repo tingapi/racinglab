@@ -1,6 +1,12 @@
 # Status
 
-**2026-12-15: V4 done, at gate V4.** `outputs/varlablegacy.duckdb` holds the legacy variables for 2014-01..2026-11.
+**2026-12-15: V5 (VarLabLegacy's part) done; gate V4 approved.** Store 0.1 published: `legacy.contract` written
+(`cli publish --dblab-builds 36,37`; data 2014-01-06..2026-11-30, 818 variables, 10 tables, 3,966,917 rows, lead
+60 s); consumer rules in `docs/STORE.md`; root contracts index and roadmap updated. Remaining: ModelLab's chat adds the
+store to its inputs (attach read-only as `varlablegacy`, check `legacy.contract`, join on `(source, race_id,
+runner_id)`).
+
+**2026-12-15: V4 done (gate approved).** `outputs/varlablegacy.duckdb` holds the legacy variables for 2014-01..2026-11.
 - Tables (VarLab's layout, key `(source, race_id, runner_id)`, FLOAT values): `feat.lg_historic` 703 variables,
   `lg_competitor` 47, `lg_delta` 23, `lg_price_price_final` 11, `lg_days_since` 10, `lg_head_to_head` 9,
   `lg_run_ratings` 8, `lg_matchup_ratings` 4, `lg_trap_position` 2, `lg_first_run` 1: 818 variables, each table

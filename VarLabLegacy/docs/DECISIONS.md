@@ -69,3 +69,6 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   would end after that time (05:30 keeps clear of DBLab's 06:00 update).
 - 2026-12-15: Month time grows with history until the windows fill: the run ratings solve one system per race day
   over 450 days (full by about 2015-04); the run history is capped at 4 years and the aggregates at 3 (2017-18).
+- 2026-12-15: Gate V4 approved by the human. V5: the store's contract is `legacy.contract` (one row, its own schema, so
+  `feat.*` stays VarLab's layout), written by `cli publish --dblab-builds ...`; store version 0.1. Consumer rules in
+  `docs/STORE.md`.

@@ -31,7 +31,7 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 | `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.x (VarLab supports major 2 only) |
 | `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
 | `features.catalog` | VarLab | to be defined in P1 | none yet |
-| `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout | none yet (V4) |
+| `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout; check `legacy.contract` first; rules in `VarLabLegacy\docs\STORE.md` | 0.1 (2026-12-15; data 2014-01..2026-11) |
 
 ## DBLab holds live data
 

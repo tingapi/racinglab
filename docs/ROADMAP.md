@@ -7,11 +7,11 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 | P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | done: A–C 2026-12-10, D 2026-12-11 (junction removed); last check: the 12 Dec 06:00 run on the new path |
 | P1 | VarLab | canonical schema + `dblab_gbgb` adapter + synthetic second source -> feature engine + store + contract -> families 1–5 | not started |
 | V1 | VarLabLegacy | fork VarLab's DBLab base (attach, contract, canon.event, market, as-at harness, store) | done 2026-12-14 (gate approved) |
-| V2 | VarLabLegacy | inventory Cyber, copy manifest, copy the variable-generation code unchanged | not started |
-| V3 | VarLabLegacy | map legacy MySQL fields to DBLab (read-only MySQL probe), coverage; convert the code to DBLab names, as-at feeding | not started |
+| V2 | VarLabLegacy | inventory Cyber, copy manifest, copy the variable-generation code unchanged | done 2026-12-14 (gate approved) |
+| V3 | VarLabLegacy | map legacy MySQL fields to DBLab (read-only MySQL probe), coverage; convert the code to DBLab names, as-at feeding | done 2026-12-14 (gates V3a, V3b approved) |
 | P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
-| V4 | VarLabLegacy | full build into `varlablegacy.duckdb` (VarLab's store layout), as-at harness per family | not started |
-| V5 | VarLabLegacy, then ModelLab | hand-over: contracts index; ModelLab adds the store to its inputs | not started |
+| V4 | VarLabLegacy | full build into `varlablegacy.duckdb` (VarLab's store layout), as-at harness per family | done 2026-12-15 (gate approved): 818 variables, 2014-01..2026-11 |
+| V5 | VarLabLegacy, then ModelLab | hand-over: contracts index; ModelLab adds the store to its inputs | VarLabLegacy's part done 2026-12-15 (store 0.1, `VarLabLegacy/docs/STORE.md`); ModelLab's part next |
 | P4 | DBLab, then ModelLab | Betfair history + market contract, then backtest v1 | exchange prices from tracker LiveData loaded in DBLab (contract 2.0); market contract next |
 | P5 | ModelLab | 2nd/3rd finishing models, place and forecast/tricast evaluation | not started |
 | P6 | DBLab + VarLab | first real second source (US GH or OZ trots), a new adapter only | not started |
@@ -23,8 +23,8 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
   prices, B5–B8).
 - **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness), plus exchange prices under the day
   and decision-point as-at rules (2026-12-11). See `VarLab/docs/STATUS.md`.
-- **VarLabLegacy:** created 2026-12-14; replaces LegacyCalc and gates L1 / L2 (`docs/DECISIONS.md`). V1 done (VarLab's
-  DBLab base forked at `bc77045`); next V2. See `VarLabLegacy/docs/STATUS.md`.
+- **VarLabLegacy:** created 2026-12-14; replaces LegacyCalc and gates L1 / L2 (`docs/DECISIONS.md`). V1-V4 done; store
+  0.1 published 2026-12-15 (818 legacy variables, 2014-01..2026-11). See `VarLabLegacy/docs/STATUS.md`.
 - **ModelLab:** folder skeleton only (rules, docs, settings); no code until P2.
 
 ## Finishing P0: rename to RacingLab, move DBLab in (runbook)

@@ -4,6 +4,7 @@
     python -m varlablegacy.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlablegacy.duckdb
     python -m varlablegacy.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
     python -m varlablegacy.cli build-legacy [--first 2014-01 --last 2026-11 --lead 60] [--resume] [--stop-at 05:30]
+    python -m varlablegacy.cli publish --dblab-builds 36,37   # legacy.contract (the store's version)
     python -m varlablegacy.cli asat-legacy --day 2019-06-15 [--day ...]   # as-at harness of the legacy build
 """
 import argparse
@@ -36,6 +37,8 @@ def main(argv=None):
                                                     "(e.g. 05:30, before DBLab's 06:00 update)")
     bl.add_argument("--min-free-gb", type=float, default=None,
                     help="pause after any month that leaves less free memory than this (GB)")
+    pb = sub.add_parser("publish", help="write legacy.contract from the finished store (V5)")
+    pb.add_argument("--dblab-builds", required=True, help="DBLab build ids the build read, e.g. 36,37")
     ah = sub.add_parser("asat-legacy", help="as-at harness of the legacy build for target days")
     ah.add_argument("--day", action="append", required=True, help="target day YYYY-MM-DD (repeatable)")
     ah.add_argument("--warm", type=int, default=1, help="months of state before the target month")
@@ -72,6 +75,9 @@ def main(argv=None):
                                min_free_gb=a.min_free_gb):
                 print("paused; continue with build-legacy --resume")
                 return 3
+        elif a.cmd == "publish":
+            from . import publish
+            print(publish.publish(con, a.dblab_builds).T.to_string(header=False))
         elif a.cmd == "asat-legacy":
             from . import asat_legacy
             bad = 0

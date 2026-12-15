@@ -56,3 +56,19 @@ def test_live_store_layout():
         assert con.execute("SELECT count(*) FROM feat.catalog WHERE rows IS NULL").fetchone()[0] == 0
     finally:
         con.close()
+
+
+def test_live_contract_matches_the_store():
+    con = _built()
+    try:
+        if not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'legacy' "
+                           "AND table_name = 'contract'").fetchone()[0]:
+            pytest.skip("legacy.contract not published yet")
+        from varlablegacy import publish
+        c = con.execute("SELECT * FROM legacy.contract").df()
+        assert len(c) == 1 and c.store_version[0] == publish.STORE_VERSION
+        assert c.variables[0] == con.execute("SELECT count(*) FROM feat.catalog").fetchone()[0]
+        assert c.rows[0] == con.execute("SELECT count(*) FROM feat.lg_historic").fetchone()[0]
+        assert c.tables[0] == con.execute("SELECT count(DISTINCT tbl) FROM feat.catalog").fetchone()[0]
+    finally:
+        con.close()
