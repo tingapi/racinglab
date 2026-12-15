@@ -44,3 +44,28 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   levels include same-day rows but blank same-day raw me / ra / ru metrics), so the monthly period machinery is
   kept and checked by the as-at harness in V4. Prices: two passes per month, 'off' prices for everything and
   the decision lead (m060) for the current-race price variables (gate V3a 1(a)).
+- 2026-12-14: V4 build (`varlablegacy.build`, CLI `build-legacy`): calendar months from 2014-01 (state empty there),
+  legacy's historic path per month (request = the 818 variables + what stage 12 rolls; state carried in memory;
+  legacy output assembly with first-run screening). Pass B at the decision lead (60 s) supplies the 11 current-race
+  price variables (no earlier-day node in their closure; the first-run flag is not one). Tables `feat.lg_<family>`.
+- 2026-12-14: As-at fixes in the copied code, found by the harness (`varlablegacy.asat_legacy`, CLI `asat-legacy`),
+  each behind a VarLabLegacy constant in `legacy/constants.py`: (1) `EVERY_PERIOD_DATE_IS_CURRENT`: in a multi-day
+  period legacy rated a run only if its own result was known (run / match-up ratings); now every period date is a
+  current run date; (2) `V173_KEEP_FLOAT`: post-race inputs are never down-cast to uint8, because legacy's log of a
+  uint8 position is float16-precise and of a float32 one float32-precise, so values depended on whether today's
+  results were present (about 4e-5 relative); (3) `RETAIN_EMPTY_COLUMNS`: empty input columns kept, as float32 NaN
+  (DBLab has no exchange prices before ~2017; dropping them changed the schema and the rolled state month to month).
+  Also pandas `future.infer_string` off, as Cyber ran the code. Harness: 818 variables, 0 mismatches on 2014-03-12,
+  2019-06-15, 2023-08-01, 2026-11-30; no effect from later days of the month.
+- 2026-12-14: Known as-at limit, not fixed: the row set is the runners that ran (legacy's), so a race's field and
+  starter count exclude non-runners withdrawn before the off. VarLab uses all declared runners. Open question Q3.
+- 2026-12-15: Build memory: the carried state is computed at the end of each month (`build.materialise`), not lazily.
+  The lazy loaders of `carry_state(store=None)` kept every earlier month's result alive (42 GB by 2016-09). Values
+  are the same: legacy's own store path rolls the state eagerly too.
+- 2026-12-15: The build is resumable. After each month the state is saved to `outputs/legacy_state/<YYYY-MM>/`
+  (parquet_store's lossless frame format; the newest 2 months kept). Every month, also in a continuous run, reads
+  its state back from there, so a resumed run equals a continuous one (checked: the saved state reads back
+  identical). `build-legacy --resume` deletes rows of later months first; `--stop-at HH:MM` starts no month that
+  would end after that time (05:30 keeps clear of DBLab's 06:00 update).
+- 2026-12-15: Month time grows with history until the windows fill: the run ratings solve one system per race day
+  over 450 days (full by about 2015-04); the run history is capped at 4 years and the aggregates at 3 (2017-18).

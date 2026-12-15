@@ -11,10 +11,12 @@ Per calendar month, as legacy's historic path (`legacy.api.historic`) runs it:
 Rows: DBLab race runs (docs/MAPPING.md section 2); key (source, race_id, runner_id) = ('dblab_gbgb', race_id, dog_id).
 Tables `feat.lg_<family>` (one per legacy family), `feat.catalog`, `feat.skipped` (varlablegacy.store).
 """
+import json
+import os
 import re
-import tempfile
+import shutil
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -28,9 +30,12 @@ with warnings.catch_warnings():
     pd.set_option("future.infer_string", False)
 
 from . import store  # noqa: E402
+from .config import OUT_DIR
 from .dblab_input import DBLabReader
 from .legacy import api
-from .legacy.adapters.parquet_store import ParquetStateStore
+from .legacy import constants as k
+from .legacy.adapters.state_store import PriorState
+from .legacy.adapters.parquet_store import ParquetStateStore, read_frame, write_frame
 from .legacy.context import Country, RunContext, RunMode, Sport
 from .legacy.families.inputs import Period, UpdateCellSource
 from .legacy.plan.output import assemble_historic_period, index_request
@@ -40,6 +45,8 @@ from .legacy.plan.runner import run_period
 from .legacy.runconfig import Config
 
 SOURCE = "dblab_gbgb"
+STATE_DIR = OUT_DIR / "legacy_state"   # the carried state after each month, for --resume (not in git)
+KEEP_STATES = 2
 FIRST_MONTH = date(2014, 1, 1)          # DBLab's GBGB data starts 2014-01-06; legacy state starts empty there
 PRICE_INPUTS = ("ra_exc_", "ru_exc_")
 # families whose nodes aggregate earlier days (a variable that uses one of them is not a current-race variable)
@@ -73,6 +80,60 @@ def current_race_price_variables(plan, variables):
     return out
 
 
+def materialise(state):
+    """The rolled state with its three frames computed now, holding nothing else.
+
+    Without a store, `carry_state` returns loaders that roll each frame on first access; they keep the month's whole
+    result (batch, scratch) and the previous state alive, so every month stayed in memory (42 GB and a growing month
+    time by 2016). Rolling all three frames now is legacy's own order with a store (`carry_state(store=...)` rolls
+    eagerly), and the inputs are the same: the month's result and the prior frames."""
+    frames = {k.STATE_ALLTIME: state.all_time, k.STATE_AGGREGATES: state.aggregates,
+              k.STATE_COMPETITOR_AGGREGATES: state.competitor_aggregates}
+    return PriorState({w: (lambda f=f: f) for w, f in frames.items()}, source=state.source)
+
+
+def empty_state(first):
+    """Legacy's empty state (no saved months): an empty store loads the defaults."""
+    os.makedirs(STATE_DIR, exist_ok=True)
+    return ParquetStateStore(root=str(STATE_DIR / "_empty")).load(context(first), first, intramonth=False)
+
+
+def save_state(start, end, state, info):
+    """The month's carried state, frame by frame (parquet_store's lossless frame format), then `done.json` last as
+    the commit marker. Keeps the newest KEEP_STATES months."""
+    d = STATE_DIR / f"{start:%Y-%m}"
+    shutil.rmtree(d, ignore_errors=True)
+    comp = state.competitor_aggregates
+    write_frame(str(d / "all_time.parquet"), state.all_time, {"content": "all_time"})
+    write_frame(str(d / "aggregates.parquet"), state.aggregates, {"content": "aggregates"})
+    for i, f in enumerate(comp):
+        write_frame(str(d / f"competitor.{i}.parquet"), f, {"content": "competitor", "i": i})
+    with open(d / "done.json", "w", encoding="utf-8", newline="") as fh:
+        json.dump({"start": str(start), "end": str(end), "n_competitor": len(comp), **info}, fh)
+    saved = sorted(p for p in STATE_DIR.iterdir() if p.is_dir() and (p / "done.json").exists() and p.name[0] != "_")
+    for p in saved[:-KEEP_STATES]:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def load_state(end=None):
+    """(end of month, PriorState, info) of the newest committed month (or of the month ending `end`);
+    (None, None, None) if there is none."""
+    saved = sorted(p for p in STATE_DIR.iterdir() if p.is_dir() and (p / "done.json").exists()
+                   and p.name[0] != "_") if STATE_DIR.exists() else []
+    if end is not None:
+        saved = [p for p in saved if p.name == f"{end:%Y-%m}"]
+    if not saved:
+        return None, None, None
+    d = saved[-1]
+    info = json.loads((d / "done.json").read_text(encoding="utf-8"))
+    frames = {k.STATE_ALLTIME: read_frame(str(d / "all_time.parquet")),
+              k.STATE_AGGREGATES: read_frame(str(d / "aggregates.parquet")),
+              k.STATE_COMPETITOR_AGGREGATES: [read_frame(str(d / f"competitor.{i}.parquet"))
+                                              for i in range(info["n_competitor"])]}
+    state = PriorState({w: (lambda f=f: f) for w, f in frames.items()}, source=f"saved {d.name}")
+    return date.fromisoformat(info["end"]), state, info
+
+
 def _table_of(family):
     return "lg_" + re.sub(r"[^a-z0-9]+", "_", family.lower()).strip("_")
 
@@ -89,8 +150,10 @@ class Builder:
 
     def _period(self, ctx, cfg, start, end, reader, request, state, extend):
         frame = UpdateCellSource(reader, ctx, cfg).months(start, end)
-        return run_period(self.registry, self.cache, ctx, cfg, Period(start, end, "walk", start - end), frame,
-                          request, state, batch_rows=True, extend_request=extend)
+        r = run_period(self.registry, self.cache, ctx, cfg, Period(start, end, "walk", start - end), frame,
+                       request, state, batch_rows=True, extend_request=extend)
+        getattr(self, "timings", []).append(r.timings)
+        return r
 
     def month(self, start, end, state):
         ctx = context(end)
@@ -111,7 +174,7 @@ class Builder:
         df, _ = assemble_historic_period(a.batch, a.plan, ctx, (start, end), [], variables, None,
                                          set(cfg.update_cell_mapping.values()), optimise_results=True,
                                          retain_empty_columns=cfg.retain_empty_columns)
-        new_state = carry_state(a, state, self.registry, ctx, final=False, store=None)
+        new_state = materialise(carry_state(a, state, self.registry, ctx, final=False, store=None))
         families = {v: a.plan.table.nodes[v].family for v in variables if v in a.plan.table.nodes}
         return df, variables, families, cur, new_state
 
@@ -128,22 +191,50 @@ class Builder:
             w.write(ids, {c: (df[c].to_numpy(dtype=np.float32) if c in df else np.full(len(df), np.nan, np.float32))
                           for c in cols})
 
-    def run(self, first=FIRST_MONTH, last=None):
+    def run(self, first=FIRST_MONTH, last=None, resume=False, stop_at=None):
+        """Months `first`..`last`; with `resume`, from the month after the last saved state (rows of later months are
+        deleted first). With `stop_at` (a datetime), no month starts that would end after it (estimate: 1.25 x the
+        last month). Returns True when the build reached `last` (catalog written), False when it stopped early."""
         last = last or self.con.execute("SELECT data_to FROM src.model.contract").fetchone()[0]
         t_all = time.time()
-        with tempfile.TemporaryDirectory() as tmp:
-            state = ParquetStateStore(root=tmp).load(context(first), first, intramonth=False)   # empty
-            cur_all, fam_all = set(), {}
-            for start, end in months(first, last):
-                t = time.time()
-                df, variables, families, cur, state = self.month(start, end, state)
-                self.write(df, variables, families)
-                cur_all |= set(cur)
-                fam_all.update(families)
-                self.log(f"{start:%Y-%m}: {len(df):,} runs, {len(cur)} current-race price variables, "
-                         f"{time.time() - t:,.0f}s (total {time.time() - t_all:,.0f}s)")
+        cur_all, fam_all = set(), {}
+        if resume:
+            done, state, info = load_state()
+            if done is None:
+                raise RuntimeError(f"--resume: no saved state in {STATE_DIR}")
+            first = done + timedelta(days=1)
+            self.layout = info["layout"]
+            cur_all, fam_all = set(info["current"]), info["families"]
+            for tbl in self.layout:
+                self.con.execute(f"DELETE FROM {store.SCHEMA}.{tbl} WHERE race_id IN "
+                                 "(SELECT race_id FROM canon.event WHERE race_date >= ?)", [first])
+                w = store.TableWriter(self.con, tbl)
+                w.started = True
+                self.writers[tbl] = w
+            self.log(f"resume from {first:%Y-%m} (state as of {done})")
+        else:
+            shutil.rmtree(STATE_DIR, ignore_errors=True)
+            state = empty_state(first)
+        last_t = None
+        for start, end in months(first, last):
+            if stop_at is not None and last_t is not None and datetime.now() + timedelta(seconds=1.25 * last_t) > stop_at:
+                self.log(f"stop: {start:%Y-%m} would end after {stop_at:%H:%M}; continue with --resume")
+                return False
+            t = time.time()
+            self.timings = []
+            df, variables, families, cur, state = self.month(start, end, state)
+            self.write(df, variables, families)
+            cur_all |= set(cur)
+            fam_all.update(families)
+            save_state(start, end, state, {"layout": self.layout, "current": sorted(cur_all), "families": fam_all})
+            state = load_state(end)[1]          # a continuous run reads the same saved state a resumed run would
+            last_t = time.time() - t
+            top = sorted(self.timings[0].items(), key=lambda x: -x[1])[:3] if self.timings else []
+            self.log(f"{start:%Y-%m}: {len(df):,} runs, {len(cur)} current-race price variables, "
+                     f"{last_t:,.0f}s (total {time.time() - t_all:,.0f}s); slowest "
+                     + ", ".join(f"{n} {v:.0f}s" for n, v in top))
         self.catalog(fam_all, cur_all)
-        return time.time() - t_all
+        return True
 
     def catalog(self, families, current):
         for tbl, cols in self.layout.items():
@@ -165,6 +256,7 @@ def catalog_entry(name, family, current_race_price):
     return e
 
 
-def build(con, first=FIRST_MONTH, last=None, lead_s=60, log=print):
-    """Full rebuild of the legacy feature tables (pass-A state starts empty at `first`)."""
-    return Builder(con, lead_s, log).run(first, last)
+def build(con, first=FIRST_MONTH, last=None, lead_s=60, log=print, resume=False, stop_at=None):
+    """Full rebuild of the legacy feature tables (pass-A state starts empty at `first`), or `resume` from the last
+    saved month; stops before `stop_at`. True when complete."""
+    return Builder(con, lead_s, log).run(first, last, resume, stop_at)

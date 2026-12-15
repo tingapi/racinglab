@@ -3,7 +3,7 @@
     python -m varlablegacy.cli check        # attach DBLab read-only and check the model.* contract
     python -m varlablegacy.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlablegacy.duckdb
     python -m varlablegacy.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
-    python -m varlablegacy.cli build-legacy [--first 2014-01 --last 2026-11 --lead 60]   # feat.lg_* + feat.catalog
+    python -m varlablegacy.cli build-legacy [--first 2014-01 --last 2026-11 --lead 60] [--resume] [--stop-at 05:30]
     python -m varlablegacy.cli asat-legacy --day 2019-06-15 [--day ...]   # as-at harness of the legacy build
 """
 import argparse
@@ -31,6 +31,9 @@ def main(argv=None):
     bl.add_argument("--first", default="2014-01", help="first month YYYY-MM (state starts empty there)")
     bl.add_argument("--last", default=None, help="last month YYYY-MM (default: DBLab's data_to)")
     bl.add_argument("--lead", type=int, default=60, help="decision lead (s) for the current race's prices")
+    bl.add_argument("--resume", action="store_true", help="continue from the last saved month (outputs/legacy_state)")
+    bl.add_argument("--stop-at", default=None, help="HH:MM: start no month that would end after this time "
+                                                    "(e.g. 05:30, before DBLab's 06:00 update)")
     ah = sub.add_parser("asat-legacy", help="as-at harness of the legacy build for target days")
     ah.add_argument("--day", action="append", required=True, help="target day YYYY-MM-DD (repeatable)")
     ah.add_argument("--warm", type=int, default=1, help="months of state before the target month")
@@ -56,7 +59,16 @@ def main(argv=None):
             if a.last:
                 y, m = map(int, a.last.split("-"))
                 last = (dt.date(y, m, 28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
-            build.build(con, first, last, a.lead)
+            stop_at = None
+            if a.stop_at:
+                hh, mm = map(int, a.stop_at.split(":"))
+                now = dt.datetime.now()
+                stop_at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+                if stop_at <= now:
+                    stop_at += dt.timedelta(days=1)
+            if not build.build(con, first, last, a.lead, resume=a.resume, stop_at=stop_at):
+                print(f"stopped before {a.stop_at}; continue with build-legacy --resume")
+                return 3
         elif a.cmd == "asat-legacy":
             from . import asat_legacy
             bad = 0
