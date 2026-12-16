@@ -14,6 +14,8 @@
 --     more than 8 days after the race, the trainer from thedogs.co.uk (saved the day after
 --     the race) is used when available. trainer_source says which; GBGB's value is kept
 --     in trainer_id_gbgb / trainer_name_gbgb.
+--   * owners have no race-day source before Apr 2019: owner_source = gbgb_late marks owners as
+--     at a late scrape (30 May 2019 for 2014 to Mar 2019), which carry look-ahead.
 CREATE SCHEMA IF NOT EXISTS model;
 
 CREATE OR REPLACE VIEW model.run AS
@@ -28,6 +30,7 @@ SELECT r.race_id, r.meeting_id, r.race_date, r.track_id, r.race_kind, r.trap, r.
        r.trainer_id AS trainer_id_gbgb, r.trainer_name_raw AS trainer_name_gbgb,
        td.td_trainer_raw AS trainer_name_thedogs,
        r.owner_group_id, r.owner_name_raw,
+       CASE WHEN late THEN 'gbgb_late' ELSE 'gbgb' END AS owner_source,
        d.sire_id, d.dam_id,
        d.sex AS dog_sex, d.colour AS dog_colour, d.born_month AS dog_born_month, d.origin AS dog_origin,
        r.status, r.position, r.dead_heat,
@@ -172,6 +175,9 @@ COMMENT ON COLUMN model.race.tricast_dividend IS 'Tricast dividend in pounds for
 COMMENT ON COLUMN model.race.tricast_n_combos IS 'Number of distinct tricast combinations declared: see model.race_bet.';
 
 COMMENT ON COLUMN model.run.trainer_name_raw IS 'Race-day trainer: from thedogs.co.uk where GBGB''s copy was scraped more than 8 days after the race (before Apr 2019), else as first published by GBGB. See trainer_source and DATA_NOTES S6.';
+COMMENT ON COLUMN model.run.owner_name_raw IS 'Owner as first published by GBGB. Before Apr 2019 this is the owner as at 30 May 2019, not race day (no race-day source exists). See owner_source and DATA_NOTES S6.';
+COMMENT ON COLUMN model.run.owner_group_id IS 'Owner group of owner_name_raw. See owner_source and DATA_NOTES S6.';
+COMMENT ON COLUMN model.run.owner_source IS 'gbgb = GBGB copy scraped within 8 days of the race (race-day owner, give or take a week); gbgb_late = only a late copy (owner as at that scrape: 30 May 2019 for 2014 to Mar 2019, plus late scrapes in 2020 and 2024), has look-ahead, use with care.';
 COMMENT ON COLUMN model.run.trainer_source IS 'gbgb = GBGB copy scraped within 8 days of the race; thedogs = race-day trainer from thedogs.co.uk; gbgb_late = only GBGB''s late copy (trainer as at that scrape, e.g. 30 May 2019), use with care.';
 COMMENT ON COLUMN model.run.trainer_id_gbgb IS 'Trainer shown by GBGB (first published copy). Before Apr 2019 this is the trainer as at 30 May 2019.';
 COMMENT ON COLUMN model.run.connections_rewritten_later IS 'True when a later copy of this result shows a different name, trainer, owner or season (GBGB rewrote it with current values).';

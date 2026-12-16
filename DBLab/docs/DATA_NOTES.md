@@ -455,7 +455,10 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - **Coverage:** before 2019, 97–98% of race runs and 59–69% of trial runs have source `thedogs`. 11–17% of those differ from GBGB's as-at-2019 trainer, mostly transfers that GBGB lost.
   - **What `gbgb_late` covers:** about 52k race runs before June 2019 that thedogs lacks, plus late GBGB scrapes after that: 442 meetings in 2020 (median 75 days late) and 316 in 2024 (median 19 days).
   - **Trainer names:** thedogs names go through the same name registry, so an identical name key is the same trainer. thedogs sometimes shortens initials (N Mcellistrim / N E M Mcellistrim). Names seen only on thedogs are paired with similar GBGB names in `review/candidates_thedogs_trainer.csv` for review. Most of them are trainers who retired before May 2019 and are genuinely separate people.
-  - Owners are not on the thedogs pages, so owners before June 2019 remain as at 30 May 2019.
+- **Owners (from 16 Dec 2026):** no source of race-day owners before Apr 2019 exists in what DBLab holds. The thedogs.co.uk pages have no owner field, the tracker LiveData has none, and no GBGB copy of a pre-Apr-2019 meeting was scraped before 30 May 2019. Owners for 2014 to Mar 2019 therefore stay as at 30 May 2019.
+  - **Size:** owner changes between consecutive runs are 0.00 per 1,000 in 2014–2018, against about 3.4 per 1,000 from 2020. For dogs whose whole careers fall in Jun 2019 – May 2026, 7.4% of race runs had a different owner from the dog's owner at its last run (trainers: 15.5%). Expect about that share of pre-Apr-2019 owners to be wrong.
+  - **In `model.run`:** `owner_source` = `gbgb` (first copy scraped within 8 days of the race) or `gbgb_late` (owner as at a later scrape), using the same 8-day rule as `trainer_source`. The update rule is already the same as for trainers: the first-published owner is kept (above).
+  - **Rule:** for owner features, use `owner_source = 'gbgb'`, or treat `gbgb_late` owners as "owner as at the scrape" (look-ahead).
 
 ### S2. The same meeting saved twice
 - **Scale:** 10 meetings appear in two files. 6 of them differ, e.g. a corrected date or updated trainer and owner details.
@@ -522,4 +525,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | B5–B8: LiveData prices (Mar 2017 – today): Betfair win/place/exacta at two price levels, Betdaq win/place (Jun 2018 – Jun 2023); model.bf_market, model.bf_exacta, name_ok and bf_n_name_mismatch; link by track name + scheduled start; contract 2.0 (columns renamed and removed). |
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
+| 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |

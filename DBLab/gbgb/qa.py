@@ -168,6 +168,8 @@ CHECKS = [
 INFO = [
     ("trainer source in model.run by race kind (thedogs = race-day trainer from thedogs.co.uk; gbgb_late = GBGB copy scraped >8 days after the race)",
      "SELECT race_kind, trainer_source, count(*) FROM model.run GROUP BY ALL ORDER BY 1, 2"),
+    ("owner source in model.run by race kind (gbgb_late = owner as at a scrape >8 days after the race, DATA_NOTES S6)",
+     "SELECT race_kind, owner_source, count(*) FROM model.run GROUP BY ALL ORDER BY 1, 2"),
     ("thedogs.co.uk runner rows matched to a run (DATA_NOTES S6)",
      "SELECT count(*), count(td_trainer_id) FROM core.run_thedogs"),
     ("LiveData races by link result (DATA_NOTES B6)",

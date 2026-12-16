@@ -1,4 +1,4 @@
-contract_version,2.1
+contract_version,2.2
 view,column,type
 bf_exacta,race_id,BIGINT
 bf_exacta,race_date,DATE
@@ -250,6 +250,7 @@ run,trainer_name_gbgb,VARCHAR
 run,trainer_name_thedogs,VARCHAR
 run,owner_group_id,INTEGER
 run,owner_name_raw,VARCHAR
+run,owner_source,VARCHAR
 run,sire_id,INTEGER
 run,dam_id,INTEGER
 run,dog_sex,VARCHAR
@@ -316,6 +317,7 @@ run_race,trainer_name_gbgb,VARCHAR
 run_race,trainer_name_thedogs,VARCHAR
 run_race,owner_group_id,INTEGER
 run_race,owner_name_raw,VARCHAR
+run_race,owner_source,VARCHAR
 run_race,sire_id,INTEGER
 run_race,dam_id,INTEGER
 run_race,dog_sex,VARCHAR
