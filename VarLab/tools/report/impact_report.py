@@ -6,6 +6,9 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/bayes/                E9 variants (tools/bayes_speed/compare.py, variants.py)
   outputs/reports/bayes_early/scores/   E9 as built (BS) and E10 prototypes (tools/bayes_early/compare.py)
   outputs/reports/bayes_refine/scores/  E10 with t runs (ET, now in src) (tools/bayes_refine/compare.py)
+  outputs/reports/bayes_form/scores/    E11 event rates (BR), E12 trainer form (TF) prototypes (tools/bayes_form)
+  outputs/reports/bayes_form/scores_src/  the same re-scored from feat.bayes_rates / feat.bayes_trainer
+  outputs/reports/bayes_joint/scores/   the joint pace + finish model, not adopted (tools/bayes_joint/compare.py)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -29,7 +32,10 @@ def path(src, cell, model, y):
             "A": REP / "before_after" / f"A__{cell}__{model}__{y}.npy",
             "bayes": REP / "bayes" / f"{cell}__{model}__{y}.npy",
             "early": REP / "bayes_early" / "scores" / f"{cell}__{model}__{y}.npy",
-            "refine": REP / "bayes_refine" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "refine": REP / "bayes_refine" / "scores" / f"{cell}__{model}__{y}.npy",
+            "form": REP / "bayes_form" / "scores" / f"{cell}__{model}__{y}.npy",
+            "formsrc": REP / "bayes_form" / "scores_src" / f"{cell}__{model}__{y}.npy",
+            "joint": REP / "bayes_joint" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -47,34 +53,55 @@ def paired(a, b):
             "w": sum(x.mean() > y.mean() for x, y in zip(a, b)), "n": len(d)}
 
 
-# ---------- the ladders: (label, detail, (src, cell)) ----------
+# ---------- the ladders: (label, detail, (src, cell)[, (src, cell) to pair the step against]) ----------
+# A step from another script is paired against the same set as refitted in that script (LightGBM refits differ by
+# up to ~0.0008 between scripts; conditional logit agrees to 1e-7).
 MAIN = [("Betfair 60 s alone", "the market benchmark", ("vf", "BF")),
         ("+ core 80 + comments, old speed_par", "the strongest linear set before this work", ("B", "BF+CORE+CMT")),
         ("speed_par version 2", "every table rebuilt on the new figure", ("A", "BF+CORE+CMT")),
         ("+ E9 Bayesian speed rating", "feat.bayes_speed, 13 bys__ features", ("early", "BF+CORE+CMT+BS")),
         ("+ E10 Bayesian early-pace rating", "feat.bayes_early, 17 bep__ features (t runs)",
-         ("refine", "BF+CORE+CMT+BS+ET"))]
+         ("refine", "BF+CORE+CMT+BS+ET")),
+        ("+ E11 event rates + E12 trainer form", "feat.bayes_rates 56 br__, feat.bayes_trainer 7 btf__",
+         ("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF"), ("form", "BF+CORE+CMT+BS+BEP"))]
 SMALL = [("Betfair + speed_par base (3), old", "", ("B", "BF+SPB")),
          ("speed_par version 2", "", ("A", "BF+SPB")),
          ("E9 in place of the base", "13 bys__ features replace the 3 decayed means", ("early", "BF+BS")),
-         ("+ E10", "", ("refine", "BF+BS+ET"))]
+         ("+ E10", "", ("refine", "BF+BS+ET")),
+         ("+ E11 event rates", "", ("form", "BF+BS+BEP+BR"), ("form", "BF+BS+BEP"))]
 ALL = [("Betfair + every catalog feature, old", "1,551 features", ("B", "BF+ALL")),
        ("speed_par version 2", "", ("A", "BF+ALL")),
        ("+ E9", "", ("early", "BF+ALL+BS")),
-       ("+ E10 (normal-noise version)", "the t version was not run on this set", ("early", "BF+ALL+BS+CT"))]
+       ("+ E10 (normal-noise version)", "", ("early", "BF+ALL+BS+CT")),
+       ("E10 with t runs, as built", "in place of the normal-noise version; gain over + E9", ("form", "BF+ALL+BS+BEP"),
+        ("early", "BF+ALL+BS")),
+       ("+ E11 + E12", "", ("form", "BF+ALL+BS+BEP+BR+TF"), ("form", "BF+ALL+BS+BEP"))]
 ALONE = [("speed_par base (3 decayed means), old", ("B", "SPB")),
          ("speed_par base, version 2", ("A", "SPB")),
          ("E9 features alone (13)", ("refine", "BS")),
-         ("E10 features alone (17)", ("refine", "ET"))]
+         ("E10 features alone (17)", ("refine", "ET")),
+         ("E11 event rates alone (56)", ("form", "BR")),
+         ("E12 trainer form alone (7)", ("form", "TF"))]
+# the joint pace + finish model (not adopted): (label, new set, base set, models)
+JOINT = [("Joint rating, over E9 + E10 alone", "BS+BEP+JR", "BS+BEP", MODELS),
+         ("+ simulated race with first-bend crowding", "BS+BEP+JR+JX", "BS+BEP+JR", MODELS),
+         ("Crowding race on E9 + E10 unchanged (no joint rating)", "BS+BEP+J0", "BS+BEP", MODELS),
+         ("Joint rating, over Betfair + E9 + E10", "BF+BS+BEP+JR", "BF+BS+BEP", MODELS),
+         ("+ simulated race with first-bend crowding", "BF+BS+BEP+JR+JX", "BF+BS+BEP+JR", MODELS),
+         ("Joint rating + crowding, over the full set", "BF+CORE+CMT+BS+BEP+BR+TF+JR+JX", "BF+CORE+CMT+BS+BEP+BR+TF",
+          MODELS),
+         ("The same, over every catalog feature + E9-E12", "BF+ALL+BS+BEP+BR+TF+JR+JX", "BF+ALL+BS+BEP+BR+TF",
+          ("lgbm",))]
 
 
 def ladder(steps, models=MODELS):
     out = []
     for m in models:
-        s = [load(src, cell, m) for _, _, (src, cell) in steps]
+        s = [load(*st[2], m) for st in steps]
         rows = [{"label": steps[0][0], "detail": steps[0][1], "score": score(s[0])}]
         for i in range(1, len(s)):
-            rows.append({"label": steps[i][0], "detail": steps[i][1], "score": score(s[i]), **paired(s[i], s[i - 1])})
+            base = load(*steps[i][3], m) if len(steps[i]) > 3 else s[i - 1]
+            rows.append({"label": steps[i][0], "detail": steps[i][1], "score": score(s[i]), **paired(s[i], base)})
         out.append((m, rows, paired(s[-1], s[1] if steps is MAIN else s[0])))
     return out
 
@@ -116,7 +143,7 @@ def one_model_table(lad):
 def step_chart(lad):
     """Grouped horizontal bars: the gain of each step over the one before, 95% interval whiskers, both models."""
     labels = [r["label"].lstrip("+ ").replace(" Bayesian", "").replace(" rating", "") for r in lad[0][1][2:]]
-    labels.append("All three together")
+    labels.append("All together")
     vals = {m: [r for r in rows[2:]] + [tot] for m, rows, tot in lad}
     W, left, right, top, bh, gap, grp = 720, 200, 70, 34, 16, 2, 20
     vmax = max(r["hi"] for m in vals for r in vals[m]) * 1.08
@@ -152,6 +179,15 @@ def step_chart(lad):
     return leg + "".join(s)
 
 
+def joint_table():
+    h = ('<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>')
+    for lab, new, base, ms in JOINT:
+        h += f"<tr><td>{lab}</td>" + "".join(
+            diffcell(paired(load("joint", new, m), load("joint", base, m))) if m in ms else "<td></td>"
+            for m in MODELS) + "</tr>"
+    return h + "</table>"
+
+
 def alone_table():
     h = ('<table><tr><th>Set, fitted alone (no market)</th><th class="num">Conditional logit</th>'
          '<th class="num">LightGBM</th></tr>')
@@ -166,9 +202,12 @@ def direct_rows():
     three early-pace versions' scores are from docs/STATUS.md (their per-race files were not kept apart)."""
     b = json.loads((REP / "bayes" / "direct.json").read_text())
     r = json.loads((REP / "bayes_refine" / "scores" / "direct.json").read_text())
+    j = json.loads((REP / "bayes_joint" / "scores" / "direct.json").read_text())
     win = [("First version (normal spread, raw figure)", b["bz"]["gain"]),
            ("Spread widened ×1.97 (sd_out)", b["bys"]["gain"]),
-           ("Trouble-corrected figure (BN), now E9", b["bn"]["gain"])]
+           ("Trouble-corrected figure (BN), now E9", b["bn"]["gain"]),
+           ("Joint pace + finish, independent race (not adopted)", j["jp_ind__p_win"]),
+           ("Joint pace + finish, first-bend crowding (not adopted)", j["jp_int__p_win"])]
     lead = [("Every measured early time", 0.322), ("Clean runs only", 0.326),
             ("Every time, less a trap allowance", 0.338), ("Clean + trap allowance (first E10)", r["bep"]["gain"]),
             ("+ heavy-tailed (t) runs, now E10", r["et"]["gain"])]
@@ -218,7 +257,11 @@ def main():
     tot = {m: t for m, _, t in main_l}
     win_rows, lead_rows, bdir = direct_rows()
     all_rows = all_l[0][1]
-    all_tot = paired(load("early", "BF+ALL+BS+CT", "lgbm"), load("B", "BF+ALL", "lgbm"))
+    all_tot = paired(load("form", "BF+ALL+BS+BEP+BR+TF", "lgbm"), load("B", "BF+ALL", "lgbm"))
+    form = {m: paired(load("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF", m), load("form", "BF+CORE+CMT+BS+BEP", m))
+            for m in MODELS}
+    jfull = {m: paired(load("joint", "BF+CORE+CMT+BS+BEP+BR+TF+JR+JX", m),
+                       load("joint", "BF+CORE+CMT+BS+BEP+BR+TF", m)) for m in MODELS}
     net = {m: paired(load("A", "BF+CORE+NET", m), load("A", "BF+CORE", m)) for m in MODELS}
     twin = {m: paired(load("early", "BF+CORE+CMT+BS", m), load("bayes", "BF+CORE+CMT+BN", m)) for m in MODELS}
     edge = lambda m: (old[m] - bf[m], new[m] - bf[m])
@@ -233,6 +276,11 @@ def main():
         "BF": f4(bf["clogit"]), "NEW_C": f4(new["clogit"]), "NEW_L": f4(new["lgbm"]),
         "ALL0": f4(all_rows[0]["score"]), "ALL1": f4(all_rows[-1]["score"]), "ALLT": f4(all_tot["mu"], True),
         "ALLT_CI": f'{all_tot["lo"]:+.4f} to {all_tot["hi"]:+.4f}', "ALLT_W": str(all_tot["w"]),
+        "FORM_C": f4(form["clogit"]["mu"], True), "FORM_L": f4(form["lgbm"]["mu"], True),
+        "JFULL_C": f4(jfull["clogit"]["mu"], True), "JFULL_L": f4(jfull["lgbm"]["mu"], True),
+        "JFULL_C_CI": f'{jfull["clogit"]["lo"]:+.4f} to {jfull["clogit"]["hi"]:+.4f}',
+        "JFULL_L_CI": f'{jfull["lgbm"]["lo"]:+.4f} to {jfull["lgbm"]["hi"]:+.4f}',
+        "JOINT_TABLE": joint_table(),
         "NET_C": f4(net["clogit"]["mu"], True), "NET_L": f4(net["lgbm"]["mu"], True),
         "TWIN_C": f'{twin["clogit"]["mu"]:+.5f}', "TWIN_L": f'{twin["lgbm"]["mu"]:+.4f}',
         "CHART": step_chart(main_l), "MAIN_TABLE": ladder_table(main_l), "SMALL_TABLE": ladder_table(small_l),
