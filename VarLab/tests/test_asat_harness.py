@@ -124,6 +124,27 @@ def test_harness_on_synthetic(synthetic):
     assert (5, 1, 3, 2) in rows and (4, 1, 0, 0) in rows
 
 
+def last_weight(con, inp, race_ids):
+    """As-at: the weight at the dog's last run on an earlier day."""
+    return con.execute(f"""
+        SELECT t.race_id, t.runner_id, arg_max(h.weight_kg, h.event_seq)
+        FROM {inp.events} t LEFT JOIN {inp.events} h ON h.runner_id = t.runner_id AND h.race_date < t.race_date
+        WHERE t.race_id IN ({_ids(race_ids)}) GROUP BY ALL""").fetchall()
+
+
+def leaky_today_weight(con, inp, race_ids):
+    """Leaky: today's weight is a result (weighed on the day, known to us only after the race)."""
+    return con.execute(f"SELECT race_id, runner_id, weight_kg FROM {inp.events} "
+                       f"WHERE race_id IN ({_ids(race_ids)})").fetchall()
+
+
+def test_today_weight_is_a_result(synthetic):
+    build_gbgb(synthetic)
+    synthetic.execute("UPDATE canon.event SET weight_kg = 30 + runner_id + race_id / 10")
+    assert asat.check(synthetic, last_weight, "canon.event", TARGETS) == []
+    assert asat.check(synthetic, leaky_today_weight, "canon.event", TARGETS) != []
+
+
 def test_market_harness_on_synthetic(synthetic):
     build_gbgb(synthetic)
     assert asat.check(synthetic, market_asat, "canon.event", TARGETS, lead_s=60) == []

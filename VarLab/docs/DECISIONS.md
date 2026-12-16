@@ -94,3 +94,5 @@ One dated line per decision, newest last.
 - 2026-12-15: Shrunk event rates and trainer form prototyped in tools/bayes_form (the human approved the plan): together +0.0013 / +0.0009 over Betfair + core + comments + E9 + E10, 3/3 years, interval above zero (pass); not in src yet.
 - 2026-12-16: Event rates and trainer form move into src (the human): varlab.features.e11 (feat.bayes_rates, 56 br__) and e12 (feat.bayes_trainer, 7 btf__), settings fitted on 2015-2016 as constants; an entry with no trainer gets the prior and counts in the field.
 - 2026-12-16: The joint pace + finish model (model 5, tools/bayes_joint) is not adopted: the joint rating adds +0.0007 / +0.0004 over Betfair + E9 + E10 but only +0.0001 / +0.0002 over the full set (interval spans zero); the first-bend crowding simulation adds nothing to fitted models.
+- 2026-12-16: Today's weight is a result: not known to us until after the race, so never an input for the same race; weight_kg is to be added to the as-at result columns (the human).
+- 2026-12-16: Owners and owner changes are only valid after May 2020 (the human); no owner-change features until the owner input data is cleaned up.

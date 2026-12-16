@@ -89,6 +89,7 @@ RESULT_COLUMNS = [
     "entry_status", "finish_pos", "dead_heat", "lengths_behind_prev", "lengths_behind_winner",
     "finish_time_s", "prize_won", "early_time_s", "comment_raw",
     "sp_decimal", "sp_fav", "sp_rank", "sp_n",
+    "weight_kg",  # weighed on the day, known to us only from the result (docs/DECISIONS.md 2026-12-16)
 ]
 
 ENUMS = {
