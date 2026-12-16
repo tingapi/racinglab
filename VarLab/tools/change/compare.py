@@ -3,7 +3,7 @@ benchmark races of 2017-2019, leave one year out, conditional logit and LightGBM
 before/after panel: same races, row order and fits).
 
 Sets: CC every cc__ feature; CC_G / CC_D / CC_T / CC_W / CC_N / CC_M one part (grade, distance, trap, weight,
-trainer, multi); CCx<part> every part but that one; GA speed_par's time-based grade adjustment (meas.feat.grade_adj);
+trainer, multi); CCx<part> every part but that one; CT the trimmed set (grade, distance, weight), CDW without grade; GA speed_par's time-based grade adjustment (meas.feat.grade_adj);
 BS E9, BEP E10, BR the event rates (feat.bayes_rates), TF trainer form (feat.bayes_trainer).
 Usage: python tools/change/compare.py [--workers 9 --threads 4] [--rebuild] [--only cell ...]"""
 import argparse
@@ -45,6 +45,8 @@ BSETS = {"BS": [f"bys__{c}" for c in SPEED], "BEP": [f"bep__{c}" for c in EARLY]
 for _k, _p in PART.items():
     BSETS[f"CC_{_k}"] = [f"cc__{f}" for f in CH.PARTS[_p]]
     BSETS[f"CCx{_k}"] = [c for c in CH.FEATURES if c not in BSETS[f"CC_{_k}"]]
+BSETS["CT"] = BSETS["CC_G"] + BSETS["CC_D"] + BSETS["CC_W"]          # trimmed E13: grade, distance, weight
+BSETS["CDW"] = BSETS["CC_D"] + BSETS["CC_W"]                          # trimmed E13 without grade
 TABLE = {"bys": "feat.bayes_speed", "bep": "feat.bayes_early", "br": "feat.bayes_rates", "btf": "feat.bayes_trainer",
          "cc": "cmp.circumstance", "grade_adj": "meas.feat"}
 ALIAS = {"feat.bayes_speed": "w", "feat.bayes_early": "x", "feat.bayes_rates": "r", "feat.bayes_trainer": "t",
@@ -135,8 +137,10 @@ def cells():
     light = [base, f"{base}+CC", f"{base}+CC_G", f"{base}+GA"]
     full = "BF+CORE+CMT+BS+BEP+BR+TF"
     heavy = [full, f"{full}+CC"] + [f"{full}+CCx{k}" for k in PART]
-    out = [(c, m) for m in ("clogit", "lgbm") for c in light + heavy]
-    return out + [("BF+ALL+BS+BEP+BR+TF", "lgbm"), ("BF+ALL+BS+BEP+BR+TF+CC", "lgbm")]
+    trim = [f"{base}+CT", f"{base}+CC_W", f"{full}+CT", f"{full}+CDW", f"{full}+CC_W"]
+    out = [(c, m) for m in ("clogit", "lgbm") for c in light + heavy + trim]
+    return out + [("BF+ALL+BS+BEP+BR+TF", "lgbm"), ("BF+ALL+BS+BEP+BR+TF+CC", "lgbm"),
+                  ("BF+ALL+BS+BEP+BR+TF+CT", "lgbm")]
 
 
 def jobs(res, threads, only=None):
