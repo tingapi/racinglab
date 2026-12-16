@@ -1,5 +1,22 @@
 # Status
 
+**2026-12-16: Change of circumstance (E13) in src: feat.circumstance, 27 cc__ features (grade, distance, weight).**
+- `varlab.features.e13`, after E12 in the build (reads E9's feat.bayes_speed). Grade: a numeric level per track x
+  grade (decayed mean incoming E9 rating of its runners, shrunk to the track letter level + a slope per class number,
+  fitted 2015-2016: A -0.546, D -1.042 ...), its step from the last race(s), rating vs grade, track level, race type.
+  Distance: ratio, band (91 track x distance bands from 2014-2016 letters) and its step, usual, first at the band,
+  band figure gap. Weight (capability weights): earlier races and trials only, 15-50 kg: deviation, step, slope, sd.
+  Today's weight is a result: weight_kg is an as-at result column (canonical.RESULT_COLUMNS, harness test).
+- Prototype in tools/change (40 features, cmp.circumstance kept): +0.0007 / +0.0018 over the full set; trap,
+  trainer and track-change parts dropped (no gain; -0.0008 LightGBM together, trap -0.0006). Grade levels alone add
+  nothing (as speed_par's grade_adj); weight carries about two thirds. Grade study: outputs/reports/grades.
+- Build 186 s, 4,068,103 rows. Against cmp.circumstance: every entry, 26 columns equal; dst_vs_usual 666 more values
+  (a past race with no distance no longer blanks it). Live as-at CLEAN (450338, 597291; tools/change/check_src.py).
+  Re-scored from the store (CHANGE_SRC=1 tools/change/compare.py): over Betfair + core + comments + E9-E12 +0.0007
+  (+0.0005 to +0.0010) clogit, +0.0024 (+0.0019 to +0.0030) LightGBM; over Betfair + E9 + E10 +0.0007 / +0.0023;
+  BF + ALL + E9-E12 +0.0021 (+0.0014 to +0.0028), best 0.1629; all 3/3 years. Impact report updated.
+- Tests: test_e13 (5), tools/change/tests (3); test_e1 catalog count 1644 -> 1671; full suite 218 passed, 1 skipped.
+
 **2026-12-16: Joint pace + finish model (Bayesian model 5) prototyped in tools/bayes_joint: fails the mark, not adopted.**
 - Bivariate filter on (early less trap allowance, whole run), E9 / E10 marginal settings kept, three correlations
   fitted on 2015-2016 (prior 0.69, drift 0.56, run noise 0.39): predictive log-likelihood -1.6227 per run against

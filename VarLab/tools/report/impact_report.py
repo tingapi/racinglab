@@ -35,7 +35,8 @@ def path(src, cell, model, y):
             "refine": REP / "bayes_refine" / "scores" / f"{cell}__{model}__{y}.npy",
             "form": REP / "bayes_form" / "scores" / f"{cell}__{model}__{y}.npy",
             "formsrc": REP / "bayes_form" / "scores_src" / f"{cell}__{model}__{y}.npy",
-            "joint": REP / "bayes_joint" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "joint": REP / "bayes_joint" / "scores" / f"{cell}__{model}__{y}.npy",
+            "chgsrc": REP / "change" / "scores_src" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -63,19 +64,23 @@ MAIN = [("Betfair 60 s alone", "the market benchmark", ("vf", "BF")),
         ("+ E10 Bayesian early-pace rating", "feat.bayes_early, 17 bep__ features (t runs)",
          ("refine", "BF+CORE+CMT+BS+ET")),
         ("+ E11 event rates + E12 trainer form", "feat.bayes_rates 56 br__, feat.bayes_trainer 7 btf__",
-         ("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF"), ("form", "BF+CORE+CMT+BS+BEP"))]
+         ("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF"), ("form", "BF+CORE+CMT+BS+BEP")),
+        ("+ E13 change of circumstance", "feat.circumstance, 27 cc__ features (grade, distance, weight)",
+         ("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF+CT"), ("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF"))]
 SMALL = [("Betfair + speed_par base (3), old", "", ("B", "BF+SPB")),
          ("speed_par version 2", "", ("A", "BF+SPB")),
          ("E9 in place of the base", "13 bys__ features replace the 3 decayed means", ("early", "BF+BS")),
          ("+ E10", "", ("refine", "BF+BS+ET")),
-         ("+ E11 event rates", "", ("form", "BF+BS+BEP+BR"), ("form", "BF+BS+BEP"))]
+         ("+ E11 event rates", "", ("form", "BF+BS+BEP+BR"), ("form", "BF+BS+BEP")),
+         ("E13 in place of E11", "gain over Betfair + E9 + E10", ("chgsrc", "BF+BS+BEP+CT"), ("chgsrc", "BF+BS+BEP"))]
 ALL = [("Betfair + every catalog feature, old", "1,551 features", ("B", "BF+ALL")),
        ("speed_par version 2", "", ("A", "BF+ALL")),
        ("+ E9", "", ("early", "BF+ALL+BS")),
        ("+ E10 (normal-noise version)", "", ("early", "BF+ALL+BS+CT")),
        ("E10 with t runs, as built", "in place of the normal-noise version; gain over + E9", ("form", "BF+ALL+BS+BEP"),
         ("early", "BF+ALL+BS")),
-       ("+ E11 + E12", "", ("form", "BF+ALL+BS+BEP+BR+TF"), ("form", "BF+ALL+BS+BEP"))]
+       ("+ E11 + E12", "", ("form", "BF+ALL+BS+BEP+BR+TF"), ("form", "BF+ALL+BS+BEP")),
+       ("+ E13", "", ("chgsrc", "BF+ALL+BS+BEP+BR+TF+CT"), ("chgsrc", "BF+ALL+BS+BEP+BR+TF"))]
 ALONE = [("speed_par base (3 decayed means), old", ("B", "SPB")),
          ("speed_par base, version 2", ("A", "SPB")),
          ("E9 features alone (13)", ("refine", "BS")),
@@ -257,7 +262,10 @@ def main():
     tot = {m: t for m, _, t in main_l}
     win_rows, lead_rows, bdir = direct_rows()
     all_rows = all_l[0][1]
-    all_tot = paired(load("form", "BF+ALL+BS+BEP+BR+TF", "lgbm"), load("B", "BF+ALL", "lgbm"))
+    all_tot = paired(load("chgsrc", "BF+ALL+BS+BEP+BR+TF+CT", "lgbm"), load("B", "BF+ALL", "lgbm"))
+    chg = {m: paired(load("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF+CT", m), load("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF", m))
+           for m in MODELS}
+    chga = paired(load("chgsrc", "BF+ALL+BS+BEP+BR+TF+CT", "lgbm"), load("chgsrc", "BF+ALL+BS+BEP+BR+TF", "lgbm"))
     form = {m: paired(load("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF", m), load("form", "BF+CORE+CMT+BS+BEP", m))
             for m in MODELS}
     jfull = {m: paired(load("joint", "BF+CORE+CMT+BS+BEP+BR+TF+JR+JX", m),
@@ -281,6 +289,10 @@ def main():
         "JFULL_C_CI": f'{jfull["clogit"]["lo"]:+.4f} to {jfull["clogit"]["hi"]:+.4f}',
         "JFULL_L_CI": f'{jfull["lgbm"]["lo"]:+.4f} to {jfull["lgbm"]["hi"]:+.4f}',
         "JOINT_TABLE": joint_table(),
+        "CHG_C": f4(chg["clogit"]["mu"], True), "CHG_L": f4(chg["lgbm"]["mu"], True),
+        "CHG_C_CI": f'{chg["clogit"]["lo"]:+.4f} to {chg["clogit"]["hi"]:+.4f}',
+        "CHG_L_CI": f'{chg["lgbm"]["lo"]:+.4f} to {chg["lgbm"]["hi"]:+.4f}',
+        "CHGA": f4(chga["mu"], True), "CHGA_CI": f'{chga["lo"]:+.4f} to {chga["hi"]:+.4f}',
         "NET_C": f4(net["clogit"]["mu"], True), "NET_L": f4(net["lgbm"]["mu"], True),
         "TWIN_C": f'{twin["clogit"]["mu"]:+.5f}', "TWIN_L": f'{twin["lgbm"]["mu"]:+.4f}',
         "CHART": step_chart(main_l), "MAIN_TABLE": ladder_table(main_l), "SMALL_TABLE": ladder_table(small_l),

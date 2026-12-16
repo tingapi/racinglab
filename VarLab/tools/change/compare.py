@@ -3,10 +3,12 @@ benchmark races of 2017-2019, leave one year out, conditional logit and LightGBM
 before/after panel: same races, row order and fits).
 
 Sets: CC every cc__ feature; CC_G / CC_D / CC_T / CC_W / CC_N / CC_M one part (grade, distance, trap, weight,
-trainer, multi); CCx<part> every part but that one; CT the trimmed set (grade, distance, weight), CDW without grade; GA speed_par's time-based grade adjustment (meas.feat.grade_adj);
+trainer, multi); CCx<part> every part but that one; CT the trimmed set (grade, distance, weight), CDW without grade;
+CHANGE_SRC=1: CT from the src table feat.circumstance, scores to scores_src/; GA speed_par's time-based grade adjustment (meas.feat.grade_adj);
 BS E9, BEP E10, BR the event rates (feat.bayes_rates), TF trainer form (feat.bayes_trainer).
 Usage: python tools/change/compare.py [--workers 9 --threads 4] [--rebuild] [--only cell ...]"""
 import argparse
+import os
 import importlib.util
 import json
 import sys
@@ -24,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tools" / "compare_vf"))
 sys.path.insert(0, str(ROOT / "tools" / "speed_v2"))
 import before_after as BA  # noqa: E402
 from varlab import report  # noqa: E402
-from varlab.features import e11, e12  # noqa: E402
+from varlab.features import e11, e12, e13  # noqa: E402
 
 sys.path.insert(0, str(HERE))
 import change as CH  # noqa: E402
@@ -33,7 +35,8 @@ _s = importlib.util.spec_from_file_location("vf_compare", ROOT / "tools" / "comp
 C = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(C)
 
-OUTD = ROOT / "outputs" / "reports" / "change" / "scores"
+SRC = os.environ.get("CHANGE_SRC") == "1"
+OUTD = ROOT / "outputs" / "reports" / "change" / ("scores_src" if SRC else "scores")
 YEARS = C.YEARS
 SPEED = ("mu", "sd_post", "sd_noise", "sd_pred", "n_runs", "p_win", "log_p_win", "p_top2", "p_top3", "p_beat_mean",
          "p_beat_min", "mu_rank", "mu_gap")
@@ -47,10 +50,13 @@ for _k, _p in PART.items():
     BSETS[f"CCx{_k}"] = [c for c in CH.FEATURES if c not in BSETS[f"CC_{_k}"]]
 BSETS["CT"] = BSETS["CC_G"] + BSETS["CC_D"] + BSETS["CC_W"]          # trimmed E13: grade, distance, weight
 BSETS["CDW"] = BSETS["CC_D"] + BSETS["CC_W"]                          # trimmed E13 without grade
+if SRC:                                     # the src table holds the trimmed set only
+    assert sorted(BSETS["CT"]) == sorted(e13.FEATURES)
+    BSETS = {k: v for k, v in BSETS.items() if not k.startswith("CC") and k != "CDW"}
 TABLE = {"bys": "feat.bayes_speed", "bep": "feat.bayes_early", "br": "feat.bayes_rates", "btf": "feat.bayes_trainer",
-         "cc": "cmp.circumstance", "grade_adj": "meas.feat"}
+         "cc": "feat.circumstance" if SRC else "cmp.circumstance", "grade_adj": "meas.feat"}
 ALIAS = {"feat.bayes_speed": "w", "feat.bayes_early": "x", "feat.bayes_rates": "r", "feat.bayes_trainer": "t",
-         "cmp.circumstance": "c", "meas.feat": "m"}
+         TABLE["cc"]: "c", "meas.feat": "m"}
 
 
 def build_panel():
@@ -134,6 +140,10 @@ def run(args):
 
 def cells():
     base = "BF+BS+BEP"
+    if SRC:
+        full = "BF+CORE+CMT+BS+BEP+BR+TF"
+        out = [(c, m) for m in ("clogit", "lgbm") for c in (base, f"{base}+CT", full, f"{full}+CT")]
+        return out + [("BF+ALL+BS+BEP+BR+TF", "lgbm"), ("BF+ALL+BS+BEP+BR+TF+CT", "lgbm")]
     light = [base, f"{base}+CC", f"{base}+CC_G", f"{base}+GA"]
     full = "BF+CORE+CMT+BS+BEP+BR+TF"
     heavy = [full, f"{full}+CC"] + [f"{full}+CCx{k}" for k in PART]

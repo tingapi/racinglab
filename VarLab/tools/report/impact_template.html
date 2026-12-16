@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Impact of speed_par version 2 and the Bayesian variables</title>
+<title>Impact of speed_par version 2, the Bayesian variables and change of circumstance</title>
 {{STYLE}}
 <style>
 .good{font-weight:600}.bad{font-style:italic}
@@ -16,12 +16,13 @@ ul.tight li{margin:3px 0}
 <div class="viz-root">
 <main>
 
-<h1>Impact of speed_par version 2 and the Bayesian variables</h1>
-<p class="lede">Four pieces of work from 14–16 December 2026: a rebuilt speed figure (<code>speed_par</code> version 2,
+<h1>Impact of speed_par version 2, the Bayesian variables and change of circumstance</h1>
+<p class="lede">Five pieces of work from 14–16 December 2026: a rebuilt speed figure (<code>speed_par</code> version 2,
 with a trouble-corrected net figure), a Bayesian speed rating (E9, <code>feat.bayes_speed</code>), a Bayesian
-early-pace rating (E10, <code>feat.bayes_early</code>), and shrunk event rates and trainer form (E11
-<code>feat.bayes_rates</code>, E12 <code>feat.bayes_trainer</code>). A fifth, a joint pace + finish model, was tried
-and not adopted (section 6). This report puts them on one ladder, on the same {{N}}
+early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and trainer form (E11
+<code>feat.bayes_rates</code>, E12 <code>feat.bayes_trainer</code>), and change of circumstance (E13
+<code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
+not adopted (section 6). This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -35,17 +36,17 @@ kept for ModelLab.</p>
   <div class="card tile"><div class="k">{{EDGE_CP}}</div><div class="l">more edge over the market: the features' gain
   over Betfair alone went from {{EDGE_C0}} to {{EDGE_C1}} (conditional logit)</div></div>
   <div class="card tile"><div class="k">{{ALL1}}</div><div class="l">best score yet: LightGBM on Betfair + every
-  feature + E9–E12 (was {{ALL0}})</div></div>
+  feature + E9–E13 (was {{ALL0}})</div></div>
 </div>
-<div class="note">Each of the four pieces adds on its own, in both models and in every year, on top of what was there
+<div class="note">Each of the five pieces adds on its own, in both models and in every year, on top of what was there
 before. The Bayesian ratings carry most of it: +0.0014 to +0.0020 each for E9 and E10, {{FORM_C}} / {{FORM_L}} for
-E11 + E12 together, against +0.0005 to +0.0011 for the new figure. With every
+E11 + E12 together, {{CHG_C}} / {{CHG_L}} for E13, against +0.0005 to +0.0011 for the new figure. With every
 catalog feature in LightGBM the gain is smaller ({{ALLT}} in all, {{ALLT_CI}}, better in {{ALLT_W}} of 3 years)
 because 1,551 features already overlap with much of it.</div>
 
 <h2>2. The ladder</h2>
 <p>Each step adds one piece to the one before: first the strongest linear set as it stood before this work, then the
-same set rebuilt on <code>speed_par</code> version 2, then E9, then E10, then E11 + E12. Step gains are paired per-race differences
+same set rebuilt on <code>speed_par</code> version 2, then E9, then E10, then E11 + E12, then E13. Step gains are paired per-race differences
 with a 95% interval; <b>bold</b> = the interval is above zero.</p>
 {{CHART}}
 {{MAIN_TABLE}}
@@ -90,12 +91,23 @@ dogs ran against E9's expectation, and their wins against E9's p_win (7 <code>bt
 {{FORM_C}} / {{FORM_L}} over Betfair + core + comments + E9 + E10; E11 alone fitted without the market scores 0.024.</p>
 </div>
 <div class="card">
+<h3 style="margin-top:0">E13: change of circumstance</h3>
+<p>Grades are only letters and numbers, and an A5 at one track is not an A5 at another. E13 gives each track and grade
+a numeric level, the decayed mean E9 rating of the dogs that ran in it, shrunk to the track's letter level plus a
+fitted step per class number (about 0.55 a class in A grades, 1.04 in D sprints). It measures how today's race
+differs from the dog's last: the step in grade level, the dog's rating against the grade, the change of distance
+and distance band, and its weight from earlier races and trials against its usual (27 <code>cc__</code> features).
+Today's weight is a result, never used. Over the full set {{CHG_C}} ({{CHG_C_CI}}) / {{CHG_L}} ({{CHG_L_CI}}), every
+year. Weight carries about two thirds of it; the grade levels add nothing on their own (the market and E9 already
+know the class) but help LightGBM alongside the rest.</p>
+</div>
+<div class="card">
 <h3 style="margin-top:0">Where it is</h3>
 <ul class="tight">
 <li><code>varlab.speed_par</code>, <code>varlab.trouble</code> → <code>meas.feat</code>, <code>feat.net_speed_par</code></li>
 <li><code>varlab.features.e9</code> → <code>feat.bayes_speed</code> (13), <code>e10</code> →
 <code>feat.bayes_early</code> (17), <code>e11</code> → <code>feat.bayes_rates</code> (56), <code>e12</code> →
-<code>feat.bayes_trainer</code> (7); 1,644 features in the catalog</li>
+<code>feat.bayes_trainer</code> (7), <code>e13</code> → <code>feat.circumstance</code> (27); 1,671 features in the catalog</li>
 <li>Settings fitted on 2015–2016 only (2014 burn-in); every table passes the as-at harness on synthetic sources and
 live races</li>
 <li>Method in detail: <code>docs/SPEED_PAR_V2.html</code>, <code>docs/BAYES_SPEED.html</code>,
@@ -137,7 +149,8 @@ first version was overconfident: dogs given 0.4–0.5 won about a third of the t
 {{ALL_TABLE}}
 <p class="sub">The first E10 (normal-noise runs) and the heavy-tailed version as built are both shown, each as its
 gain over + E9; E11 + E12 are added to the built one. Over 1,551 features E11 + E12 add little (the interval spans
-zero): the catalog already holds decayed win and trouble rates and trainer strike rates, unshrunk.</p>
+zero): the catalog already holds decayed win and trouble rates and trainer strike rates, unshrunk. E13 still adds
+{{CHGA}} ({{CHGA_CI}}): the catalog has no grade level or weight history.</p>
 
 <h2>6. The joint pace + finish model (not adopted)</h2>
 <p>One filter per dog on early pace and the whole run together, sharing information between them (fitted
@@ -165,6 +178,9 @@ race.</td></tr>
 everywhere; the published times are kept.</td></tr>
 <tr><td>E9 with heavy-tailed (t) runs, as E10</td><td>Better alone (+0.0010 / +0.0014) but not with Betfair
 (+0.0000 / +0.0002) or the full set (+0.0002 / 0.0000); E9 keeps normal runs.</td></tr>
+<tr><td>E13 trap, trainer and track changes (trap move and zone, trainer spell, lap and hare side, count of
+changes)</td><td>No gain in conditional logit; together they cost LightGBM −0.0008 (−0.0013 to −0.0004) over the
+kept 27, and the trap part alone −0.0006. Dropped before the move to src.</td></tr>
 <tr><td>Joint pace + finish model with first-bend crowding</td><td>{{JFULL_C}} / {{JFULL_L}} over the full set,
 interval spans zero (section 6).</td></tr>
 </table>

@@ -231,3 +231,26 @@ SP is set at the off, so it can be a model target or baseline but never an input
   E11. No trainer: the prior. Settings fitted on 2015-2016 (`e12.fit`); refit when E9 is refitted.
 - Value (2017-2019): together +0.0013 / +0.0009 (clogit / LightGBM) over Betfair + core + comments + E9 + E10, 3/3
   years (docs/STATUS.md).
+
+## Change of circumstance (feat.circumstance; 2026-12-16; prototype tools/change)
+- `varlab.features.e13` (`cc__*`, 27 features), from the dog's races and trials of earlier days plus what is declared
+  for the race (track, distance, grade). Today's weight is a result and never an input: target rows carry no weight
+  and `weight_kg` is an as-at result column (DECISIONS 2026-12-16). Reads E9's incoming rating (feat.bayes_speed), so
+  it builds after E9.
+- Grade (16): a numeric level per track x grade = decayed (365 d) mean incoming E9 rating of the runners in its
+  races on earlier days, shrunk (10 races) to a prior: the track x letter level plus a slope per class number
+  (A -0.546, B -0.570, D -1.042, P -0.670, S -0.596, else -0.55; fitted 2015-2016 on neighbouring classes at one
+  track), itself shrunk (20) to the letter x class level over all tracks, par 100 when nothing is known. Features:
+  level and evidence, step from the last race and the last 3 (all levels as at today), class-number step within a
+  track and letter, rise / drop (|step| > 0.25), rating vs grade, track level (its A grades) and step, to / from open,
+  type open / HP / hurdle / inter-track.
+- Distance (7): ratio to the last race and to the usual (decayed), band (0 sprint .. 3 marathon: the track x
+  distance's most common grade letter in 2014-2016, D 0, A / B 1, S 2, E / M 3; else < 350 / 560 / 750 m) and its
+  step, runs and first time at the band, speed figure at the band against overall (shrunk n / (n + 3)).
+- Weight (4, capability weights): earlier races and trials, 15-50 kg only (0 and typos are missing): last weight vs
+  the decayed usual, step since the one before, slope over the last 5, s.d. over the last 10.
+- Settings (`e13.SLOPES`, `e13.BANDS`) constants from `e13.fit`; refit when E9 is refitted. Not adopted (tools/change):
+  trap move / zone, trainer spell, lap / hare and count of changes (no gain; trap hurt LightGBM).
+- Grade levels alone add nothing over Betfair + E9 + E10 (the market and the rating already carry class); they add
+  in LightGBM alongside distance and weight. Weight carries about two thirds of the gain. Owner changes wait for
+  the owner data clean-up (valid only after May 2020).

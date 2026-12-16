@@ -96,3 +96,4 @@ One dated line per decision, newest last.
 - 2026-12-16: The joint pace + finish model (model 5, tools/bayes_joint) is not adopted: the joint rating adds +0.0007 / +0.0004 over Betfair + E9 + E10 but only +0.0001 / +0.0002 over the full set (interval spans zero); the first-bend crowding simulation adds nothing to fitted models.
 - 2026-12-16: Today's weight is a result: not known to us until after the race, so never an input for the same race; weight_kg is to be added to the as-at result columns (the human).
 - 2026-12-16: Owners and owner changes are only valid after May 2020 (the human); no owner-change features until the owner input data is cleaned up.
+- 2026-12-16: E13 change of circumstance adopted into src (the human): varlab.features.e13 (feat.circumstance, 27 cc__: grade level, distance, weight from earlier days only); trap, trainer and track-change features not adopted; settings (class slopes, track x distance bands) fitted on 2014-2016 as constants.
