@@ -1,5 +1,16 @@
 # Status
 
+**2026-12-16: Event rates and trainer form moved into src (E11 feat.bayes_rates 56 br__, E12 feat.bayes_trainer 7 btf__).**
+- `varlab.features.e11` / `e12`, after E8 in the build; settings as constants (PARAMS, fitted 2015-2016; `fit()` to
+  refit). E11 builds each event only when its capability is supplied (win, top3 core; led_early sectionals; the 9
+  comment flags comments), the rest go to feat.skipped; E12 needs conn.trainer and recomputes E9 inside, an entry
+  with no trainer gets the prior (182 entries; they now count in the field mean of btf__form_rel).
+- Build 64 s + 82 s, 4,068,103 rows each. Against the prototype (cmp.bayes_form): every entry present, values equal
+  to 5e-7 except 2-4 tied ranks and 221 form_rel values (the no-trainer entries above). Live as-at CLEAN (races
+  450338, 597291). Re-scored from the store (BAYES_FORM_SRC=1 tools/bayes_form/compare.py): over Betfair + core +
+  comments + E9 + E10 +0.0013 (+0.0009 to +0.0017) clogit, +0.0008 (+0.0003 to +0.0012) LightGBM, 3/3 years.
+- Tests: test_e11 (5), test_e12 (3); test_e1 catalog count 1581 -> 1644; full suite 209 passed, 1 skipped.
+
 **2026-12-15: Shrunk event rates (BR) and trainer form (TF) tested (prototype, `tools/bayes_form/`): together they pass the mark.**
 - BR: per dog, decayed actual-vs-expected counts with gamma-Poisson shrinkage for 12 events (win, top3, led early,
   slow / quick break, any / early / severe trouble, rails / wide, strong / weak finish); expected = field share or

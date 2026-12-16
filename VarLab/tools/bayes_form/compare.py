@@ -4,10 +4,12 @@ panel: same races, row order and fits).
 
 Sets: BR the rates (56), TF trainer form (7), BS E9 (feat.bayes_speed), BEP E10 (feat.bayes_early); RAW the decayed
 shares (365 days) the rates stand for (12, A: state); T_conn_trn the trainer table (as before_after).
-Usage: python tools/bayes_form/compare.py [--workers 9 --threads 4]"""
+Usage: python tools/bayes_form/compare.py [--workers 9 --threads 4]
+BAYES_FORM_SRC=1: read the src tables (feat.bayes_rates, feat.bayes_trainer) instead, scores to scores_src/."""
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -30,7 +32,10 @@ _s = importlib.util.spec_from_file_location("vf_compare", ROOT / "tools" / "comp
 C = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(C)
 
-OUTD = ROOT / "outputs" / "reports" / "bayes_form" / "scores"
+SRC = os.environ.get("BAYES_FORM_SRC") == "1"
+OUTD = ROOT / "outputs" / "reports" / "bayes_form" / ("scores_src" if SRC else "scores")
+FORM = ("(SELECT * FROM feat.bayes_rates LEFT JOIN feat.bayes_trainer USING (source, race_id, runner_id))" if SRC
+        else "cmp.bayes_form")
 YEARS = C.YEARS
 SPEED = ("mu", "sd_post", "sd_noise", "sd_pred", "n_runs", "p_win", "log_p_win", "p_top2", "p_top3", "p_beat_mean",
          "p_beat_min", "mu_rank", "mu_gap")
@@ -58,7 +63,7 @@ def build_panel():
                           OR race_id || '-' || runner_id NOT IN (SELECT race_id || '-' || runner_id FROM canon.market_m060
                           WHERE bf_win_back0 IS NOT NULL AND bf_win_lay0 IS NOT NULL))) = 0)
         SELECT e.race_id, e.runner_id, """ + ", ".join(f"{al(c)}.{c}" for c in cols) + """
-        FROM canon.event e JOIN r USING (race_id) LEFT JOIN cmp.bayes_form b USING (race_id, runner_id)
+        FROM canon.event e JOIN r USING (race_id) LEFT JOIN """ + FORM + """ b USING (race_id, runner_id)
         LEFT JOIN feat.bayes_early x USING (race_id, runner_id) LEFT JOIN feat.bayes_speed w USING (race_id, runner_id)
         WHERE e.entry_status IN ('ran', 'dnf', 'disqualified') ORDER BY e.race_id, e.runner_id""").fetchnumpy()
     assert (np.asarray(keys["race_id"]) == m["race"]).all(), "row order differs from the before/after panel"

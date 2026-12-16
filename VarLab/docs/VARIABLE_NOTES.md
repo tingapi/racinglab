@@ -217,3 +217,17 @@ SP is set at the off, so it can be a model target or baseline but never an input
   `trf_rank__x` percentile (0 lowest, 1 highest, ties averaged, 0.5 if one known), `trf_dm__x` x - field mean,
   `trf_z__x` (x - mean) / sample sd (NULL if fewer than two known or sd 0). Missing x stays missing.
 - As-at: the harness recomputes every core input with its own module from the truncated inputs, then transforms.
+
+## Event rates and trainer form (feat.bayes_rates, bayes_trainer; 2026-12-15; prototype tools/bayes_form)
+- `varlab.features.e11` (`br__*`): per dog and event, decayed actual (A) and expected (E) counts over race runs (2+
+  took part) on earlier days, Gamma-Poisson shrunk: ae = (a + A) / (a + E), p = min(today's expected x ae, 0.995).
+  Expected: 1 / runners (win), 3 / runners (top3); otherwise the 365-day track x distance x trap base rate before the
+  day, shrunk to the track x distance and all-tracks rates. Events by capability: win, top3 (core); led_early
+  (sectionals); 9 comment flags (comments); a missing group skips only its events (feat.skipped). Field share and rank
+  over the declared field for win, top3, led_early, break_slow. a and half-life per event fitted on 2015-2016
+  (`e11.fit`), kept as `e11.PARAMS`.
+- `varlab.features.e12` (`btf__*`, conn.trainer): a filter per trainer on its runners' E9 surprises
+  (z = (figure - mu) / sd_pred, E9 recomputed inside), t runs; and the trainer's wins against E9 p_win, shrunk as
+  E11. No trainer: the prior. Settings fitted on 2015-2016 (`e12.fit`); refit when E9 is refitted.
+- Value (2017-2019): together +0.0013 / +0.0009 (clogit / LightGBM) over Betfair + core + comments + E9 + E10, 3/3
+  years (docs/STATUS.md).
