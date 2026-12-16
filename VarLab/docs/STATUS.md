@@ -1,5 +1,16 @@
 # Status
 
+**2026-12-16: Joint pace + finish model (Bayesian model 5) prototyped in tools/bayes_joint: fails the mark, not adopted.**
+- Bivariate filter on (early less trap allowance, whole run), E9 / E10 marginal settings kept, three correlations
+  fitted on 2015-2016 (prior 0.69, drift 0.56, run noise 0.39): predictive log-likelihood -1.6227 per run against
+  -1.6564 for E9 + E10 apart. Monte Carlo race with first-bend crowding (a trap neighbour within delta early, a pen
+  loss): delta 2.5 (grid edge), pen 1.0; P(crowded) tracks the comments' tr_early (0.26 -> 0.50 by decile).
+  cmp.bayes_joint, 31 features (jp__ rating, jp_ind / jp_int / jp_int0 race), build 2211 s.
+- Direct winner score: jp_int 0.0676 nats per race against E9's 0.0610. Fitted (clogit / LightGBM): the joint rating
+  over BS + BEP +0.0018 / +0.0023, over BF + BS + BEP +0.0007 / +0.0004 (3/3); the crowding race features add ~0 once
+  the rating is in (E10's neighbour features already carry it). Over the full set (BF + CORE + CMT + BS + BEP + BR +
+  TF) +0.0001 (-0.0001 to +0.0002) / +0.0002 (-0.0002 to +0.0007): fail. Tests: tools/bayes_joint/tests (5).
+
 **2026-12-16: Event rates and trainer form moved into src (E11 feat.bayes_rates 56 br__, E12 feat.bayes_trainer 7 btf__).**
 - `varlab.features.e11` / `e12`, after E8 in the build; settings as constants (PARAMS, fitted 2015-2016; `fit()` to
   refit). E11 builds each event only when its capability is supplied (win, top3 core; led_early sectionals; the 9
