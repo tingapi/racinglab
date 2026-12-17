@@ -1,5 +1,20 @@
 # Status
 
+**2026-12-17: Race shape v2 (E14 prototype, tools/shape2) fails: not adopted.**
+- 16 sh2__ features from E10's early pace (mu, predictive sd), E11's shrunk line chances and the draw, over the
+  whole declared field: expected line vs draw and line conflicts with neighbours; a crowding index (chance another
+  dog's early pace is within delta, weighted by 1 / trap gap; fitted on 2015-2016 early trouble: delta 3.0, k 1, a
+  nearly flat likelihood); gaps to the nearest / faster / slower early pace; expected interference and its product
+  with the dog's early-trouble rate. cmp.shape2 kept (4,068,103 rows); live as-at CLEAN (450338, 597291).
+- Direct check (2017-2019, comment early trouble): the crowding index predicts it (+0.0026 log-score over traps,
+  rate 0.30 -> 0.51 by decile), where shp__crowd_risk has none; the joint model's crowding chance does better (+0.0058).
+- Scores (112,002 races, leave one year out): over Betfair + E9 + E10 -0.0001 clogit / +0.0000 LightGBM; over the
+  full set + E13 -0.0001 (-0.0002 to +0.0000) / -0.0002 (-0.0007 to +0.0002), 0/3 years; BF + ALL + E9-E13
+  -0.0004 (-0.0009 to +0.0002). No part (line, crowding, gap, interaction) adds anything. Control: the old shp over
+  the full set +0.0000 / -0.0001. Early trouble is predictable, but E10's neighbour gaps and E11's rates already
+  carry what it means for the finish. The trap / spread split was skipped, as there is no gain to split.
+- Scoring note: the six BF + ALL fits in parallel ran out of memory; run them with --workers 1.
+
 **2026-12-16: Change of circumstance (E13) in src: feat.circumstance, 27 cc__ features (grade, distance, weight).**
 - `varlab.features.e13`, after E12 in the build (reads E9's feat.bayes_speed). Grade: a numeric level per track x
   grade (decayed mean incoming E9 rating of its runners, shrunk to the track letter level + a slope per class number,

@@ -97,3 +97,4 @@ One dated line per decision, newest last.
 - 2026-12-16: Today's weight is a result: not known to us until after the race, so never an input for the same race; weight_kg is to be added to the as-at result columns (the human).
 - 2026-12-16: Owners and owner changes are only valid after May 2020 (the human); no owner-change features until the owner input data is cleaned up.
 - 2026-12-16: E13 change of circumstance adopted into src (the human): varlab.features.e13 (feat.circumstance, 27 cc__: grade level, distance, weight from earlier days only); trap, trainer and track-change features not adopted; settings (class slopes, track x distance bands) fitted on 2014-2016 as constants.
+- 2026-12-17: Race shape v2 (E14, tools/shape2: line vs draw, a fitted crowding index, gaps to the nearest early pace over the whole field) is not adopted: -0.0001 clogit / -0.0002 LightGBM over the full set + E13, no part adds anything; race shape is covered by E10 and E11.
