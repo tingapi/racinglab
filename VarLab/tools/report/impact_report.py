@@ -16,6 +16,8 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/place/scores/         E17 place strength and the stacked win index, not adopted into src
                                         (tools/place; place.json, years/fits.json)
   outputs/reports/weight/scores/        E18 weight against the field, not adopted (tools/weight; direct.json)
+  outputs/reports/{age,stack,stack2}/scores/  E19 age and sex (tools/age), the stacking probe by feature set
+                                        (tools/stack) and round 2 of stacked indices (tools/stack2; stack2.json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -48,7 +50,10 @@ def path(src, cell, model, y):
             "entropy": REP / "entropy" / "scores" / f"{cell}__{model}__{y}.npy",
             "away": REP / "away" / "scores" / f"{cell}__{model}__{y}.npy",
             "place": REP / "place" / "scores" / f"{cell}__{model}__{y}.npy",
-            "weight": REP / "weight" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "weight": REP / "weight" / "scores" / f"{cell}__{model}__{y}.npy",
+            "age": REP / "age" / "scores" / f"{cell}__{model}__{y}.npy",
+            "stack": REP / "stack" / "scores" / f"{cell}__{model}__{y}.npy",
+            "stack2": REP / "stack2" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -141,6 +146,23 @@ PLACE = [("Over Betfair + E9 + E10", "+ the stacked win index (PLW, the control)
          (None, "PL on top of PLW", "place", f"{_F}+PLW+PL", f"{_F}+PLW", MODELS),
          (None, "THU on top of PL", "place", f"{_F}+PL+THU", f"{_F}+PL", MODELS),
          ("Over every catalog feature + E9-E13", "+ PL", "place", f"{_FA}+PL", _FA, ("lgbm",))]
+# after E17 (17-18 December): age, the stacking probe and round 2 of stacked indices; same layout as LATER
+AFTER = [("E19 age and sex (6 age__; not in the store before)", "sex only, over the full set + E13", "age",
+          f"{_F}+SEX", _F, MODELS),
+         (None, "the age set, over the full set + E13", "age", f"{_F}+AGE", _F, MODELS),
+         ("Stacking probe: indices fitted on the scoring panel, cross-fitted in the fold", "one index over every set",
+          "stack", f"{_F}+G", _F, MODELS),
+         (None, "seven indices, one per feature set", "stack", f"{_F}+FAM", _F, MODELS),
+         (None, "the seven on top of the one", "stack", f"{_F}+G+FAM", f"{_F}+G", MODELS),
+         ("Stacked indices, round 2 (fitted on 2015-2016, as PLW)", "PLW, refitted here (as section 8)", "stack2",
+          f"{_F}+PLW", _F, MODELS),
+         (None, "PLW's field extras on top of PLW (gap to the best, z, rank, spread)", "stack2", f"{_F}+PLW+PLX",
+          f"{_F}+PLW", MODELS),
+         (None, "segment indices (distance band x field strength), alone", "stack2", f"{_F}+SEG", _F, MODELS),
+         (None, "segment indices on top of PLW", "stack2", f"{_F}+PLW+SEG", f"{_F}+PLW", MODELS),
+         (None, "learned recency index (last 10 runs), alone", "stack2", f"{_F}+REC", _F, MODELS),
+         (None, "learned recency index on top of PLW", "stack2", f"{_F}+PLW+REC", f"{_F}+PLW", MODELS),
+         (None, "all of round 2 against the full set + E13", "stack2", f"{_F}+PLW+PLX+SEG+REC", _F, MODELS)]
 # the years check: the same win index fitted on other years, each over the full set + E13
 YEARS_CHK = [("2015–2016 (PLW)", "PLW"), ("2016 only", "W16"), ("2015–2016 + fold years", "WEXT"),
              ("fold years only", "WIN")]
@@ -267,6 +289,47 @@ def later_facts():
             "AW_SD": f'{aw["allowance"]["sd"] * 100:.2f}%', "AW_E10": f"{E10_LEAD_LL:.5f}",
             "AW_BEN": f'{r["ben"]["lead_ll"]:.5f}', "AW_BEA": f'{r["bea"]["lead_ll"]:.5f}',
             "AW_CT": f'{r["bea"]["params"]["c_trk"]:.2f}', "AW_CD": f'{r["bea"]["params"]["c_dst"]:.2f}'}
+
+
+def after_facts():
+    d = json.loads((REP / "stack2" / "stack2.json").read_text())
+    sg, dr = d["seg"]["segments"], d["direct"]
+    best = lambda m: paired(load("stack2", f"{_F}+PLW+PLX+SEG+REC", m), load("stack2", _F, m))  # noqa: E731
+    bc, bl = best("clogit"), best("lgbm")
+    return {"S2_SPR": f'{sg["sprint"]["gain_2016_by_ridge"][str(sg["sprint"]["ridge"])]:+.4f}',
+            "S2_MID": f'{sg["middle"]["gain_2016_by_ridge"][str(sg["middle"]["ridge"])]:+.4f}',
+            "S2_STM": f'{sg["std_mid"]["gain_2016_by_ridge"][str(sg["std_mid"]["ridge"])]:+.4f}',
+            "S2_STY": f'{sg["stayer"]["fit_races"]:,}',
+            "S2_DPLW": f'{dr["plw"]:.4f}', "S2_DSEG": f'{dr["seg"]:.4f}', "S2_DREC": f'{dr["rec"]:.4f}',
+            "S2_BEST_C": f4(bc["mu"], True), "S2_BEST_L": f4(bl["mu"], True),
+            "S2_BEST_L_CI": f'{bl["lo"]:+.4f} to {bl["hi"]:+.4f}',
+            "S2_SCORE_L": f4(score(load("stack2", f"{_F}+PLW+PLX+SEG+REC", "lgbm"))),
+            "S2_SCORE_PLW": f4(score(load("stack2", f"{_F}+PLW", "lgbm")))}
+
+
+def lag_chart():
+    """REC's fitted weight per s.d. on the net speed_par of each of the last 10 runs (one series)."""
+    d = json.loads((REP / "stack2" / "stack2.json").read_text())["rec"]["coef"]
+    v = [d[f"lag{k}_spn"] for k in range(1, 11)]
+    W, H, left, bot, top = 400, 190, 40, 34, 16
+    bw = (W - left - 10) / 10
+    y = lambda t: H - bot - t / max(v) * (H - bot - top)  # noqa: E731
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;font:12px system-ui,sans-serif" '
+         'role="img" aria-label="Learned weight of each past run\'s net speed_par">']
+    for t in (0.0, 0.1, 0.2, 0.3):
+        if t <= max(v) * 1.05:
+            s.append(f'<line x1="{left}" x2="{W - 10}" y1="{y(t):.1f}" y2="{y(t):.1f}" stroke="var(--line)"/>'
+                     f'<text x="{left - 6}" y="{y(t) + 4:.1f}" text-anchor="end" fill="var(--text-secondary)">'
+                     f'{t:.1f}</text>')
+    for k, b in enumerate(v):
+        x0 = left + k * bw + 3
+        s.append(f'<g><title>run {k + 1} back: {b:+.3f} per s.d.</title><rect x="{x0:.1f}" y="{y(max(b, 0)):.1f}" '
+                 f'width="{bw - 6:.1f}" height="{abs(y(b) - y(0)):.1f}" rx="3" fill="{BLUE}"/>'
+                 f'<text x="{x0 + (bw - 6) / 2:.1f}" y="{H - bot + 16}" text-anchor="middle" '
+                 f'fill="var(--text-secondary)">{k + 1}</text></g>')
+    s.append(f'<text x="{left + (W - left) / 2:.0f}" y="{H - 2}" text-anchor="middle" fill="var(--text-secondary)">'
+             'run back (1 = the last run)</text></svg>')
+    return "".join(s)
 
 
 def weight_facts():
@@ -474,7 +537,8 @@ def main():
         "ALL_TABLE": one_model_table(all_l), "ALONE_TABLE": alone_table(), "WIN_ROWS": win_rows,
         "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
         "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
-        "PLACE_TABLE": later_table(PLACE), "YEARS_CHART": years_chart(), **place_facts(), **weight_facts(),
+        "PLACE_TABLE": later_table(PLACE), "AFTER_TABLE": later_table(AFTER), "LAG_CHART": lag_chart(),
+        **after_facts(), "YEARS_CHART": years_chart(), **place_facts(), **weight_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")
     for k, v in F.items():

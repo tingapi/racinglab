@@ -1,5 +1,29 @@
 # Status
 
+**2026-12-18: Stacked indices round 2 (tools/stack2), the stacking probe (tools/stack) and age (E19, tools/age).**
+- Segment indices (SEG): per segment (sprint, middle, stayer; standard distances in weak / middle / strong fields
+  by the field's mean E9 rating, cuts from 2015-2016) a k = 1 conditional logit on PLW's 374 inputs with PLW's index
+  as a fixed offset, ridge chosen on 2015 -> 2016 (sprint +0.0080, middle +0.0048, standard middle +0.0011 per race
+  on 2016; stayers, 685 races, keep PLW). Direct 2017-2019 log P(winner) -1.6464 vs PLW -1.6485. Over the full set
+  + E13: alone +0.0014 clogit / +0.0030 LightGBM (3/3); over PLW +0.0009 (3/3) / +0.0003 (2/3). Sprints carry it
+  (+0.0044 / +0.0029 per sprint race; standard +0.0004 / 0.0000).
+- Learned recency index (REC): a conditional logit on the last 10 runs (earlier days; net speed_par, trial
+  speed_par, early speed_par, nfp, won, trouble, ln days ago, same track, same distance, present: 100 columns),
+  fitted on 2015-2016. The net figure's weight halves over about 3 runs, then stays near 0.05 to the 10th. Alone
+  +0.0005 / +0.0006 (3/3); over PLW +0.0004 (3/3) / +0.0002.
+- PLW's position in the field (PLX: gap to the best, z, rank, field s.d., top gap): +0.0000 / -0.0003 over PLW.
+- All of round 2 over the full set + E13: +0.0018 clogit / +0.0034 LightGBM (3/3); LightGBM 0.1633 (PLW) -> 0.1639.
+  stack2.parquet and scores kept in outputs/reports/stack2; no live as-at check run yet (fixed 2015-2016
+  coefficients on earlier-day inputs; a sample check confirmed every lag is days before the race). A first build
+  fitted on 2015-2019 (the reused fit flag covered every year) was caught and fixed before any scoring.
+- Stacking probe (tools/stack): indices fitted on the scoring panel, cross-fitted in the fold. One index over every
+  set +0.0016 LightGBM but -0.0009 clogit (the test rows' index is fitted on more years than the training rows');
+  seven per-set indices +0.0004, nothing on top of the one.
+- Age (E19, tools/age): age in months, sex, age at the first race, days since the first race, age against the
+  field and its rank. Sex alone +0.0000 / +0.0001; the age set +0.0005 clogit (3/3) / +0.0003 LightGBM (-0.0001
+  to +0.0008). Refinement pending: FEATURE_FRAMEWORK.md section 6 item 7.
+- Open: whether SEG and REC go to src as fixed indices or to ModelLab's stacking step (the human).
+
 **2026-12-17: Weight against the field (E18 check, tools/weight) fails: not adopted, nothing built.**
 - Question (the human): does a dog's last measured weight (earlier days only; today's weight is a result), against
   its trap neighbours', add anything: e.g. a heavy dog drawn inside me raising my chance of a bump? The store had

@@ -24,7 +24,8 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 <code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
 not adopted (section 6), and on 17 December four more ideas, race shape v2, field concentration, an away par
 that carries across tracks (E14–E16) and weight against the field (E18), were tried and not adopted (section 7). Place strength (E17, section 8)
-found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature. This report puts them on one ladder, on the same {{N}}
+found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature; more stacked
+indices, and age, followed overnight (section 9). This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -256,7 +257,53 @@ LightGBM. That gets nearly all of the gain with nothing frozen in the store. <co
 </div>
 </div>
 
-<h2>9. Tried and not adopted</h2>
+<h2>9. After E17: more stacked indices, and age (17–18 December)</h2>
+<p>Three ideas built on E17, each an index fitted on 2015–2016 with fixed coefficients (as PLW) and fed to the
+models: PLW's position in the field, segment indices (separate coefficients by distance and field strength) and a
+learned recency index (the last 10 runs, with the fit choosing the lag weights). Before them, a probe of indices per
+feature set fitted on the scoring panel, and age and sex, which the store had never held. Paired gains on the same
+panel:</p>
+{{AFTER_TABLE}}
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Segment indices: a real gain, mostly in sprints</h3>
+<p>For each segment (sprint, middle, stayer; standard distances in weak, middle and strong fields by the field's
+mean E9 rating) a conditional logit on PLW's 374 inputs with PLW's index as a fixed offset, shrunk toward it (ridge
+chosen on 2015 → 2016). Gain over PLW on 2016: sprint {{S2_SPR}}, middle {{S2_MID}}, standard middle fields
+{{S2_STM}} per race; stayers ({{S2_STY}} races) keep PLW. Out of sample on 2017–2019 the segment index alone scores
+{{S2_DSEG}} per race against PLW's {{S2_DPLW}}. It is the first stacked index that clearly helps conditional logit:
+the linear model cannot give sprints their own weights. Sprints carry it (+0.0044 per sprint race in conditional
+logit, +0.0029 in LightGBM; standard races +0.0004 and 0.0000).</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Learned recency: long memory</h3>
+{{LAG_CHART}}
+<p class="sub">The weight the recency index gives the net speed_par of each past run. It halves over about three
+runs, then stays near 0.05 out to the tenth: a short half-life plus a long tail, which no single decay in the
+catalog has. Alone it is weak ({{S2_DREC}} per race), but it adds +0.0004 over PLW in conditional logit in every
+year.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What did not help</h3>
+<p>PLW's position in the field (gap to the best rival, z in the field, rank, the field's spread): nothing; LightGBM
+works it out from the index itself. Indices per feature set: worse than one index, and nothing on top of it.
+Indices cross-fitted on the scoring panel: weaker than PLW (fewer races) and harmful in conditional logit (the test
+rows' index is fitted on more years than the training rows').</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Age (E19)</h3>
+<p>Age, age at the first race, career length and age against the field add +0.0005 in conditional logit in every
+year, and +0.0003 in LightGBM with an interval that touches zero; sex alone adds nothing. A refinement (age against
+the peak, age × days since the last run, age × distance) is open question 7 in
+<code>docs/FEATURE_FRAMEWORK.md</code>.</p>
+</div>
+</div>
+<div class="note">All of round 2 together adds {{S2_BEST_C}} in conditional logit and {{S2_BEST_L}}
+({{S2_BEST_L_CI}}) in LightGBM over the full set + E13, in every year: LightGBM scores {{S2_SCORE_PLW}} with PLW
+alone and {{S2_SCORE_L}} with all of it, the best on this set so far. Segment indices and the learned recency index
+are candidates for ModelLab's stacking step, or for src as fixed indices; nothing has moved yet.</div>
+
+<h2>10. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -286,15 +333,17 @@ place of E10 over the full set + E13; no gain in races with a dog new to the tra
 <tr><td>E18 weight against the field: own last weight, the trap neighbours' and the field's</td><td>Own weight
 +0.0000 / +0.0001, with neighbours and field −0.0001 / −0.0002 over the full set + E13; early trouble only +0.00035
 per run beyond the controls (section 7).</td></tr>
+<tr><td>Stacked indices per feature set, and PLW's position in the field</td><td>Per set: +0.0004 in LightGBM
+against +0.0016 for one index, nothing on top of it; position in the field −0.0003 over PLW (section 9).</td></tr>
 <tr><td>E17 top-3 and bottom-2 indices, and a Thurstonian with a per-dog sigma</td><td>−0.0001 / −0.0001 on top of a
 stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>10. How to read the numbers</h2>
+<h2>11. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from eleven scripts written over four days, all on one panel (same races, same row order, checked by
+<li>The runs come from fourteen scripts written over five days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
 to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>
@@ -303,7 +352,7 @@ information, on top of it.</li>
 </ul>
 
 <footer>Generated by <code>tools/report/impact_report.py</code> from saved per-race scores in
-<code>outputs/reports/</code> (no refitting). VarLab, 17 December 2026.</footer>
+<code>outputs/reports/</code> (no refitting). VarLab, 18 December 2026.</footer>
 </main>
 </div>
 </body>

@@ -86,7 +86,8 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 <code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
 not adopted (section 6), and on 17 December four more ideas, race shape v2, field concentration, an away par
 that carries across tracks (E14–E16) and weight against the field (E18), were tried and not adopted (section 7). Place strength (E17, section 8)
-found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature. This report puts them on one ladder, on the same 112,002
+found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature; more stacked
+indices, and age, followed overnight (section 9). This report puts them on one ladder, on the same 112,002
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -318,7 +319,53 @@ LightGBM. That gets nearly all of the gain with nothing frozen in the store. <co
 </div>
 </div>
 
-<h2>9. Tried and not adopted</h2>
+<h2>9. After E17: more stacked indices, and age (17–18 December)</h2>
+<p>Three ideas built on E17, each an index fitted on 2015–2016 with fixed coefficients (as PLW) and fed to the
+models: PLW's position in the field, segment indices (separate coefficients by distance and field strength) and a
+learned recency index (the last 10 runs, with the fit choosing the lag weights). Before them, a probe of indices per
+feature set fitted on the scoring panel, and age and sex, which the store had never held. Paired gains on the same
+panel:</p>
+<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td colspan="3"><b>E19 age and sex (6 age__; not in the store before)</b></td></tr><tr><td>sex only, over the full set + E13</td><td class="num ">+0.0000<br><span class="sub">-0.0000 to +0.0000</span><br><span class="sub">better in 2 of 3 years</span></td><td class="num ">+0.0001<br><span class="sub">-0.0004 to +0.0005</span><br><span class="sub">better in 1 of 3 years</span></td></tr><tr><td>the age set, over the full set + E13</td><td class="num good">+0.0005<br><span class="sub">+0.0003 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num ">+0.0003<br><span class="sub">-0.0001 to +0.0008</span><br><span class="sub">better in 2 of 3 years</span></td></tr><tr><td colspan="3"><b>Stacking probe: indices fitted on the scoring panel, cross-fitted in the fold</b></td></tr><tr><td>one index over every set</td><td class="num bad">-0.0009<br><span class="sub">-0.0012 to -0.0007</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num good">+0.0016<br><span class="sub">+0.0011 to +0.0021</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>seven indices, one per feature set</td><td class="num bad">-0.0005<br><span class="sub">-0.0007 to -0.0003</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num ">+0.0004<br><span class="sub">-0.0001 to +0.0008</span><br><span class="sub">better in 2 of 3 years</span></td></tr><tr><td>the seven on top of the one</td><td class="num ">-0.0000<br><span class="sub">-0.0000 to +0.0000</span><br><span class="sub">better in 1 of 3 years</span></td><td class="num ">-0.0003<br><span class="sub">-0.0007 to +0.0001</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td colspan="3"><b>Stacked indices, round 2 (fitted on 2015-2016, as PLW)</b></td></tr><tr><td>PLW, refitted here (as section 8)</td><td class="num good">+0.0005<br><span class="sub">+0.0004 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0028<br><span class="sub">+0.0021 to +0.0034</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>PLW's field extras on top of PLW (gap to the best, z, rank, spread)</td><td class="num ">+0.0000<br><span class="sub">-0.0001 to +0.0001</span><br><span class="sub">better in 2 of 3 years</span></td><td class="num ">-0.0003<br><span class="sub">-0.0007 to +0.0001</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td>segment indices (distance band x field strength), alone</td><td class="num good">+0.0014<br><span class="sub">+0.0011 to +0.0017</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0030<br><span class="sub">+0.0023 to +0.0036</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>segment indices on top of PLW</td><td class="num good">+0.0009<br><span class="sub">+0.0006 to +0.0011</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num ">+0.0003<br><span class="sub">-0.0001 to +0.0008</span><br><span class="sub">better in 2 of 3 years</span></td></tr><tr><td>learned recency index (last 10 runs), alone</td><td class="num good">+0.0005<br><span class="sub">+0.0003 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0006<br><span class="sub">+0.0001 to +0.0011</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>learned recency index on top of PLW</td><td class="num good">+0.0004<br><span class="sub">+0.0002 to +0.0005</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num ">+0.0002<br><span class="sub">-0.0003 to +0.0006</span><br><span class="sub">better in 2 of 3 years</span></td></tr><tr><td>all of round 2 against the full set + E13</td><td class="num good">+0.0018<br><span class="sub">+0.0014 to +0.0022</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0034<br><span class="sub">+0.0027 to +0.0041</span><br><span class="sub">better in 3 of 3 years</span></td></tr></table>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Segment indices: a real gain, mostly in sprints</h3>
+<p>For each segment (sprint, middle, stayer; standard distances in weak, middle and strong fields by the field's
+mean E9 rating) a conditional logit on PLW's 374 inputs with PLW's index as a fixed offset, shrunk toward it (ridge
+chosen on 2015 → 2016). Gain over PLW on 2016: sprint +0.0080, middle +0.0048, standard middle fields
++0.0011 per race; stayers (685 races) keep PLW. Out of sample on 2017–2019 the segment index alone scores
+-1.6464 per race against PLW's -1.6485. It is the first stacked index that clearly helps conditional logit:
+the linear model cannot give sprints their own weights. Sprints carry it (+0.0044 per sprint race in conditional
+logit, +0.0029 in LightGBM; standard races +0.0004 and 0.0000).</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Learned recency: long memory</h3>
+<svg viewBox="0 0 400 190" width="100%" style="max-width:400px;font:12px system-ui,sans-serif" role="img" aria-label="Learned weight of each past run's net speed_par"><line x1="40" x2="390" y1="156.0" y2="156.0" stroke="var(--line)"/><text x="34" y="160.0" text-anchor="end" fill="var(--text-secondary)">0.0</text><line x1="40" x2="390" y1="109.1" y2="109.1" stroke="var(--line)"/><text x="34" y="113.1" text-anchor="end" fill="var(--text-secondary)">0.1</text><line x1="40" x2="390" y1="62.3" y2="62.3" stroke="var(--line)"/><text x="34" y="66.3" text-anchor="end" fill="var(--text-secondary)">0.2</text><line x1="40" x2="390" y1="15.4" y2="15.4" stroke="var(--line)"/><text x="34" y="19.4" text-anchor="end" fill="var(--text-secondary)">0.3</text><g><title>run 1 back: +0.299 per s.d.</title><rect x="43.0" y="16.0" width="29.0" height="140.0" rx="3" fill="#257de0"/><text x="57.5" y="172" text-anchor="middle" fill="var(--text-secondary)">1</text></g><g><title>run 2 back: +0.189 per s.d.</title><rect x="78.0" y="67.7" width="29.0" height="88.3" rx="3" fill="#257de0"/><text x="92.5" y="172" text-anchor="middle" fill="var(--text-secondary)">2</text></g><g><title>run 3 back: +0.138 per s.d.</title><rect x="113.0" y="91.3" width="29.0" height="64.7" rx="3" fill="#257de0"/><text x="127.5" y="172" text-anchor="middle" fill="var(--text-secondary)">3</text></g><g><title>run 4 back: +0.102 per s.d.</title><rect x="148.0" y="108.4" width="29.0" height="47.6" rx="3" fill="#257de0"/><text x="162.5" y="172" text-anchor="middle" fill="var(--text-secondary)">4</text></g><g><title>run 5 back: +0.066 per s.d.</title><rect x="183.0" y="125.2" width="29.0" height="30.8" rx="3" fill="#257de0"/><text x="197.5" y="172" text-anchor="middle" fill="var(--text-secondary)">5</text></g><g><title>run 6 back: +0.048 per s.d.</title><rect x="218.0" y="133.6" width="29.0" height="22.4" rx="3" fill="#257de0"/><text x="232.5" y="172" text-anchor="middle" fill="var(--text-secondary)">6</text></g><g><title>run 7 back: +0.042 per s.d.</title><rect x="253.0" y="136.5" width="29.0" height="19.5" rx="3" fill="#257de0"/><text x="267.5" y="172" text-anchor="middle" fill="var(--text-secondary)">7</text></g><g><title>run 8 back: +0.046 per s.d.</title><rect x="288.0" y="134.4" width="29.0" height="21.6" rx="3" fill="#257de0"/><text x="302.5" y="172" text-anchor="middle" fill="var(--text-secondary)">8</text></g><g><title>run 9 back: +0.053 per s.d.</title><rect x="323.0" y="131.3" width="29.0" height="24.7" rx="3" fill="#257de0"/><text x="337.5" y="172" text-anchor="middle" fill="var(--text-secondary)">9</text></g><g><title>run 10 back: +0.064 per s.d.</title><rect x="358.0" y="125.8" width="29.0" height="30.2" rx="3" fill="#257de0"/><text x="372.5" y="172" text-anchor="middle" fill="var(--text-secondary)">10</text></g><text x="220" y="188" text-anchor="middle" fill="var(--text-secondary)">run back (1 = the last run)</text></svg>
+<p class="sub">The weight the recency index gives the net speed_par of each past run. It halves over about three
+runs, then stays near 0.05 out to the tenth: a short half-life plus a long tail, which no single decay in the
+catalog has. Alone it is weak (-1.6944 per race), but it adds +0.0004 over PLW in conditional logit in every
+year.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What did not help</h3>
+<p>PLW's position in the field (gap to the best rival, z in the field, rank, the field's spread): nothing; LightGBM
+works it out from the index itself. Indices per feature set: worse than one index, and nothing on top of it.
+Indices cross-fitted on the scoring panel: weaker than PLW (fewer races) and harmful in conditional logit (the test
+rows' index is fitted on more years than the training rows').</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Age (E19)</h3>
+<p>Age, age at the first race, career length and age against the field add +0.0005 in conditional logit in every
+year, and +0.0003 in LightGBM with an interval that touches zero; sex alone adds nothing. A refinement (age against
+the peak, age × days since the last run, age × distance) is open question 7 in
+<code>docs/FEATURE_FRAMEWORK.md</code>.</p>
+</div>
+</div>
+<div class="note">All of round 2 together adds +0.0018 in conditional logit and +0.0034
+(+0.0027 to +0.0041) in LightGBM over the full set + E13, in every year: LightGBM scores 0.1633 with PLW
+alone and 0.1639 with all of it, the best on this set so far. Segment indices and the learned recency index
+are candidates for ModelLab's stacking step, or for src as fixed indices; nothing has moved yet.</div>
+
+<h2>10. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -348,15 +395,17 @@ place of E10 over the full set + E13; no gain in races with a dog new to the tra
 <tr><td>E18 weight against the field: own last weight, the trap neighbours' and the field's</td><td>Own weight
 +0.0000 / +0.0001, with neighbours and field −0.0001 / −0.0002 over the full set + E13; early trouble only +0.00035
 per run beyond the controls (section 7).</td></tr>
+<tr><td>Stacked indices per feature set, and PLW's position in the field</td><td>Per set: +0.0004 in LightGBM
+against +0.0016 for one index, nothing on top of it; position in the field −0.0003 over PLW (section 9).</td></tr>
 <tr><td>E17 top-3 and bottom-2 indices, and a Thurstonian with a per-dog sigma</td><td>−0.0001 / −0.0001 on top of a
 stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>10. How to read the numbers</h2>
+<h2>11. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from eleven scripts written over four days, all on one panel (same races, same row order, checked by
+<li>The runs come from fourteen scripts written over five days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to +0.00000 in conditional logit; LightGBM refits differ by up
 to -0.0002, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>
@@ -365,7 +414,7 @@ information, on top of it.</li>
 </ul>
 
 <footer>Generated by <code>tools/report/impact_report.py</code> from saved per-race scores in
-<code>outputs/reports/</code> (no refitting). VarLab, 17 December 2026.</footer>
+<code>outputs/reports/</code> (no refitting). VarLab, 18 December 2026.</footer>
 </main>
 </div>
 </body>

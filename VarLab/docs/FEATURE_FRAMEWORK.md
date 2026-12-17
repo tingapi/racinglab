@@ -198,3 +198,9 @@ To take up when the flow reaches a natural point for each (noted during the cros
    rebuild fails; the hare side feeds `geo.race` and the `rnr_hare` features (`geo_rnr`), and the track
    geometry feeds lap and early-split measures. Check DBLab's `model.contract` and `DATA_NOTES.md`, then fix
    VarLab's side (never DBLab's). Natural point: before the next geometry rebuild (the human, 2026-12-14).
+7. **Age refinement (E19):** age carries information the store never had (the age set adds +0.0005 clogit,
+   3/3 years, but +0.0003 LightGBM with the interval touching zero, over the full set + E13; tools/age). Try age
+   against the dog's peak (age squared, months past about 36), age x days since the last run and age x distance,
+   rescore; if LightGBM clears zero, move age to src (feat.age, as-at by construction: the birth month is fixed),
+   else record it as clogit only and leave age to ModelLab. Natural point: the next VarLab session (the human,
+   2026-12-17: remember and prompt again).
