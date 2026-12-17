@@ -1,5 +1,23 @@
 # Status
 
+**2026-12-17: Field concentration (E15 prototype, tools/entropy) fails as a predictor; kept as a conditioner.**
+- 34 ent__ features over the declared field from three sources, each renormalised: E9 P(fastest) (s), E10 P(leads)
+  (e), Betfair mid at m060 (m, priced runners). Per source: entropy, normalised entropy, Herfindahl, p_max, top-two
+  margin; per dog p / p_max, its log, top flag; interactions ln p x normalised entropy, ratio x normalised entropy.
+  Market vs E9: entropy, normalised entropy and Herfindahl differences, KL(market || E9). No settings fitted.
+  Build 369 s, cmp.entropy 4,068,103 rows (Betfair cover 58%); live as-at CLEAN (450338, 597291).
+- Direct check (2017-2019, one winner): Betfair is calibrated (entropy = realised winner log-loss in every decile of
+  normalised entropy, 1.358/1.365 ... 1.749/1.748); E9 is overconfident where it sees a clear field (lowest decile
+  entropy 1.590, log-loss 1.687; top deciles match). The market's log-loss edge over E9 rises with KL(market || E9),
+  +0.031 to +0.242 by decile. E10's entropy is about the early lead, not the winner (no calibration check).
+- Scores (112,002 races): over Betfair + E9 + E10 -0.0000 clogit / -0.0002 LightGBM; over the full set + E13
+  -0.0001 (-0.0001 to -0.0000) / +0.0001 (-0.0004 to +0.0005), 0/3 and 1/3 years; BF + ALL + E9-E13 -0.0001
+  (-0.0007 to +0.0005). Dropping a part changes nothing in clogit; in LightGBM every ablation scores below both the
+  full set and full + ENT (refit noise). The models already use the probabilities, and race-level openness adds
+  nothing to ranking within a race.
+- Kept (the human): cmp.entropy stays as an input to posterior uncertainty for betting, where E9's overconfidence
+  in low-entropy races and the market-E9 KL are the useful parts. Not in the catalog or the features contract.
+
 **2026-12-17: Race shape v2 (E14 prototype, tools/shape2) fails: not adopted.**
 - 16 sh2__ features from E10's early pace (mu, predictive sd), E11's shrunk line chances and the draw, over the
   whole declared field: expected line vs draw and line conflicts with neighbours; a crowding index (chance another
