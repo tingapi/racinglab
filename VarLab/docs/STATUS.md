@@ -1,5 +1,28 @@
 # Status
 
+**2026-12-17: Place strength (E17 prototype, tools/place): the gain is a stacked linear index for LightGBM, not the extra outcomes; to ModelLab, not src.**
+- Question (the human): multi-success conditional logits for "top 3" and "bottom 2" (dead heats share their average
+  place, non-finishers tie last) as variables, mainly for LightGBM; and is a Thurstonian model for P(top 3),
+  P(bottom 2) and sigma feasible?
+- Prototype: win (k = 1, the control), top-3 and bottom-2 logits (elementary symmetric polynomials, fractional
+  shares for dead heats, L-BFGS, ridge 1) on 374 form inputs (core, comments, E9-E13; no Betfair: vsm and
+  mkt_m060 excluded, inputs with cover < 0.5 dropped, z clipped at +-8), fitted on 2015-2016 (670,849 runs). Gains
+  per race over random: win 0.125, top 3 0.187, bottom 2 0.179. cmp.place (4,068,103 rows: plc__ 10, thu__ 5) kept;
+  live as-at CLEAN (450338, 597291); tests 4 pass.
+- Thurstonian (two-stage: mu from the top-3 and bottom-2 indices, ln sigma from E9 / E10 noise, posterior s.d., run
+  count and volatility; Gauss-Hermite 24 nodes, Poisson-binomial) is feasible and calibrated; mu is almost all top 3
+  (0.72 vs 0.02); sigma is real but small (bottom-2 rate 0.318 / 0.332 / 0.340 by sigma tercile at P(top 3)
+  0.4-0.6, which the bottom-2 logit already tracks).
+- Scores over the full set + E13 (112,002 races, clogit / LightGBM): win index PLW +0.0005 / +0.0028 (3/3);
+  top 3 + bottom 2 PL +0.0001 (interval touches 0) / +0.0024; PL on top of PLW -0.0001 / -0.0001; Thurstonian on
+  top of PL +0.0003 / +0.0001. BF + ALL + PL LightGBM +0.0013 (0.1629 -> 0.1643). The extra outcomes add nothing.
+- Years check (tools/place/years.py: the same win logit fitted on other years, cross-fitted in the fold):
+  fold years only -0.0002 / +0.0025; 2016 only +0.0005 / +0.0024; 2015-2016 + fold years +0.0002 / +0.0026. The
+  LightGBM gain is mostly trees' poor rebuild of a weighted sum of 374 features, not extra history; the clogit
+  +0.0005 comes from coefficients fitted on other years.
+- Next: ModelLab should stack a cross-fitted conditional logit on the form features into LightGBM (nearly all the
+  gain, nothing frozen in the store).
+
 **2026-12-17: Away par v2 (E16 prototype, tools/away) fails: not adopted.**
 - Question (the human): a par for away times (the sectional, traps to the first pass of the line) that carries
   across tracks with different runs to the first bend. Already there: early_speed_par (100 x early par per track x
