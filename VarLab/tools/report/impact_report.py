@@ -15,6 +15,7 @@ LightGBM). Reads the saved per-race scores only (no fitting):
                                         same folders' .json)
   outputs/reports/place/scores/         E17 place strength and the stacked win index, not adopted into src
                                         (tools/place; place.json, years/fits.json)
+  outputs/reports/weight/scores/        E18 weight against the field, not adopted (tools/weight; direct.json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -46,7 +47,8 @@ def path(src, cell, model, y):
             "shape2": REP / "shape2" / "scores" / f"{cell}__{model}__{y}.npy",
             "entropy": REP / "entropy" / "scores" / f"{cell}__{model}__{y}.npy",
             "away": REP / "away" / "scores" / f"{cell}__{model}__{y}.npy",
-            "place": REP / "place" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "place": REP / "place" / "scores" / f"{cell}__{model}__{y}.npy",
+            "weight": REP / "weight" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -125,7 +127,10 @@ LATER = [("E14 race shape v2 (16 sh2__)", "over Betfair + E9 + E10", "shape2", "
           MODELS),
          (None, "in place of E10, over the full set + E13", "away", _FE("BEA"), _FE("BEP"), MODELS),
          (None, "added to E10, over the full set + E13", "away", _FE("BEP") + "+BEA", _FE("BEP"), MODELS),
-         (None, "over every catalog feature + E9-E13", "away", f"{_FA}+BEA", _FA, ("lgbm",))]
+         (None, "over every catalog feature + E9-E13", "away", f"{_FA}+BEA", _FA, ("lgbm",)),
+         ("E18 weight against the field (last weight, earlier days only)", "own weight (5 wt__), over the full set + E13",
+          "weight", f"{_F}+WTO", _F, MODELS),
+         (None, "+ the trap neighbours' and the field's weights (11 wt__)", "weight", f"{_F}+WT", _F, MODELS)]
 # E17 (2026-12-17): place strength and the stacked win index, same layout as LATER
 _B = "BF+BS+BEP"
 PLACE = [("Over Betfair + E9 + E10", "+ the stacked win index (PLW, the control)", "place", f"{_B}+PLW", _B, MODELS),
@@ -262,6 +267,17 @@ def later_facts():
             "AW_SD": f'{aw["allowance"]["sd"] * 100:.2f}%', "AW_E10": f"{E10_LEAD_LL:.5f}",
             "AW_BEN": f'{r["ben"]["lead_ll"]:.5f}', "AW_BEA": f'{r["bea"]["lead_ll"]:.5f}',
             "AW_CT": f'{r["bea"]["params"]["c_trk"]:.2f}', "AW_CD": f'{r["bea"]["params"]["c_dst"]:.2f}'}
+
+
+def weight_facts():
+    d = json.loads((REP / "weight" / "direct.json").read_text())
+    g, dec = d["gains"], d["deciles_in_diff"]
+    return {"WG_RATE": f'{d["rate_eval"]:.1%}', "WG_C": f'{g["C vs T"]["gain"]:+.4f}',
+            "WG_W": f'{g["C+W vs C"]["gain"]:+.5f}',
+            "WG_W_CI": f'{g["C+W vs C"]["lo"]:+.5f} to {g["C+W vs C"]["hi"]:+.5f}',
+            "WG_R0": f'{dec[0]["rate"]:.1%}', "WG_R9": f'{dec[-1]["rate"]:.1%}',
+            "WG_K0": f'{dec[0]["in_diff"]:+.0f}', "WG_K9": f'{dec[-1]["in_diff"]:+.0f}',
+            "WG_AGE": f'{d["w_age_median"]:.0f}'}
 
 
 def place_facts():
@@ -458,7 +474,7 @@ def main():
         "ALL_TABLE": one_model_table(all_l), "ALONE_TABLE": alone_table(), "WIN_ROWS": win_rows,
         "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
         "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
-        "PLACE_TABLE": later_table(PLACE), "YEARS_CHART": years_chart(), **place_facts(),
+        "PLACE_TABLE": later_table(PLACE), "YEARS_CHART": years_chart(), **place_facts(), **weight_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")
     for k, v in F.items():
