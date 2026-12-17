@@ -23,7 +23,8 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 <code>feat.bayes_rates</code>, E12 <code>feat.bayes_trainer</code>), and change of circumstance (E13
 <code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
 not adopted (section 6), and on 17 December three more ideas, race shape v2, field concentration and an away par
-that carries across tracks (E14–E16, section 7), were tried and not adopted. This report puts them on one ladder, on the same {{N}}
+that carries across tracks (E14–E16, section 7), were tried and not adopted. Place strength (E17, section 8)
+found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature. This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -204,7 +205,47 @@ entropy is the log-loss it expects. Betfair does in every decile; E9 is overconf
 </div>
 </div>
 
-<h2>8. Tried and not adopted</h2>
+<h2>8. Place strength and a stacked index (E17, 17 December)</h2>
+<p>Conditional logits for finishing in the top 3 and in the bottom 2 (dead heats share their average place,
+non-finishers tie last), fitted on 2015–2016 over 374 form features (core, comments, E9–E13; no Betfair, which starts
+in 2017) and fed to the models as scores per dog. A win logit fitted the same way is the control. The new columns
+help LightGBM a lot, but the win index helps just as much, and the top-3 and bottom-2 indices add nothing on top of
+it. Paired gains on the same panel:</p>
+{{PLACE_TABLE}}
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Where the gain comes from</h3>
+{{YEARS_CHART}}
+<p class="sub">The same win index fitted on other years (fold years: the two years the model trains on). Fitted only on the years the model already trains on
+(cross-fitted, so no row's index saw its own race), LightGBM keeps nearly all of the gain; conditional logit, already
+a weighted sum of the same features, gets nothing. Trees split on one feature at a time and rebuild a weighted sum
+of hundreds of features poorly; given it as one column, they do much better. Extra years add little.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">The extra outcomes</h3>
+<p>Gains over random per race on 2015–2016: win {{PL_GW}}, top 3 {{PL_GT}}, bottom 2 {{PL_GB}}. Using five finishing
+positions per race instead of one winner buys nothing once there is a good strength index: who finishes in the top 3
+depends on the same strength that decides who wins, and bottom places are partly trouble and falls. Over every
+catalog feature + E9–E13, LightGBM goes from {{PL_ALL0}} to {{PL_ALL1}} ({{PL_ALLD}}), but the win index alone would
+do the same.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">A Thurstonian model</h3>
+<p>Performance = mu + sigma × noise per dog, with mu from the two indices and ln sigma from E9 and E10's noise and
+uncertainty, run count and volatility; fitted on win, top 3 and bottom 2 together. It is feasible and calibrated.
+Mu is almost all the top-3 index ({{PL_A1}} against {{PL_A2}}). Sigma is real but small: at P(top 3) 0.4–0.6, dogs
+with sigma {{PL_SIGL}} finish bottom 2 {{PL_SL}} of the time, those with {{PL_SIGH}} {{PL_SH}}, which the bottom-2
+logit already tracks.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What happens next</h3>
+<p>Not a src feature: the finding is about how to fit the model, not new information in the data. ModelLab should
+fit a conditional logit on the form features inside each training fold, cross-fitted, and give its score to
+LightGBM. That gets nearly all of the gain with nothing frozen in the store. <code>cmp.place</code> is kept.</p>
+</div>
+</div>
+
+<h2>9. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -231,13 +272,15 @@ interval spans zero (section 6).</td></tr>
 over the full set + E13; kept in the store as a conditioner for posterior uncertainty (section 7).</td></tr>
 <tr><td>E16 away par v2: early day allowance, track-change uncertainty, first-bend gaps</td><td>−0.0000 / +0.0002 in
 place of E10 over the full set + E13; no gain in races with a dog new to the track (section 7).</td></tr>
+<tr><td>E17 top-3 and bottom-2 indices, and a Thurstonian with a per-dog sigma</td><td>−0.0001 / −0.0001 on top of a
+stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>9. How to read the numbers</h2>
+<h2>10. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from nine scripts written over four days, all on one panel (same races, same row order, checked by
+<li>The runs come from ten scripts written over four days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
 to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>

@@ -85,7 +85,8 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 <code>feat.bayes_rates</code>, E12 <code>feat.bayes_trainer</code>), and change of circumstance (E13
 <code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
 not adopted (section 6), and on 17 December three more ideas, race shape v2, field concentration and an away par
-that carries across tracks (E14–E16, section 7), were tried and not adopted. This report puts them on one ladder, on the same 112,002
+that carries across tracks (E14–E16, section 7), were tried and not adopted. Place strength (E17, section 8)
+found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature. This report puts them on one ladder, on the same 112,002
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -266,7 +267,47 @@ entropy is the log-loss it expects. Betfair does in every decile; E9 is overconf
 </div>
 </div>
 
-<h2>8. Tried and not adopted</h2>
+<h2>8. Place strength and a stacked index (E17, 17 December)</h2>
+<p>Conditional logits for finishing in the top 3 and in the bottom 2 (dead heats share their average place,
+non-finishers tie last), fitted on 2015–2016 over 374 form features (core, comments, E9–E13; no Betfair, which starts
+in 2017) and fed to the models as scores per dog. A win logit fitted the same way is the control. The new columns
+help LightGBM a lot, but the win index helps just as much, and the top-3 and bottom-2 indices add nothing on top of
+it. Paired gains on the same panel:</p>
+<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td colspan="3"><b>Over Betfair + E9 + E10</b></td></tr><tr><td>+ the stacked win index (PLW, the control)</td><td class="num good">+0.0081<br><span class="sub">+0.0074 to +0.0089</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0071<br><span class="sub">+0.0065 to +0.0078</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ the top-3 and bottom-2 indices (PL)</td><td class="num good">+0.0057<br><span class="sub">+0.0050 to +0.0063</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0044<br><span class="sub">+0.0038 to +0.0051</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ the Thurstonian (THU)</td><td class="num good">+0.0059<br><span class="sub">+0.0053 to +0.0065</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0051<br><span class="sub">+0.0045 to +0.0057</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td colspan="3"><b>Over the full set + E13</b></td></tr><tr><td>+ PLW</td><td class="num good">+0.0005<br><span class="sub">+0.0004 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0028<br><span class="sub">+0.0021 to +0.0034</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ PL</td><td class="num ">+0.0001<br><span class="sub">-0.0000 to +0.0003</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0024<br><span class="sub">+0.0018 to +0.0030</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>PL on top of PLW</td><td class="num ">-0.0001<br><span class="sub">-0.0002 to +0.0000</span><br><span class="sub">better in 1 of 3 years</span></td><td class="num ">-0.0001<br><span class="sub">-0.0005 to +0.0004</span><br><span class="sub">better in 1 of 3 years</span></td></tr><tr><td>THU on top of PL</td><td class="num good">+0.0003<br><span class="sub">+0.0002 to +0.0005</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num ">+0.0001<br><span class="sub">-0.0004 to +0.0005</span><br><span class="sub">better in 1 of 3 years</span></td></tr><tr><td colspan="3"><b>Over every catalog feature + E9-E13</b></td></tr><tr><td>+ PL</td><td></td><td class="num good">+0.0013<br><span class="sub">+0.0007 to +0.0020</span><br><span class="sub">better in 3 of 3 years</span></td></tr></table>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Where the gain comes from</h3>
+<div class="legend"><span><i style="background:#257de0"></i>conditional logit</span><span><i style="background:#f47230"></i>LightGBM</span></div><svg viewBox="0 0 440 244" width="100%" role="img" aria-label="Gain of the stacked win index by the years it was fitted on" style="max-width:440px;font:12px system-ui,sans-serif"><line x1="179.9" y1="28" x2="179.9" y2="220" stroke="var(--line)"/><text x="179.9" y="236" text-anchor="middle" fill="var(--text-secondary)">0.000</text><line x1="235.5" y1="28" x2="235.5" y2="220" stroke="var(--line)"/><text x="235.5" y="236" text-anchor="middle" fill="var(--text-secondary)">0.001</text><line x1="291.1" y1="28" x2="291.1" y2="220" stroke="var(--line)"/><text x="291.1" y="236" text-anchor="middle" fill="var(--text-secondary)">0.002</text><line x1="346.7" y1="28" x2="346.7" y2="220" stroke="var(--line)"/><text x="346.7" y="236" text-anchor="middle" fill="var(--text-secondary)">0.003</text><text x="150" y="14" fill="var(--text-secondary)">gain over the full set + E13 (95% interval)</text><text x="140" y="52" text-anchor="end" fill="var(--text-primary)">2015–2016 (PLW)</text><g><title>Conditional logit: +0.0005 (+0.0004 to +0.0007), better in 3 of 3 years</title><rect x="179.9" y="34" width="30.4" height="14" rx="3" fill="#257de0"/><line x1="199.6" x2="220.9" y1="41.0" y2="41.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="226.9" y="44" fill="var(--text-secondary)">+0.0005</text></g><g><title>LightGBM: +0.0028 (+0.0021 to +0.0034), better in 3 of 3 years</title><rect x="179.9" y="50" width="154.1" height="14" rx="3" fill="#f47230"/><line x1="299.1" x2="368.9" y1="57.0" y2="57.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="374.9" y="60" fill="var(--text-secondary)">+0.0028</text></g><text x="140" y="98" text-anchor="end" fill="var(--text-primary)">2016 only</text><g><title>Conditional logit: +0.0005 (+0.0003 to +0.0007), better in 3 of 3 years</title><rect x="179.9" y="80" width="29.1" height="14" rx="3" fill="#257de0"/><line x1="198.5" x2="219.5" y1="87.0" y2="87.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="225.5" y="90" fill="var(--text-secondary)">+0.0005</text></g><g><title>LightGBM: +0.0024 (+0.0018 to +0.0030), better in 3 of 3 years</title><rect x="179.9" y="96" width="134.4" height="14" rx="3" fill="#f47230"/><line x1="280.1" x2="348.5" y1="103.0" y2="103.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="354.5" y="106" fill="var(--text-secondary)">+0.0024</text></g><text x="140" y="144" text-anchor="end" fill="var(--text-primary)">2015–2016 + fold years</text><g><title>Conditional logit: +0.0002 (-0.0002 to +0.0006), better in 2 of 3 years</title><rect x="179.9" y="126" width="11.9" height="14" rx="3" fill="#257de0"/><line x1="170.9" x2="212.6" y1="133.0" y2="133.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="218.6" y="136" fill="var(--text-secondary)">+0.0002</text></g><g><title>LightGBM: +0.0026 (+0.0019 to +0.0032), better in 3 of 3 years</title><rect x="179.9" y="142" width="142.3" height="14" rx="3" fill="#f47230"/><line x1="288.3" x2="356.0" y1="149.0" y2="149.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="362.0" y="152" fill="var(--text-secondary)">+0.0026</text></g><text x="140" y="190" text-anchor="end" fill="var(--text-primary)">fold years only</text><g><title>Conditional logit: -0.0002 (-0.0005 to +0.0002), better in 1 of 3 years</title><rect x="171.4" y="172" width="8.5" height="14" rx="3" fill="#257de0"/><line x1="152.7" x2="190.1" y1="179.0" y2="179.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="196.1" y="182" fill="var(--text-secondary)">-0.0002</text></g><g><title>LightGBM: +0.0025 (+0.0019 to +0.0031), better in 3 of 3 years</title><rect x="179.9" y="188" width="137.7" height="14" rx="3" fill="#f47230"/><line x1="285.0" x2="350.2" y1="195.0" y2="195.0" stroke="var(--text-primary)" stroke-width="1.5"/><text x="356.2" y="198" fill="var(--text-secondary)">+0.0025</text></g><line x1="179.9" x2="179.9" y1="28" y2="220" stroke="var(--text-secondary)"/></svg>
+<p class="sub">The same win index fitted on other years (fold years: the two years the model trains on). Fitted only on the years the model already trains on
+(cross-fitted, so no row's index saw its own race), LightGBM keeps nearly all of the gain; conditional logit, already
+a weighted sum of the same features, gets nothing. Trees split on one feature at a time and rebuild a weighted sum
+of hundreds of features poorly; given it as one column, they do much better. Extra years add little.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">The extra outcomes</h3>
+<p>Gains over random per race on 2015–2016: win 0.125, top 3 0.187, bottom 2 0.179. Using five finishing
+positions per race instead of one winner buys nothing once there is a good strength index: who finishes in the top 3
+depends on the same strength that decides who wins, and bottom places are partly trouble and falls. Over every
+catalog feature + E9–E13, LightGBM goes from 0.1629 to 0.1643 (+0.0013), but the win index alone would
+do the same.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">A Thurstonian model</h3>
+<p>Performance = mu + sigma × noise per dog, with mu from the two indices and ln sigma from E9 and E10's noise and
+uncertainty, run count and volatility; fitted on win, top 3 and bottom 2 together. It is feasible and calibrated.
+Mu is almost all the top-3 index (0.72 against 0.02). Sigma is real but small: at P(top 3) 0.4–0.6, dogs
+with sigma 0.91 finish bottom 2 31.8% of the time, those with 1.14 34.0%, which the bottom-2
+logit already tracks.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What happens next</h3>
+<p>Not a src feature: the finding is about how to fit the model, not new information in the data. ModelLab should
+fit a conditional logit on the form features inside each training fold, cross-fitted, and give its score to
+LightGBM. That gets nearly all of the gain with nothing frozen in the store. <code>cmp.place</code> is kept.</p>
+</div>
+</div>
+
+<h2>9. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -293,13 +334,15 @@ interval spans zero (section 6).</td></tr>
 over the full set + E13; kept in the store as a conditioner for posterior uncertainty (section 7).</td></tr>
 <tr><td>E16 away par v2: early day allowance, track-change uncertainty, first-bend gaps</td><td>−0.0000 / +0.0002 in
 place of E10 over the full set + E13; no gain in races with a dog new to the track (section 7).</td></tr>
+<tr><td>E17 top-3 and bottom-2 indices, and a Thurstonian with a per-dog sigma</td><td>−0.0001 / −0.0001 on top of a
+stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>9. How to read the numbers</h2>
+<h2>10. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from nine scripts written over four days, all on one panel (same races, same row order, checked by
+<li>The runs come from ten scripts written over four days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to +0.00000 in conditional logit; LightGBM refits differ by up
 to -0.0002, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>

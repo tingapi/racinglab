@@ -13,6 +13,8 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/{shape2,entropy,away}/scores/  E14 race shape v2, E15 field concentration, E16 away par v2, not
                                         adopted (tools/shape2, tools/entropy, tools/away; their direct checks in the
                                         same folders' .json)
+  outputs/reports/place/scores/         E17 place strength and the stacked win index, not adopted into src
+                                        (tools/place; place.json, years/fits.json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -43,7 +45,8 @@ def path(src, cell, model, y):
             "chgsrc": REP / "change" / "scores_src" / f"{cell}__{model}__{y}.npy",
             "shape2": REP / "shape2" / "scores" / f"{cell}__{model}__{y}.npy",
             "entropy": REP / "entropy" / "scores" / f"{cell}__{model}__{y}.npy",
-            "away": REP / "away" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "away": REP / "away" / "scores" / f"{cell}__{model}__{y}.npy",
+            "place": REP / "place" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -123,6 +126,19 @@ LATER = [("E14 race shape v2 (16 sh2__)", "over Betfair + E9 + E10", "shape2", "
          (None, "in place of E10, over the full set + E13", "away", _FE("BEA"), _FE("BEP"), MODELS),
          (None, "added to E10, over the full set + E13", "away", _FE("BEP") + "+BEA", _FE("BEP"), MODELS),
          (None, "over every catalog feature + E9-E13", "away", f"{_FA}+BEA", _FA, ("lgbm",))]
+# E17 (2026-12-17): place strength and the stacked win index, same layout as LATER
+_B = "BF+BS+BEP"
+PLACE = [("Over Betfair + E9 + E10", "+ the stacked win index (PLW, the control)", "place", f"{_B}+PLW", _B, MODELS),
+         (None, "+ the top-3 and bottom-2 indices (PL)", "place", f"{_B}+PL", _B, MODELS),
+         (None, "+ the Thurstonian (THU)", "place", f"{_B}+THU", _B, MODELS),
+         ("Over the full set + E13", "+ PLW", "place", f"{_F}+PLW", _F, MODELS),
+         (None, "+ PL", "place", f"{_F}+PL", _F, MODELS),
+         (None, "PL on top of PLW", "place", f"{_F}+PLW+PL", f"{_F}+PLW", MODELS),
+         (None, "THU on top of PL", "place", f"{_F}+PL+THU", f"{_F}+PL", MODELS),
+         ("Over every catalog feature + E9-E13", "+ PL", "place", f"{_FA}+PL", _FA, ("lgbm",))]
+# the years check: the same win index fitted on other years, each over the full set + E13
+YEARS_CHK = [("2015–2016 (PLW)", "PLW"), ("2016 only", "W16"), ("2015–2016 + fold years", "WEXT"),
+             ("fold years only", "WIN")]
 # E10's mean log P(lead) of the early leader on 2015-2016 (fit_lam with PARAMS; e10.OUTCOME's note)
 E10_LEAD_LL = -1.37489
 
@@ -221,9 +237,9 @@ def joint_table():
     return h + "</table>"
 
 
-def later_table():
+def later_table(rows=None):
     h = ('<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>')
-    for grp, lab, src, new, base, ms in LATER:
+    for grp, lab, src, new, base, ms in (LATER if rows is None else rows):
         if grp:
             h += f'<tr><td colspan="3"><b>{grp}</b></td></tr>'
         h += f"<tr><td>{lab}</td>" + "".join(
@@ -246,6 +262,58 @@ def later_facts():
             "AW_SD": f'{aw["allowance"]["sd"] * 100:.2f}%', "AW_E10": f"{E10_LEAD_LL:.5f}",
             "AW_BEN": f'{r["ben"]["lead_ll"]:.5f}', "AW_BEA": f'{r["bea"]["lead_ll"]:.5f}',
             "AW_CT": f'{r["bea"]["params"]["c_trk"]:.2f}', "AW_CD": f'{r["bea"]["params"]["c_dst"]:.2f}'}
+
+
+def place_facts():
+    d = json.loads((REP / "place" / "place.json").read_text())
+    f, t = d["fits"], d["thu"]
+    tc = {r["thu__sigma"]: r for r in d["direct"]["sigma_terciles"]}
+    fa = paired(load("place", f"{_FA}+PL", "lgbm"), load("place", _FA, "lgbm"))
+    return {"PL_GW": f'{f["win"]["gain"]:.3f}', "PL_GT": f'{f["top3"]["gain"]:.3f}',
+            "PL_GB": f'{f["bot2"]["gain"]:.3f}', "PL_A1": f'{t["a_sigma1"][0]:.2f}', "PL_A2": f'{t["a_sigma1"][1]:.2f}',
+            "PL_SL": f'{tc["low"]["bot2"]:.1%}', "PL_SH": f'{tc["high"]["bot2"]:.1%}',
+            "PL_SIGL": f'{tc["low"]["sigma"]:.2f}', "PL_SIGH": f'{tc["high"]["sigma"]:.2f}',
+            "PL_ALL0": f4(score(load("place", _FA, "lgbm"))), "PL_ALL1": f4(score(load("place", f"{_FA}+PL", "lgbm"))),
+            "PL_ALLD": f4(fa["mu"], True)}
+
+
+def years_chart():
+    """The years check: gain over the full set + E13 of the win index by the years it was fitted on, both models."""
+    vals = {m: [paired(load("place", f"{_F}+{c}", m), load("place", _F, m)) for _, c in YEARS_CHK] for m in MODELS}
+    W, left, right, top, bh, gap, grp = 440, 150, 56, 34, 14, 2, 16
+    lo = min(0.0, min(r["lo"] for m in vals for r in vals[m])) * 1.1
+    hi = max(r["hi"] for m in vals for r in vals[m]) * 1.08
+    pw = W - left - right
+    x = lambda v: left + (v - lo) / (hi - lo) * pw  # noqa: E731
+    H = top + len(YEARS_CHK) * (2 * bh + gap + grp) + 26
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Gain of the stacked win index by the years '
+         f'it was fitted on" style="max-width:{W}px;font:12px system-ui,sans-serif">']
+    for tk in np.arange(0, hi, 0.001):
+        s.append(f'<line x1="{x(tk):.1f}" y1="{top - 6}" x2="{x(tk):.1f}" y2="{H - 24}" stroke="var(--line)"/>'
+                 f'<text x="{x(tk):.1f}" y="{H - 8}" text-anchor="middle" fill="var(--text-secondary)">'
+                 f'{tk:.3f}</text>')
+    s.append(f'<text x="{left}" y="14" fill="var(--text-secondary)">gain over the full set + E13 (95% interval)'
+             f'</text>')
+    x0 = x(0)
+    for i, (lab, _) in enumerate(YEARS_CHK):
+        y0 = top + i * (2 * bh + gap + grp)
+        s.append(f'<text x="{left - 10}" y="{y0 + bh + 4}" text-anchor="end" fill="var(--text-primary)">{lab}</text>')
+        for j, (m, col) in enumerate(zip(MODELS, (BLUE, ORANGE))):
+            r = vals[m][i]
+            yy = y0 + j * (bh + gap)
+            a, b = sorted((x0, x(r["mu"])))
+            w = max(b - a, 1)
+            s.append(f'<g><title>{MNAME[m]}: {r["mu"]:+.4f} ({r["lo"]:+.4f} to {r["hi"]:+.4f}), better in '
+                     f'{r["w"]} of 3 years</title><rect x="{a:.1f}" y="{yy}" width="{w:.1f}" height="{bh}" rx="3" '
+                     f'fill="{col}"/><line x1="{x(r["lo"]):.1f}" x2="{x(r["hi"]):.1f}" y1="{yy + bh / 2}" '
+                     f'y2="{yy + bh / 2}" stroke="var(--text-primary)" stroke-width="1.5"/>'
+                     f'<text x="{max(x(r["hi"]), x0) + 6:.1f}" y="{yy + bh - 4}" fill="var(--text-secondary)">'
+                     f'{r["mu"]:+.4f}</text></g>')
+    s.append(f'<line x1="{x0:.1f}" x2="{x0:.1f}" y1="{top - 6}" y2="{H - 24}" stroke="var(--text-secondary)"/>')
+    s.append("</svg>")
+    leg = (f'<div class="legend"><span><i style="background:{BLUE}"></i>conditional logit</span>'
+           f'<span><i style="background:{ORANGE}"></i>LightGBM</span></div>')
+    return leg + "".join(s)
 
 
 def entropy_chart():
@@ -390,6 +458,7 @@ def main():
         "ALL_TABLE": one_model_table(all_l), "ALONE_TABLE": alone_table(), "WIN_ROWS": win_rows,
         "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
         "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
+        "PLACE_TABLE": later_table(PLACE), "YEARS_CHART": years_chart(), **place_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")
     for k, v in F.items():
