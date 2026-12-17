@@ -22,7 +22,8 @@ with a trouble-corrected net figure), a Bayesian speed rating (E9, <code>feat.ba
 early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and trainer form (E11
 <code>feat.bayes_rates</code>, E12 <code>feat.bayes_trainer</code>), and change of circumstance (E13
 <code>feat.circumstance</code>: grade level, distance and weight changes). A joint pace + finish model was tried and
-not adopted (section 6). This report puts them on one ladder, on the same {{N}}
+not adopted (section 6), and on 17 December three more ideas, race shape v2, field concentration and an away par
+that carries across tracks (E14–E16, section 7), were tried and not adopted. This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -162,7 +163,48 @@ fitted, the crowding adds nothing (E10's neighbour features already carry it), a
 {{JFULL_C}} ({{JFULL_C_CI}}) / {{JFULL_L}} ({{JFULL_L_CI}}): below the mark. Paired gains on the same panel:</p>
 {{JOINT_TABLE}}
 
-<h2>7. Tried and not adopted</h2>
+<h2>7. Three more ideas, 17 December (not adopted)</h2>
+<p>Each one measures something real, checked directly against its own target, but none adds to the finish once the
+model already has Betfair, E9, E10 and the rest. Paired gains on the same panel:</p>
+{{LATER_TABLE}}
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">E14: race shape v2</h3>
+<p>Running line against the draw, a crowding index (the chance another dog's early pace is within reach, weighted by
+how close its trap is) and the gap to the nearest early pace, over the whole declared field, from E10's early pace
+and E11's line rates. The crowding index predicts the comments' early trouble ({{SH_CROWD}} log-score over the
+trap alone; the rate rises {{SH_R0}} → {{SH_R9}} by decile), where the old <code>shp__crowd_risk</code> has none
+({{SH_SHP}}). The joint model's crowding chance did better still ({{SH_JOINT}}). Once fitted, no part (line, crowding,
+gap, interference) adds anything: E10's neighbour gaps and E11's rates already carry what crowding means for the
+result.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">E15: field concentration</h3>
+<p>Entropy, normalised entropy, Herfindahl, the top probability and its margin, and each dog's ratio to the top, from
+E9's p_win, E10's P(first away) and Betfair; and how far the market and E9 disagree (KL). Race-level values cancel
+out of a conditional logit, and LightGBM gets nothing from them either. They do measure uncertainty, so
+<code>cmp.entropy</code> is kept as a conditioner for posterior uncertainty in betting (the human): E9 is overconfident
+where it sees a clear field (lowest decile: entropy {{EN_S0H}}, realised log-loss {{EN_S0L}}), and the market's edge
+over E9 on the winner rises with their KL, {{EN_KL0}} → {{EN_KL9}} nats by decile.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">E16: away par v2</h3>
+<p>The away figure (traps to the first pass of the line) had no day allowance, unlike <code>speed_par</code> v2. It now
+gets one by the same projected method (s.d. {{AW_SD}}). E10's filter runs on it, with extra uncertainty after a
+change of track or distance (fitted small: {{AW_CT}} and {{AW_CD}}), plus the pace gaps in metres at the first bend.
+The allowance improves the early leader's log P on 2015–2016 ({{AW_E10}} → {{AW_BEN}}; {{AW_BEA}} with the change
+term). The figure carries poorly to a new track (correlation 0.53 → 0.31), but only 1.9% of race runs are a dog's
+first at the track, and races with such a runner gain nothing either.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">E15: how open the race is, against how it went</h3>
+{{ENT_CHART}}
+<p class="sub">Races of 2017–2019 by decile of normalised entropy. A calibrated source sits on the diagonal: its
+entropy is the log-loss it expects. Betfair does in every decile; E9 is overconfident in its most clear-cut races.</p>
+</div>
+</div>
+
+<h2>8. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -183,13 +225,19 @@ changes)</td><td>No gain in conditional logit; together they cost LightGBM −0.
 kept 27, and the trap part alone −0.0006. Dropped before the move to src.</td></tr>
 <tr><td>Joint pace + finish model with first-bend crowding</td><td>{{JFULL_C}} / {{JFULL_L}} over the full set,
 interval spans zero (section 6).</td></tr>
+<tr><td>E14 race shape v2: line against the draw, crowding index, gaps to the nearest early pace</td><td>−0.0001 /
+−0.0002 over the full set + E13, no part adds (section 7).</td></tr>
+<tr><td>E15 field concentration: entropy, Herfindahl, ratio to the top, market against E9</td><td>−0.0001 / +0.0001
+over the full set + E13; kept in the store as a conditioner for posterior uncertainty (section 7).</td></tr>
+<tr><td>E16 away par v2: early day allowance, track-change uncertainty, first-bend gaps</td><td>−0.0000 / +0.0002 in
+place of E10 over the full set + E13; no gain in races with a dog new to the track (section 7).</td></tr>
 </table>
 
-<h2>8. How to read the numbers</h2>
+<h2>9. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from six scripts written over three days, all on one panel (same races, same row order, checked by
+<li>The runs come from nine scripts written over four days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
 to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>
@@ -198,7 +246,7 @@ information, on top of it.</li>
 </ul>
 
 <footer>Generated by <code>tools/report/impact_report.py</code> from saved per-race scores in
-<code>outputs/reports/</code> (no refitting). VarLab, 16 December 2026.</footer>
+<code>outputs/reports/</code> (no refitting). VarLab, 17 December 2026.</footer>
 </main>
 </div>
 </body>

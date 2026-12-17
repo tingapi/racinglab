@@ -9,6 +9,10 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/bayes_form/scores/    E11 event rates (BR), E12 trainer form (TF) prototypes (tools/bayes_form)
   outputs/reports/bayes_form/scores_src/  the same re-scored from feat.bayes_rates / feat.bayes_trainer
   outputs/reports/bayes_joint/scores/   the joint pace + finish model, not adopted (tools/bayes_joint/compare.py)
+  outputs/reports/change/scores_src/    E13 change of circumstance from feat.circumstance (tools/change)
+  outputs/reports/{shape2,entropy,away}/scores/  E14 race shape v2, E15 field concentration, E16 away par v2, not
+                                        adopted (tools/shape2, tools/entropy, tools/away; their direct checks in the
+                                        same folders' .json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -36,7 +40,10 @@ def path(src, cell, model, y):
             "form": REP / "bayes_form" / "scores" / f"{cell}__{model}__{y}.npy",
             "formsrc": REP / "bayes_form" / "scores_src" / f"{cell}__{model}__{y}.npy",
             "joint": REP / "bayes_joint" / "scores" / f"{cell}__{model}__{y}.npy",
-            "chgsrc": REP / "change" / "scores_src" / f"{cell}__{model}__{y}.npy"}[src]
+            "chgsrc": REP / "change" / "scores_src" / f"{cell}__{model}__{y}.npy",
+            "shape2": REP / "shape2" / "scores" / f"{cell}__{model}__{y}.npy",
+            "entropy": REP / "entropy" / "scores" / f"{cell}__{model}__{y}.npy",
+            "away": REP / "away" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -97,6 +104,27 @@ JOINT = [("Joint rating, over E9 + E10 alone", "BS+BEP+JR", "BS+BEP", MODELS),
           MODELS),
          ("The same, over every catalog feature + E9-E12", "BF+ALL+BS+BEP+BR+TF+JR+JX", "BF+ALL+BS+BEP+BR+TF",
           ("lgbm",))]
+
+# E14-E16 (not adopted, 2026-12-17): (group or None, label, src, new set, base set, models)
+_F = "BF+CORE+CMT+BS+BEP+BR+TF+CT"
+_FA = "BF+ALL+BS+BEP+BR+TF+CT"
+_FE = lambda e: f"BF+CORE+CMT+BS+{e}+BR+TF+CT"  # noqa: E731
+LATER = [("E14 race shape v2 (16 sh2__)", "over Betfair + E9 + E10", "shape2", "BF+BS+BEP+SH2", "BF+BS+BEP", MODELS),
+         (None, "over the full set + E13", "shape2", f"{_F}+SH2", _F, MODELS),
+         (None, "the old race shape (feat.shp, 18) over the full set + E13, as a control", "shape2", f"{_F}+SHP", _F,
+          MODELS),
+         (None, "over every catalog feature + E9-E13", "shape2", f"{_FA}+SH2", _FA, ("lgbm",)),
+         ("E15 field concentration (34 ent__)", "over Betfair + E9 + E10", "entropy", "BF+BS+BEP+ENT", "BF+BS+BEP",
+          MODELS),
+         (None, "over the full set + E13", "entropy", f"{_F}+ENT", _F, MODELS),
+         (None, "over every catalog feature + E9-E13", "entropy", f"{_FA}+ENT", _FA, ("lgbm",)),
+         ("E16 away par v2 (23 bea__)", "in place of E10, over Betfair + E9", "away", "BF+BS+BEA", "BF+BS+BEP",
+          MODELS),
+         (None, "in place of E10, over the full set + E13", "away", _FE("BEA"), _FE("BEP"), MODELS),
+         (None, "added to E10, over the full set + E13", "away", _FE("BEP") + "+BEA", _FE("BEP"), MODELS),
+         (None, "over every catalog feature + E9-E13", "away", f"{_FA}+BEA", _FA, ("lgbm",))]
+# E10's mean log P(lead) of the early leader on 2015-2016 (fit_lam with PARAMS; e10.OUTCOME's note)
+E10_LEAD_LL = -1.37489
 
 
 def ladder(steps, models=MODELS):
@@ -191,6 +219,69 @@ def joint_table():
             diffcell(paired(load("joint", new, m), load("joint", base, m))) if m in ms else "<td></td>"
             for m in MODELS) + "</tr>"
     return h + "</table>"
+
+
+def later_table():
+    h = ('<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>')
+    for grp, lab, src, new, base, ms in LATER:
+        if grp:
+            h += f'<tr><td colspan="3"><b>{grp}</b></td></tr>'
+        h += f"<tr><td>{lab}</td>" + "".join(
+            diffcell(paired(load(src, new, m), load(src, base, m))) if m in ms else "<td></td>"
+            for m in MODELS) + "</tr>"
+    return h + "</table>"
+
+
+def later_facts():
+    sh = json.loads((REP / "shape2" / "shape2.json").read_text())["direct"]
+    en = json.loads((REP / "entropy" / "entropy.json").read_text())["direct"]
+    aw = json.loads((REP / "away" / "away.json").read_text())
+    ms = en["ms"]["deciles"]
+    r = aw["ratings"]
+    return {"SH_CROWD": f'{sh["sh2__crowd"]["gain"]:+.4f}', "SH_JOINT": f'{sh["jp_int__p_crowded"]["gain"]:+.4f}',
+            "SH_SHP": f'{sh["shp__crowd_risk"]["gain"]:+.4f}', "SH_R0": f'{sh["deciles"][0]["rate"]:.0%}',
+            "SH_R9": f'{sh["deciles"][-1]["rate"]:.0%}',
+            "EN_S0H": f'{en["s"]["deciles"][0]["entropy"]:.3f}', "EN_S0L": f'{en["s"]["deciles"][0]["logloss"]:.3f}',
+            "EN_KL0": f'{ms[0]["edge"]:+.3f}', "EN_KL9": f'{ms[-1]["edge"]:+.3f}',
+            "AW_SD": f'{aw["allowance"]["sd"] * 100:.2f}%', "AW_E10": f"{E10_LEAD_LL:.5f}",
+            "AW_BEN": f'{r["ben"]["lead_ll"]:.5f}', "AW_BEA": f'{r["bea"]["lead_ll"]:.5f}',
+            "AW_CT": f'{r["bea"]["params"]["c_trk"]:.2f}', "AW_CD": f'{r["bea"]["params"]["c_dst"]:.2f}'}
+
+
+def entropy_chart():
+    """Mean entropy against the winner's realised log-loss, by decile of normalised entropy (2017-2019): on the
+    diagonal = the source is calibrated about how open the race is."""
+    en = json.loads((REP / "entropy" / "entropy.json").read_text())["direct"]
+    lo, hi = 1.30, 1.80
+    W, H, m = 360, 300, 44
+    x = lambda v: m + (v - lo) / (hi - lo) * (W - m - 12)  # noqa: E731
+    y = lambda v: H - m + 10 - (v - lo) / (hi - lo) * (H - m - 22)  # noqa: E731
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;font:12px system-ui,sans-serif" '
+         'role="img" aria-label="Entropy against realised log-loss, E9 and Betfair">']
+    for t in (1.3, 1.4, 1.5, 1.6, 1.7, 1.8):
+        s.append(f'<line x1="{x(t):.1f}" y1="{y(lo):.1f}" x2="{x(t):.1f}" y2="{y(hi):.1f}" stroke="var(--line)"/>'
+                 f'<line x1="{x(lo):.1f}" y1="{y(t):.1f}" x2="{x(hi):.1f}" y2="{y(t):.1f}" stroke="var(--line)"/>'
+                 f'<text x="{x(t):.1f}" y="{y(lo) + 16:.1f}" text-anchor="middle" fill="var(--text-secondary)">'
+                 f'{t:.1f}</text><text x="{x(lo) - 6:.1f}" y="{y(t) + 4:.1f}" text-anchor="end" '
+                 f'fill="var(--text-secondary)">{t:.1f}</text>')
+    s.append(f'<line x1="{x(lo)}" y1="{y(lo)}" x2="{x(hi)}" y2="{y(hi)}" stroke="var(--muted)" '
+             'stroke-dasharray="4 4"/>')
+    s.append(f'<text x="{(x(lo) + x(hi)) / 2:.1f}" y="{H - 4}" text-anchor="middle" fill="var(--text-secondary)">'
+             'entropy (expected log-loss)</text><text x="12" y="{0}" fill="var(--text-secondary)" '
+             'transform="rotate(-90 12 {0})" text-anchor="middle">winner\'s log-loss</text>'.format(
+                 (y(lo) + y(hi)) / 2))
+    for k, col, lab in (("m", ORANGE, "Betfair 60 s"), ("s", BLUE, "E9 p_win")):
+        pts = [(r["entropy"], r["logloss"]) for r in en[k]["deciles"]]
+        d = " ".join(f"{'M' if i == 0 else 'L'}{x(a):.1f},{y(b):.1f}" for i, (a, b) in enumerate(pts))
+        s.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
+        for i, (a, b) in enumerate(pts):
+            s.append(f'<circle cx="{x(a):.1f}" cy="{y(b):.1f}" r="4.5" fill="{col}" stroke="var(--surface-1)" '
+                     f'stroke-width="2"><title>{lab}, decile {i + 1}: entropy {a:.3f}, log-loss {b:.3f}</title>'
+                     '</circle>')
+    s.append("</svg>")
+    leg = (f'<div class="legend"><span><i style="background:{BLUE}"></i>E9 p_win</span>'
+           f'<span><i style="background:{ORANGE}"></i>Betfair 60 s</span></div>')
+    return leg + "".join(s)
 
 
 def alone_table():
@@ -298,6 +389,7 @@ def main():
         "CHART": step_chart(main_l), "MAIN_TABLE": ladder_table(main_l), "SMALL_TABLE": ladder_table(small_l),
         "ALL_TABLE": one_model_table(all_l), "ALONE_TABLE": alone_table(), "WIN_ROWS": win_rows,
         "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
+        "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")
     for k, v in F.items():
