@@ -1,5 +1,22 @@
 # Status
 
+**2026-12-17: Weight against the field (E18 check, tools/weight) fails: not adopted, nothing built.**
+- Question (the human): does a dog's last measured weight (earlier days only; today's weight is a result), against
+  its trap neighbours', add anything: e.g. a heavy dog drawn inside me raising my chance of a bump? The store had
+  only E13's own weight changes (cc__wt_dev, wt_step, wt_slope, wt_sd); no weight level, nothing about neighbours.
+- Direct check (tools/weight/direct.py): logistic models for the comments' early trouble (tr_early, 41.8% of runs),
+  fitted on 2015-2016, scored on 1,027,725 runs of 2017-2019; a last weight is known for practically every runner
+  (median 7 days old). Controls (trap, sex, field size, E10 neighbour pace, shp line and crowding, E14 crowding, E11
+  trouble and line rates) +0.0333 per run over the trap; weight on top of them +0.00035 (+0.00028 to +0.00042):
+  neighbours' kg +0.00023 (heavier neighbours, more trouble: inside +0.03, outside +0.05 per s.d.), own weight
+  +0.00001, the proposed interactions (heavy inside dog running wider, arriving together) about 0. Raw, a heavier
+  inside neighbour goes with less trouble (43.3% at -8 kg, 41.8% at +8 kg): weight is tangled with pace and line.
+- Scoring test (tools/weight/compare.py, through tools/place/compare.py; 112,002 races) over the full set + E13:
+  own weight (kg, within-sex z, change from the last 5, against the field, rank) +0.0000 clogit / +0.0001
+  LightGBM; with the neighbours' kg and differences and the field's mean and s.d. -0.0001 / -0.0002 (intervals
+  span zero). LightGBM finds no interaction with distance, track, grade or age.
+- Not tried: a weight-dependent trouble cost inside speed_par v2 / E9's net figure; not worth it given these.
+
 **2026-12-17: Place strength (E17 prototype, tools/place): the gain is a stacked linear index for LightGBM, not the extra outcomes; to ModelLab, not src.**
 - Question (the human): multi-success conditional logits for "top 3" and "bottom 2" (dead heats share their average
   place, non-finishers tie last) as variables, mainly for LightGBM; and is a Thurstonian model for P(top 3),
