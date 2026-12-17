@@ -1,5 +1,24 @@
 # Status
 
+**2026-12-17: Away par v2 (E16 prototype, tools/away) fails: not adopted.**
+- Question (the human): a par for away times (the sectional, traps to the first pass of the line) that carries
+  across tracks with different runs to the first bend. Already there: early_speed_par (100 x early par per track x
+  distance / away time; no day allowance, no grade adjustment, unlike speed_par v2), E1 aggregates by dog x track,
+  distance, distance band, lap band, hare and trap, geo__x_early_m and geo__run_to_bend_m (published for 14 of 28
+  tracks, 58% of races), and E10's trap allowance.
+- Transfer study (tools/away/transfer.py, 2015-2019): the away figure carries corr 0.53 to the next run at the
+  same track and distance, 0.33 after a distance change, 0.31 after a track change; percent carries better than
+  seconds lost or m/s, and the slope does not depend on the away distance or the change in run to the bend. In
+  2017-2019, 1.9% of race runs are a dog's first at the track.
+- Prototype: an early day allowance by speed_par v2's projected method (sd 0.58%), figure v2, E10's filter on it
+  with a variance jump on a track change (fitted c_trk 0.147, c_dst 0.020), and first-bend features (gaps in metres
+  at the bend, p_lead x 80 / run to the bend). cmp.away_par (4,825,442 runs) and cmp.bayes_away (4,068,103, bea__ 23,
+  ben__ and bec__ variants) kept; live as-at CLEAN (450338, 597291).
+- Direct: the allowance improves the early leader's log P on 2015-2016 (-1.37489 E10 -> -1.37037); the change term
+  adds 0.0001. Scores (112,002 races): in place of E10 over Betfair + E9 +0.0001 clogit / +0.0003 LightGBM (3/3); over
+  the full set + E13 -0.0000 (-0.0002 to +0.0001) / +0.0002 (-0.0003 to +0.0007); added to E10 +0.0000 / +0.0003;
+  BF + ALL +0.0000. Races with a runner new to the track (15.6%) gain nothing either (-0.0001 / -0.0002).
+
 **2026-12-17: Field concentration (E15 prototype, tools/entropy) fails as a predictor; kept as a conditioner.**
 - 34 ent__ features over the declared field from three sources, each renormalised: E9 P(fastest) (s), E10 P(leads)
   (e), Betfair mid at m060 (m, priced runners). Per source: entropy, normalised entropy, Herfindahl, p_max, top-two
