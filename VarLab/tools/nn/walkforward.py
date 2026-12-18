@@ -32,6 +32,8 @@ BEST = f"{F}+PLW+SEG+REC"
 CELLS = [(c, m) for m in ("clogit", "lgbm") for c in (F, BEST, f"{BEST}+NN", f"{F}+NN", "BF+NN")]
 # heads only: the dog-vector PCs are fitted per fold, so their signs and rotation differ between years (pc1 is +-0.93
 # correlated with the win z-score, its sign flipping by fold); a model trained on one fold's rows misreads another's
+_A = "BF+ALL+BS+BEP+BR+TF+CT"   # every catalog feature + E9-E13 (LightGBM only, as tools/place)
+CELLS_A = [(c, "lgbm") for c in (_A, f"{_A}+PLW+SEG+REC", f"{_A}+PLW+SEG+REC+NNH")]
 CELLS_H = [(c, m) for m in ("clogit", "lgbm") for c in (f"{BEST}+NNH", f"{F}+NNH", "BF+NNH")]
 C = CP.C
 
@@ -78,10 +80,11 @@ def main():
     ap.add_argument("--nn-only", action="store_true", help="only the cells with NN (the others copied from scores/)")
     ap.add_argument("--years", nargs="*", type=int)
     ap.add_argument("--heads", action="store_true", help="the heads-only cells (NNH) instead")
+    ap.add_argument("--all", action="store_true", help="the every-catalog-feature cells (LightGBM; ~4.4 GB a fit)")
     a = ap.parse_args()
     tag, years, fn = ("panel", CP.YEARS, run_panel) if a.panel else ("wf", (2018, 2019), run_wf)
     years = a.years or years
-    cells = CELLS_H if a.heads else [(c, m) for c, m in CELLS if not a.nn_only or "NN" in c.split("+")]
+    cells = CELLS_A if a.all else CELLS_H if a.heads else [(c, m) for c, m in CELLS if not a.nn_only or "NN" in c.split("+")]
     out = OUTD / f"results_{tag}.json"
     res = json.loads(out.read_text()) if out.exists() else {}
     J = [(c, m, y, a.threads) for c, m in cells for y in years if f"{c}|{m}|{y}" not in res]

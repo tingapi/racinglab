@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The recommended win model: features, stacking and the final learner</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --bar-track: #ececea;
+  --good: #008a17; --warn: #b77b00; --muted: #8a8a8a; --accent-bg: #eef4fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --bar-track: #262626;
+    --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --bar-track: #262626;
+  --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p, li { max-width: 78ch; }
+.lede { color: var(--text-secondary); margin: 0 0 22px; }
+.sub { color: var(--text-secondary); font-size: 12.5px; line-height: 1.35; }
+code { font: 12.5px ui-monospace, Consolas, monospace; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile .k { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-secondary); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.bar { width: 110px; height: 10px; background: var(--bar-track); border-radius: 4px; margin-top: 5px; }
+.bar span { display: block; height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 0; }
+.bar:hover span { filter: brightness(1.15); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 10px;
+  border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .03em; }
+.tag.strong { color: var(--good); } .tag.useful { color: var(--series-1); }
+.tag.minor { color: var(--warn); } .tag.weak { color: var(--muted); } .tag.benchmark { color: var(--text-secondary); }
+.note { background: var(--accent-bg); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.ladder td:first-child { white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .bar { width: 70px; } }
+.hbar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar .t { height: 12px; background: var(--bar-track); border-radius: 4px; }
+.hbar .t span { display: block; height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.hbar .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
+</style>
+<style>
+.good{font-weight:600}.bad{font-style:italic}
+.legend{display:flex;gap:18px;margin:6px 0 8px;font-size:13px;color:var(--text-secondary)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+ul.tight li{margin:3px 0}
+.flow{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr;align-items:stretch;gap:0;margin:14px 0}
+.flow .card{margin:0}
+.flow .arrow{display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:20px}
+.flow h3{margin:0 0 6px}
+.flow ul{margin:4px 0 0 16px;padding:0}
+@media (max-width:760px){.flow{grid-template-columns:1fr}.flow .arrow{transform:rotate(90deg);height:24px}}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>The recommended win model: features, stacking and the final learner</h1>
+<p class="lede">What the model to build looks like after VarLab's feature work of 14–18 December 2026, how much
+each piece adds, and why. Every number comes from the same 112,002 benchmark races of 2017–2019, scored out of
+sample, in nats per race against picking at random; higher is better. Betfair's price at 60 s alone scores
+0.1463. The recommended model scores <b>0.1684</b>: +0.0222 per race over the market
+(+0.0209 to +0.0235), 15% above the market's own score. 2020 onward is untouched, kept for ModelLab's
+final test.</p>
+
+<h2>1. The recommendation</h2>
+<div class="flow">
+<div class="card">
+<h3>Level 0: features from the store</h3>
+<ul class="tight">
+<li>Betfair at 60 s (the offset)</li>
+<li>Every catalog feature (1,551), on speed_par version 2</li>
+<li>E9 speed rating, E10 early-pace rating</li>
+<li>E11 event rates, E12 trainer form</li>
+<li>E13 change of circumstance</li>
+</ul>
+</div>
+<div class="arrow">→</div>
+<div class="card">
+<h3>Level 1: indices fitted on earlier years</h3>
+<ul class="tight">
+<li><b>PLW</b>: a conditional logit on 374 form inputs</li>
+<li><b>SEG</b>: PLW's deviations by distance band × field strength</li>
+<li><b>REC</b>: a learned weighting of the last 10 runs</li>
+<li><b>GRU network</b>: raw runs to P(win), P(lead), P(top half), P(bottom two); 20 within-race features</li>
+</ul>
+</div>
+<div class="arrow">→</div>
+<div class="card">
+<h3>Level 2: the final learner</h3>
+<ul class="tight">
+<li><b>LightGBM</b> with a race-level softmax objective</li>
+<li>Started from Betfair's log-odds (offset), so the trees learn only what the market misses</li>
+<li>Trained on the years before the test year</li>
+</ul>
+</div>
+</div>
+<div class="note">The rule that holds it together: every level-1 index is fitted <b>only on races before the rows it
+feeds</b>, never cross-fitted inside the final model's training years. PLW, SEG and REC are fitted on 2015–2016 and
+frozen; the GRU network for year Y is trained on 2015 to Y − 1. The final learner then trains on later years whose
+index values are honest out-of-sample predictions, as they will be in live use.</div>
+
+<h2>2. The road to it, step by step</h2>
+<p>Each step adds one piece to the step before and is scored on the panel (each year predicted by a model fitted on
+the other two), paired race by race against the step before, in both learners.</p>
+<div class="legend"><span><i style="background:#257de0"></i>conditional logit</span><span><i style="background:#f47230"></i>LightGBM (Betfair offset)</span></div><svg viewBox="0 0 720 300" width="100%" style="max-width:720px;font:12px system-ui,sans-serif" role="img" aria-label="Score after each step, conditional logit and LightGBM"><line x1="52" x2="704" y1="200.6" y2="200.6" stroke="var(--line)"/><text x="46" y="204.6" text-anchor="end" fill="var(--text-secondary)">0.145</text><line x1="52" x2="704" y1="163.7" y2="163.7" stroke="var(--line)"/><text x="46" y="167.7" text-anchor="end" fill="var(--text-secondary)">0.150</text><line x1="52" x2="704" y1="126.8" y2="126.8" stroke="var(--line)"/><text x="46" y="130.8" text-anchor="end" fill="var(--text-secondary)">0.155</text><line x1="52" x2="704" y1="89.8" y2="89.8" stroke="var(--line)"/><text x="46" y="93.8" text-anchor="end" fill="var(--text-secondary)">0.160</text><line x1="52" x2="704" y1="52.9" y2="52.9" stroke="var(--line)"/><text x="46" y="56.9" text-anchor="end" fill="var(--text-secondary)">0.165</text><line x1="52" x2="704" y1="16.0" y2="16.0" stroke="var(--line)"/><text x="46" y="20.0" text-anchor="end" fill="var(--text-secondary)">0.170</text><text x="64.0" y="224" text-anchor="middle" fill="var(--text-secondary)">Betfair</text><text x="126.8" y="224" text-anchor="middle" fill="var(--text-secondary)">1</text><text x="189.6" y="224" text-anchor="middle" fill="var(--text-secondary)">2</text><text x="252.4" y="224" text-anchor="middle" fill="var(--text-secondary)">3</text><text x="315.2" y="224" text-anchor="middle" fill="var(--text-secondary)">4</text><text x="378.0" y="224" text-anchor="middle" fill="var(--text-secondary)">5</text><text x="440.8" y="224" text-anchor="middle" fill="var(--text-secondary)">6</text><text x="503.6" y="224" text-anchor="middle" fill="var(--text-secondary)">7</text><text x="566.4" y="224" text-anchor="middle" fill="var(--text-secondary)">8</text><text x="629.2" y="224" text-anchor="middle" fill="var(--text-secondary)">9</text><text x="692.0" y="224" text-anchor="middle" fill="var(--text-secondary)">10</text><text x="386" y="242" text-anchor="middle" fill="var(--text-secondary)">step (as in the table)</text><polyline points="64.0,191.4 126.8,133.9 189.6,126.0 252.4,115.1 315.2,104.6 378.0,94.9 440.8,89.4 503.6,85.4 566.4,76.1 629.2,45.3" fill="none" stroke="#257de0" stroke-width="2"/><g><title>Conditional logit, step Betfair: 0.1462</title><circle cx="64.0" cy="191.4" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 1: 0.1540</title><circle cx="126.8" cy="133.9" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 2: 0.1551</title><circle cx="189.6" cy="126.0" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 3: 0.1566</title><circle cx="252.4" cy="115.1" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 4: 0.1580</title><circle cx="315.2" cy="104.6" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 5: 0.1593</title><circle cx="378.0" cy="94.9" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 6: 0.1601</title><circle cx="440.8" cy="89.4" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 7: 0.1606</title><circle cx="503.6" cy="85.4" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 8: 0.1619</title><circle cx="566.4" cy="76.1" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Conditional logit, step 9: 0.1660</title><circle cx="629.2" cy="45.3" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><text x="621.2" y="36.3" text-anchor="end" fill="var(--text-primary)">0.1660</text><polyline points="64.0,191.4 126.8,138.4 189.6,134.3 252.4,121.3 315.2,106.9 378.0,104.5 440.8,86.1 503.6,65.6 566.4,63.5 629.2,35.1 692.0,27.6" fill="none" stroke="#f47230" stroke-width="2"/><g><title>LightGBM, step Betfair: 0.1463</title><circle cx="64.0" cy="191.4" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 1: 0.1534</title><circle cx="126.8" cy="138.4" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 2: 0.1540</title><circle cx="189.6" cy="134.3" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 3: 0.1557</title><circle cx="252.4" cy="121.3" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 4: 0.1577</title><circle cx="315.2" cy="106.9" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 5: 0.1580</title><circle cx="378.0" cy="104.5" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 6: 0.1605</title><circle cx="440.8" cy="86.1" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 7: 0.1633</title><circle cx="503.6" cy="65.6" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 8: 0.1636</title><circle cx="566.4" cy="63.5" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 9: 0.1674</title><circle cx="629.2" cy="35.1" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>LightGBM, step 10: 0.1684</title><circle cx="692.0" cy="27.6" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><text x="684.0" y="18.6" text-anchor="end" fill="var(--text-primary)">0.1684</text></svg>
+<table><tr><th>Step</th><th class="num">Conditional logit<br><span class="sub">gain, 95% interval</span></th><th class="num">score</th><th class="num">LightGBM<br><span class="sub">gain, 95% interval</span></th><th class="num">score</th></tr><tr><td><b>Betfair at 60 s alone</b><br><span class="sub">the market benchmark</span></td><td></td><td class="num">0.1462</td><td></td><td class="num">0.1463</td></tr><tr><td><b>1. + core 80 + comments</b><br><span class="sub">the strongest linear set before this work (old speed figure)</span></td><td class="num good">+0.0078<br><span class="sub">+0.0069 to +0.0087</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1540</td><td class="num good">+0.0072<br><span class="sub">+0.0064 to +0.0079</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1534</td></tr><tr><td><b>2. speed_par version 2</b><br><span class="sub">the speed figure rebuilt, with a trouble-corrected net figure</span></td><td class="num good">+0.0011<br><span class="sub">+0.0008 to +0.0014</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1551</td><td class="num good">+0.0005<br><span class="sub">+0.0001 to +0.0010</span><br><span class="sub">better in 2 of 3 years</span></td><td class="num">0.1540</td></tr><tr><td><b>3. + E9 speed rating</b><br><span class="sub">Bayesian speed rating per dog (feat.bayes_speed)</span></td><td class="num good">+0.0015<br><span class="sub">+0.0011 to +0.0018</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1566</td><td class="num good">+0.0018<br><span class="sub">+0.0012 to +0.0023</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1557</td></tr><tr><td><b>4. + E10 early-pace rating</b><br><span class="sub">Bayesian early-pace rating, heavy-tailed runs (feat.bayes_early)</span></td><td class="num good">+0.0014<br><span class="sub">+0.0010 to +0.0018</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1580</td><td class="num good">+0.0020<br><span class="sub">+0.0014 to +0.0025</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1577</td></tr><tr><td><b>5. + E11 rates + E12 trainer form</b><br><span class="sub">shrunk event rates and trainer form (feat.bayes_rates, feat.bayes_trainer)</span></td><td class="num good">+0.0013<br><span class="sub">+0.0009 to +0.0017</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1593</td><td class="num good">+0.0008<br><span class="sub">+0.0003 to +0.0012</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1580</td></tr><tr><td><b>6. + E13 change of circumstance</b><br><span class="sub">grade, distance and weight changes (feat.circumstance)</span></td><td class="num good">+0.0007<br><span class="sub">+0.0005 to +0.0010</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1601</td><td class="num good">+0.0024<br><span class="sub">+0.0019 to +0.0030</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1605</td></tr><tr><td><b>7. + PLW stacked win index</b><br><span class="sub">a conditional logit on 374 form inputs, fitted on 2015-2016, frozen</span></td><td class="num good">+0.0005<br><span class="sub">+0.0004 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1606</td><td class="num good">+0.0028<br><span class="sub">+0.0021 to +0.0034</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1633</td></tr><tr><td><b>8. + SEG + REC indices</b><br><span class="sub">segment deviations from PLW and a learned recency index, fitted on 2015-2016</span></td><td class="num good">+0.0013<br><span class="sub">+0.0010 to +0.0016</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1619</td><td class="num ">+0.0003<br><span class="sub">-0.0002 to +0.0007</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1636</td></tr><tr><td><b>9. + GRU network</b><br><span class="sub">the neural feature generator's 20 head features, networks trained by date</span></td><td class="num good">+0.0042<br><span class="sub">+0.0035 to +0.0048</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1660</td><td class="num good">+0.0038<br><span class="sub">+0.0031 to +0.0045</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1674</td></tr><tr><td><b>10. every catalog feature</b><br><span class="sub">the 1,551 catalog features in place of core 80 + comments (LightGBM)</span></td><td></td><td></td><td class="num good">+0.0010<br><span class="sub">+0.0004 to +0.0016</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num">0.1684</td></tr></table>
+<p class="sub">Paired gains per race with 95% intervals; "better in n of 3 years" counts the test years in which the
+step improves. Steps 7–9 pair across two scoring scripts; the conditional logit refits agree there to 1e-7, LightGBM
+refits differ by up to 0.0008, so LightGBM steps under about 0.0003 are noise. Step 10 is fitted in LightGBM only:
+1,551 features are beyond the conditional logit's reach.</p>
+
+<h2>3. Why each step</h2>
+<h3>Steps 1–6: measurement first</h3>
+<p>The base is a set of measurements of each dog, not models. The rebuilt speed figure (step 2) corrects each run for
+the trouble the dog met; the Bayesian ratings (steps 3–5) turn a dog's history into a rating with its uncertainty,
+shrinking dogs with few runs toward their peers, and E13 (step 6) says how today differs from the dog's recent races.
+Each adds in both learners, every step but one in all three years (the new figure's LightGBM gain
+is in two), and together they take the conditional logit from 0.1462 to
+0.1601 and LightGBM to 0.1605. They belong in the store (VarLab's src) because they are as-at measurements that
+any model can use.</p>
+
+<h3>Steps 7–8: a stacked index helps LightGBM most</h3>
+<p>PLW is a win model of its own: a conditional logit over 374 form inputs, fitted on 2015–2016 and frozen. Fed to
+LightGBM as one more feature it adds +0.0028 (conditional logit +0.0005). The reason: LightGBM's trees split
+one feature at a time and find it hard to learn a smooth weighted sum of hundreds of form features; PLW hands them
+that sum. The segment indices (SEG: PLW's systematic errors in sprints, stayers and weak or strong fields) and the
+learned recency index (REC: how much each of the last 10 runs should count) then add +0.0013 in the
+conditional logit and +0.0003 in LightGBM, within LightGBM's refit noise here (step 8 pairs two scripts; within
+one script, together with PLW's field extras, they add +0.0006, in 2 of 3 years). Fitting them on 2015–2016, before every scored race, keeps their values honest
+for the final learner.</p>
+
+<h3>Step 9: the GRU network finds what the hand-built features miss</h3>
+<p>The network learns from raw runs alone: a transformer over the last 8 runs, a GRU that reads the last 64 runs in
+order, dog, trainer and track embeddings, then attention across the runners in the race. On its own it scores
+-1.6533 log P(winner) per race, close to PLW (-1.6501) and well above E9 (-1.7182); with Betfair alone it about
+matches the whole hand-built set. On top of everything above it adds <b>+0.0038</b> in LightGBM and
+<b>+0.0042</b> in the conditional logit, in every year: after the core set itself (step 1), the largest single step. Its features are
+the four heads' probabilities, their logs, z-scores, ranks and gaps to the race's best dog: 20 columns that mean the
+same in every training fold.</p>
+
+<h3>Step 10: every catalog feature, in LightGBM</h3>
+<p>With the indices and the network in place, swapping the 80 core features + comments for the full catalog of
+1,551 adds +0.0010 (+0.0004 to +0.0016, better in 3 of 3 years).</p>
+
+<h3>The final learner: LightGBM, offset by Betfair</h3>
+<p>On the same inputs (the core set + indices + network), LightGBM scores 0.1674 and the conditional logit
+0.1660: LightGBM is ahead by +0.0014 per race (+0.0006 to +0.0021, better in 3 of 3 years). Starting the trees
+from Betfair's log-odds makes them model the market's errors rather than the race from scratch, and the race-level
+softmax keeps each race's probabilities summing to one. The conditional logit stays useful as the fast, transparent
+check that each feature adds, and it is how the level-1 indices are built.</p>
+
+<h2>4. Walk-forward: the final model trained on earlier years only</h2>
+<p>The panel lets each test year's model learn from later years too. In live use the model only ever sees the past,
+so the final cells were refitted walk-forward: trained on 2017 to predict 2018, and on 2017–2018 to predict 2019. The
+level-1 indices are the same in both (they never see the test year).</p>
+<table><tr><th>Walk-forward (final model trained on earlier years)</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td>The core set: Betfair + core 80 + comments + E9-E13</td><td class="num">0.1585</td><td class="num">0.1601</td></tr><tr><td>+ PLW + SEG + REC (BEST)</td><td class="num good">+0.0018 → 0.1603<br><span class="sub">+0.0014 to +0.0023</span><br><span class="sub">2018, 2019: +0.0019, +0.0018</span></td><td class="num good">+0.0032 → 0.1633<br><span class="sub">+0.0024 to +0.0040</span><br><span class="sub">2018, 2019: +0.0045, +0.0020</span></td></tr><tr><td>+ the GRU network</td><td class="num good">+0.0039 → 0.1643<br><span class="sub">+0.0031 to +0.0047</span><br><span class="sub">2018, 2019: +0.0037, +0.0042</span></td><td class="num good">+0.0035 → 0.1668<br><span class="sub">+0.0026 to +0.0043</span><br><span class="sub">2018, 2019: +0.0034, +0.0035</span></td></tr><tr><td>Every catalog feature in place of core 80 + comments</td><td class="num sub">not fitted</td><td class="num good">+0.0008 → 0.1676<br><span class="sub">+0.0001 to +0.0015</span><br><span class="sub">2018, 2019: +0.0003, +0.0012</span></td></tr></table>
+<p class="sub">Paired gains per race with 95% intervals over the row above, and the score of the row.</p>
+
+<h2>5. Stacking: who is trained on what</h2>
+<table>
+<tr><th>Piece</th><th>Fitted on</th><th>Feeds</th><th>Where it should live</th></tr>
+<tr><td>Ratings and features (E9–E13, the catalog)</td><td>each race's earlier days only (as-at by construction)
+</td><td>everything</td><td>VarLab's store (src), as now</td></tr>
+<tr><td>PLW, SEG, REC</td><td>2015–2016, frozen</td><td>the final learner, 2017 on</td><td rowspan="2">ModelLab's stacking
+step: refitted on a rolling window before each training window; VarLab publishes their inputs (open question 8)</td>
+</tr>
+<tr><td>GRU network</td><td>2015 to Y − 1, for year Y (walk-forward by date)</td><td>the final learner, year Y</td>
+</tr>
+<tr><td>Final LightGBM</td><td>years before the test year</td><td>the probabilities</td><td>ModelLab</td></tr>
+</table>
+<div class="note">Cross-fitting the indices inside the final model's training years (fit on four folds, predict the
+fifth) was tested: against PLW fitted on earlier years it lost 0.0015 per race in the conditional logit and
+0.0012 in LightGBM (appendix A). All the stacked pieces together (steps 7–9) add +0.0060 in the conditional logit and +0.0069
+in LightGBM over the measured features of step 6. Rolling indices also match live use, where today's index comes from a model
+fitted on the past. For live use the network and the indices are refitted as new years arrive; frozen 2015–2016
+weights would age.</div>
+
+<h2>6. Open points before ModelLab builds it</h2>
+<ul class="tight">
+<li><b>Age</b> (E19) adds +0.0005 in the conditional logit but not clearly in LightGBM; a refinement (age against the
+peak, × days since the last run, × distance) is pending (open question 7). Not in the recommendation yet.</li>
+<li><b>The network</b>: one seed per fold (a second seed moved scores by 0.0003 or less); a top-3 Plackett–Luce loss
+and dog / trainer embedding ablations are not yet run. The trainer embedding uses the race-day trainer for about 90%
+of entries before June 2019 (thedogs.co.uk, S6); the rest carry the trainer as at May 2019.</li>
+<li><b>Refits</b>: PLW, SEG and REC were fitted once, on 2015–2016. ModelLab should refit them on a rolling window
+and confirm the gain holds when they are fresher.</li>
+<li><b>The final test</b>: 2020 onward has never been scored. ModelLab's first build should fix the recipe above,
+then score it once on 2020+.</li>
+</ul>
+
+<h2>Appendix A. Approaches tried and dropped</h2>
+<p>Kept out of the main road; each was scored on the same panel against the set it would join.</p>
+<table>
+<tr><th>Idea</th><th>Result</th><th>Why dropped</th></tr>
+<tr><td>Joint pace + finish model with first-bend crowding</td><td>+0.0001 / +0.0002 over the full set, interval spans
+zero</td><td>E9 + E10 already carry pace and finish</td></tr>
+<tr><td>E14 race shape v2 (line against the draw, crowding, early-pace gaps)</td><td>−0.0001 / −0.0002 over the
+full set + E13</td><td>no part adds</td></tr>
+<tr><td>E15 field concentration (entropy, Herfindahl, market against E9)</td><td>−0.0001 / +0.0001</td><td>no gain;
+kept in the store as a conditioner</td></tr>
+<tr><td>E16 away par v2 (across tracks)</td><td>−0.0000 / +0.0002 in place of E10</td><td>no gain, even for dogs new
+to the track</td></tr>
+<tr><td>E18 weight against the field (own, trap neighbours', field's last weight)</td><td>+0.0000 / +0.0001 own;
+−0.0001 / −0.0002 with neighbours</td><td>early trouble only +0.00035 per run beyond the controls</td></tr>
+<tr><td>E17 top-3 and bottom-2 indices, a Thurstonian with a per-dog sigma</td><td>−0.0001 / −0.0001 on top of PLW
+</td><td>the win index already carries it</td></tr>
+<tr><td>E17b second-place index</td><td>+0.0235 per race for 2nd given the winner, +0.0075 beyond Betfair; nothing
+for the win</td><td>kept for places and forecasts, not the win model</td></tr>
+<tr><td>Stacked indices per feature set; PLW's position in the field (PLX)</td><td>+0.0004 LightGBM against +0.0016
+for one index, nothing on top of it; PLX −0.0003</td><td>one index over everything is enough</td></tr>
+<tr><td>An index cross-fitted inside the training folds</td><td>−0.0015 conditional logit / −0.0012 LightGBM against
+PLW fitted on earlier years; in the conditional logit −0.0009 even against no index</td>
+<td>leaks fold structure; does not match live use</td></tr>
+<tr><td>The network with an EMA long memory</td><td>−0.0016 against the GRU on top of the best set (3/3, both
+learners)</td><td>the GRU reads the career in order and learns its own forgetting</td></tr>
+<tr><td>The network's 8 dog-vector components (PCA)</td><td>fitted per fold, their signs flip between folds (the first
+is ±0.93 correlated with the win score); with them the conditional logit lost 0.015 in walk-forward</td><td>not
+comparable across folds; the 20 head features are</td></tr>
+<tr><td>Earlier figure and rating variants (log-scale figure, pooled noise, inflated noise for trouble, informed
+priors for new dogs, scaled beaten times, heavy-tailed E9, E13 trap / trainer / track changes)</td><td>no gain or
+worse (impact report, section 12)</td><td>simpler versions kept</td></tr>
+</table>
+
+<h2>Appendix B. How the numbers were made</h2>
+<ul class="tight">
+<li><b>Races:</b> 112,002 races of 2017–2019 with every runner priced on Betfair at 60 s. The score is the mean log
+probability of the winner per race, plus log(field size), i.e. nats against picking at random.</li>
+<li><b>Panel:</b> leave one year out; each of 2017, 2018 and 2019 predicted by a model fitted on the other two.
+<b>Walk-forward:</b> trained on earlier years only.</li>
+<li><b>Pairing:</b> each step is compared race by race against the step before on the same races; intervals are
+1.96 standard errors of the per-race difference.</li>
+<li><b>As-at:</b> every feature uses only earlier days' races (race_date &lt; D) and the race's own Betfair market at
+60 s; live checks pass for every family, the network included.</li>
+<li><b>Sources:</b> the impact report (<code>docs/SPEED_BAYES_IMPACT.html</code>) has the detail of each step; this
+report is generated by <code>tools/report/optimal_report.py</code> from the saved per-race scores.</li>
+</ul>
+
+<footer>Generated by <code>tools/report/optimal_report.py</code> from saved per-race scores in
+<code>outputs/reports/</code> (no refitting). VarLab, 18 December 2026.</footer>
+</main>
+</div>
+</body>
+</html>
