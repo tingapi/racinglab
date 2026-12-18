@@ -8,6 +8,7 @@ dependencies = ["duckdb>=2.0", "pyarrow", "numpy", "numba", "scipy"]
 [project.optional-dependencies]
 test = ["pytest"]
 compare = ["pandas", "lightgbm"]   # tools/compare_vf only (VariableFilter comparison); never imported by src/
+nn = ["torch"]                     # tools/nn only (neural feature generator, CPU build); never imported by src/
 
 [build-system]
 requires = ["setuptools>=69"]

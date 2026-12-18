@@ -1,5 +1,29 @@
 # Status
 
+**2026-12-18: Neural feature generator (tools/nn): adds about +0.002 per race to the best set in LightGBM; a candidate for ModelLab's stacking step.**
+- Spec (the human): a dog encoder (transformer over the last 8 runs with a days-ago encoding; long memory as EMAs
+  at 3 / 10 runs and 60 / 365 days; dog, trainer and track embeddings) and attention across the runners, softmax
+  within the race; trained on the win (cross-entropy over the race) + 0.3 x (lead at the first bend, top half,
+  bottom two). Inputs raw runs and the card only (meas.feat, canon), earlier days only. CPU torch 2.16 (optional
+  `nn` group in pyproject.toml, tools/nn only, never src).
+- Walk-forward by date: networks for 2017 / 2018 / 2019 trained on 2015-2016 / 2015-2017 / 2015-2018 (asserted:
+  latest training date < earliest predicted date), validation from 1 October of the last training year, early
+  stopped (best validation win log-loss per race 1.6590 / 1.6632 / 1.6599, epoch 3-4; about 1 h a fold on 32
+  threads). cmp.nn (1,056,106 rows x 28: per head p, log p, z, rank, gap to the top dog within the race; 8 PCs of
+  the dog vector as z). Live as-at CLEAN (450338, 597291; max diff to cmp.nn 4.6e-06); tests 6 pass.
+- Direct, log P(winner) per race, 112,666 races 2017-2019: NN -1.6584, PLW -1.6501, E9 -1.7182, Betfair -1.6333.
+- Walk-forward final model (trained on 2017 -> 2018, 2017-2018 -> 2019): BEST + NN vs BEST +0.0020 (+0.0014 to
+  +0.0027) LightGBM, both years (0.1633 -> 0.1654); clogit -0.0012 (2018 -0.0034, 2019 +0.0010: one training year
+  for 415 columns, and 2017's NN features come from a weaker network than 2018's). F + NN vs F +0.0034 LightGBM.
+- Panel (LOYO): BEST + NN vs BEST +0.0022 clogit / +0.0022 LightGBM, 3/3 (LightGBM 0.1636 -> 0.1657, best so far);
+  F + NN vs F +0.0029 / +0.0028. Instead of the hand-built features: BF + NN vs F -0.0025 / -0.0034.
+- Seed check: the 2019 network on seed 1 (cmp.nn_seed1) moves 2019's scores by +0.0003 clogit / -0.0000
+  LightGBM (intervals include zero); seed averaging would add little.
+- Trainers: canon.event's trainer_id is DBLab's race-day trainer (thedogs.co.uk before June 2019, S6) for about 90%
+  of 2015-2018 entries; only the gbgb_late rest is as at May 2019, so no material look-ahead. A no-trainer
+  retrain was started and stopped (the human); `train.py --no-trainer` is kept for later.
+- Not run: GRU long memory, top-3 Plackett-Luce loss, dog / trainer embedding ablations. Impact report section 11.
+
 **2026-12-18: Exact second place (E17b prototype, tools/place2): kept for placings and forecasts, not the win model.**
 - Question (the human): P(2nd) and P(3rd) are a non-linear function of every dog's win probability, if not more:
   is a conditional logit for exactly 2nd place worth having? Stage 2 of Plackett-Luce: who is 2nd given the

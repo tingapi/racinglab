@@ -222,5 +222,8 @@ To take up when the flow reaches a natural point for each (noted during the cros
    The same applies to E17b's second-place index (tools/place2: Harville with a temperature and a placer
    deviation; +0.0235 per race for 2nd given the winner, +0.0075 beyond Betfair; no value for the win), whose use
    is pricing places and forecasts: a ModelLab and betting input.
+   And to the neural feature generator (tools/nn, cmp.nn: +0.0022 per race over PLW + SEG + REC on the panel,
+   +0.0020 LightGBM walk-forward): a fitted network retrained by date, so a ModelLab stacking step, with the run
+   and EMA inputs (tools/nn/data.py) as the recipe.
    Natural point: before ModelLab's first model build, or if fixed indices are wanted in the store sooner (the
    human, 2026-12-18).

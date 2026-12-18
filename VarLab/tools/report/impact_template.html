@@ -25,7 +25,8 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 not adopted (section 6), and on 17 December four more ideas, race shape v2, field concentration, an away par
 that carries across tracks (E14–E16) and weight against the field (E18), were tried and not adopted (section 7). Place strength (E17, section 8)
 found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature; more stacked
-indices, and age, followed overnight (section 9), and an index for second place (section 10). This report puts them on one ladder, on the same {{N}}
+indices, and age, followed overnight (section 9), then an index for second place (section 10) and a neural feature generator
+(section 11). This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -332,7 +333,43 @@ two together are a ModelLab and betting question. On the win panel the second-pl
 <p class="sub">The second row's LightGBM gain is within its refit noise and not seen on top of PLW alone. The
 index is kept (<code>cmp.place2</code>) with the stacked indices of open question 8, for ModelLab.</p>
 
-<h2>11. Tried and not adopted</h2>
+<h2>11. A neural feature generator (18 December)</h2>
+<p>Can a network that learns from raw runs find what the hand-built features miss? A dog encoder (a transformer over
+the last 8 runs with a days-ago encoding, a long memory of exponential averages at 3 and 10 runs and 60 and 365 days,
+and dog, trainer and track embeddings), then attention across the runners with a softmax within the race. It is
+trained on the win (cross-entropy over the race) with extra heads for top half, bottom two and the leader at the
+first bend. Its inputs are raw runs and the race card only, from earlier days. Walk-forward by date: the network for
+2017 is trained on 2015–2016, for 2018 on 2015–2017, for 2019 on 2015–2018 (best validation log-loss per race
+{{NN_VAL}}). Its 28 features (each head's probability, log, z-score, rank and gap to the top dog within the race; eight
+compressed dog-vector components as z-scores) are kept in <code>cmp.nn</code>.</p>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">On its own: between E9 and PLW</h3>
+<table><tr><th>Win probability</th><th class="num">log P(winner), per race</th></tr>
+<tr><td>Betfair m060</td><td class="num">{{NN_D_BF}}</td></tr>
+<tr><td>PLW, the stacked index on 374 hand-built inputs</td><td class="num">{{NN_D_PLW}}</td></tr>
+<tr><td>The NN, raw runs only</td><td class="num">{{NN_D_NN}}</td></tr>
+<tr><td>E9's speed rating</td><td class="num">{{NN_D_E9}}</td></tr></table>
+<p class="sub">{{NN_RACES}} races of 2017–2019 where all four are set, each renormalised over the runners who took
+part. Higher is better.</p>
+</div>
+</div>
+<p>The final model trained on earlier years only (walk-forward): the conditional logit and LightGBM trained on 2017 to
+predict 2018 and on 2017–2018 to predict 2019. BEST scores {{NN_WF_B_L}} → {{NN_WF_N_L}} in LightGBM with the NN
+({{NN_WF_B_C}} → {{NN_WF_N_C}} conditional logit):</p>
+{{NN_WF_TABLE}}
+<p>On the standard panel (leave one year out), the NN adds to every set and does not replace them:</p>
+{{NN_PANEL_TABLE}}
+<div class="note">Added to the best set, the NN gains about 0.002 per race in LightGBM in every test year, walk-forward
+and on the panel: BEST + NN scores {{NN_P_N_L}} on the panel (BEST {{NN_P_B_L}}), the best on this set so far. In the
+conditional logit it gains on the panel ({{NN_P_B_C}} → {{NN_P_N_C}}) but loses in walk-forward 2018, where the final
+model learns from 2017 alone and the 2017 rows' NN features come from a weaker network (trained on two years) than
+2018's. A second seed for the 2019 network moves the 2019 scores by 0.0003 or less. The trainer embedding uses the
+race-day trainer (thedogs.co.uk before June 2019, S6) for about 90% of entries; the rest keep the trainer as at May
+2019. The NN is a candidate for ModelLab's stacking step with the stacked indices (open question 8); a GRU long
+memory, a top-3 Plackett–Luce loss and embedding ablations are not yet run.</div>
+
+<h2>12. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -368,11 +405,12 @@ against +0.0016 for one index, nothing on top of it; position in the field −0.
 stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>12. How to read the numbers</h2>
+<h2>13. How to read the numbers</h2>
 <ul class="tight">
-<li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
+<li>All scores are out of sample: each year is predicted by a model fitted on the other two (section 11's
+walk-forward table: on earlier years only). The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from fifteen scripts written over five days, all on one panel (same races, same row order, checked by
+<li>The runs come from sixteen scripts written over five days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
 to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>
