@@ -397,39 +397,51 @@ index is kept (<code>cmp.place2</code>) with the stacked indices of open questio
 
 <h2>11. A neural feature generator (18 December)</h2>
 <p>Can a network that learns from raw runs find what the hand-built features miss? A dog encoder (a transformer over
-the last 8 runs with a days-ago encoding, a long memory of exponential averages at 3 and 10 runs and 60 and 365 days,
-and dog, trainer and track embeddings), then attention across the runners with a softmax within the race. It is
-trained on the win (cross-entropy over the race) with extra heads for top half, bottom two and the leader at the
-first bend. Its inputs are raw runs and the race card only, from earlier days. Walk-forward by date: the network for
-2017 is trained on 2015–2016, for 2018 on 2015–2017, for 2019 on 2015–2018 (best validation log-loss per race
-1.6590, 1.6632, 1.6599). Its 28 features (each head's probability, log, z-score, rank and gap to the top dog within the race; eight
-compressed dog-vector components as z-scores) are kept in <code>cmp.nn</code>.</p>
+the last 8 runs with a days-ago encoding; a long memory; dog, trainer and track embeddings), then attention across
+the runners with a softmax within the race. It is trained on the win (cross-entropy over the race) with extra heads
+for top half, bottom two and the leader at the first bend. Its inputs are raw runs and the race card only, from
+earlier days. Two long memories were tried: exponential averages of nine measures at 3 and 10 runs and 60 and 365
+days (EMA), and a GRU that reads the last 64 runs in order, oldest first, with the career counts (the whole career
+for 78% of entries). Walk-forward by date: the network for 2017 is trained on 2015–2016, for 2018 on 2015–2017, for
+2019 on 2015–2018 (best validation log-loss per race: EMA 1.6590, 1.6632, 1.6599; GRU 1.6534, 1.6599, 1.6546). The features are each
+head's probability, log, z-score, rank and gap to the top dog within the race: 20 columns, kept in
+<code>cmp.nn</code> (EMA) and <code>cmp.nn_gru</code> (GRU).</p>
 <div class="cols">
 <div class="card">
-<h3 style="margin-top:0">On its own: between E9 and PLW</h3>
+<h3 style="margin-top:0">On its own: the GRU nearly reaches PLW</h3>
 <table><tr><th>Win probability</th><th class="num">log P(winner), per race</th></tr>
 <tr><td>Betfair m060</td><td class="num">-1.6333</td></tr>
 <tr><td>PLW, the stacked index on 374 hand-built inputs</td><td class="num">-1.6501</td></tr>
-<tr><td>The NN, raw runs only</td><td class="num">-1.6584</td></tr>
+<tr><td>The NN with the GRU long memory, raw runs only</td><td class="num">-1.6533</td></tr>
+<tr><td>The NN with the EMA long memory</td><td class="num">-1.6584</td></tr>
 <tr><td>E9's speed rating</td><td class="num">-1.7182</td></tr></table>
-<p class="sub">112,666 races of 2017–2019 where all four are set, each renormalised over the runners who took
+<p class="sub">112,666 races of 2017–2019 where all are set, each renormalised over the runners who took
 part. Higher is better.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">A flaw, found and removed</h3>
+<p>The first version also gave eight components of each dog's 64-number vector. They are fitted per fold, so their
+signs are arbitrary: the first is almost the win score (correlation ±0.93), but its sign flips between folds. A model
+trained on one year's rows reads the next year's backwards. The conditional logit, being linear, suffered: with the
+GRU's 28 columns it lost 0.015 per race in walk-forward. Without the components, the head features mean the same in
+every fold, and both models gain. The components are left out.</p>
 </div>
 </div>
 <p>The final model trained on earlier years only (walk-forward): the conditional logit and LightGBM trained on 2017 to
-predict 2018 and on 2017–2018 to predict 2019. BEST scores 0.1633 → 0.1654 in LightGBM with the NN
-(0.1603 → 0.1591 conditional logit):</p>
-<table><tr><th>Walk-forward</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td>BEST + NN against BEST</td><td class="num bad">-0.0012<br><span class="sub">-0.0021 to -0.0003</span><br><span class="sub">2018, 2019: -0.0034, +0.0010</span></td><td class="num good">+0.0020<br><span class="sub">+0.0014 to +0.0027</span><br><span class="sub">2018, 2019: +0.0031, +0.0010</span></td></tr><tr><td>Full set + E13 + NN against the full set + E13</td><td class="num ">-0.0003<br><span class="sub">-0.0013 to +0.0006</span><br><span class="sub">2018, 2019: -0.0021, +0.0014</span></td><td class="num good">+0.0034<br><span class="sub">+0.0025 to +0.0043</span><br><span class="sub">2018, 2019: +0.0056, +0.0013</span></td></tr><tr><td>Betfair + NN only against the full set + E13</td><td class="num ">+0.0001<br><span class="sub">-0.0014 to +0.0016</span><br><span class="sub">2018, 2019: +0.0019, -0.0018</span></td><td class="num bad">-0.0019<br><span class="sub">-0.0031 to -0.0006</span><br><span class="sub">2018, 2019: -0.0000, -0.0037</span></td></tr><tr><td>Seed check: BEST + NN with the 2019 network on another seed, against seed 0 (2019)</td><td class="num ">+0.0003<br><span class="sub">-0.0005 to +0.0012</span><br><span class="sub">2019: +0.0003</span></td><td class="num ">-0.0000<br><span class="sub">-0.0008 to +0.0007</span><br><span class="sub">2019: -0.0000</span></td></tr></table>
-<p>On the standard panel (leave one year out), the NN adds to every set and does not replace them:</p>
-<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td colspan="3"><b>Added to the best set (BEST = the full set + E13 + PLW + SEG + REC)</b></td></tr><tr><td>+ the NN's 28 features</td><td class="num good">+0.0022<br><span class="sub">+0.0017 to +0.0028</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0022<br><span class="sub">+0.0016 to +0.0027</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ the NN over the full set + E13 (no stacked indices)</td><td class="num good">+0.0029<br><span class="sub">+0.0023 to +0.0035</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0028<br><span class="sub">+0.0021 to +0.0035</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td colspan="3"><b>Instead of the hand-built features</b></td></tr><tr><td>Betfair + NN only, against the full set + E13</td><td class="num bad">-0.0025<br><span class="sub">-0.0036 to -0.0014</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num bad">-0.0034<br><span class="sub">-0.0044 to -0.0023</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td>Betfair + NN only, against BEST</td><td class="num bad">-0.0043<br><span class="sub">-0.0054 to -0.0032</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num bad">-0.0064<br><span class="sub">-0.0075 to -0.0054</span><br><span class="sub">better in 0 of 3 years</span></td></tr></table>
-<div class="note">Added to the best set, the NN gains about 0.002 per race in LightGBM in every test year, walk-forward
-and on the panel: BEST + NN scores 0.1657 on the panel (BEST 0.1636), the best on this set so far. In the
-conditional logit it gains on the panel (0.1619 → 0.1641) but loses in walk-forward 2018, where the final
-model learns from 2017 alone and the 2017 rows' NN features come from a weaker network (trained on two years) than
-2018's. A second seed for the 2019 network moves the 2019 scores by 0.0003 or less. The trainer embedding uses the
-race-day trainer (thedogs.co.uk before June 2019, S6) for about 90% of entries; the rest keep the trainer as at May
-2019. The NN is a candidate for ModelLab's stacking step with the stacked indices (open question 8); a GRU long
-memory, a top-3 Plackett–Luce loss and embedding ablations are not yet run.</div>
+predict 2018 and on 2017–2018 to predict 2019. BEST scores 0.1633 → 0.1668 in LightGBM with the GRU NN
+(0.1603 → 0.1643 conditional logit):</p>
+<table><tr><th>Walk-forward</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td>BEST + NN (GRU) against BEST</td><td class="num good">+0.0039<br><span class="sub">+0.0031 to +0.0047</span><br><span class="sub">2018, 2019: +0.0037, +0.0042</span></td><td class="num good">+0.0035<br><span class="sub">+0.0026 to +0.0043</span><br><span class="sub">2018, 2019: +0.0034, +0.0035</span></td></tr><tr><td>BEST + NN (EMA) against BEST</td><td class="num good">+0.0027<br><span class="sub">+0.0021 to +0.0033</span><br><span class="sub">2018, 2019: +0.0036, +0.0017</span></td><td class="num good">+0.0024<br><span class="sub">+0.0017 to +0.0030</span><br><span class="sub">2018, 2019: +0.0031, +0.0017</span></td></tr><tr><td>GRU against EMA, each on top of BEST</td><td class="num good">+0.0012<br><span class="sub">+0.0006 to +0.0019</span><br><span class="sub">2018, 2019: +0.0000, +0.0024</span></td><td class="num good">+0.0011<br><span class="sub">+0.0003 to +0.0019</span><br><span class="sub">2018, 2019: +0.0003, +0.0019</span></td></tr><tr><td>Betfair + NN (GRU) only against the full set + E13</td><td class="num good">+0.0031<br><span class="sub">+0.0016 to +0.0046</span><br><span class="sub">2018, 2019: +0.0054, +0.0008</span></td><td class="num ">+0.0010<br><span class="sub">-0.0003 to +0.0023</span><br><span class="sub">2018, 2019: +0.0021, -0.0001</span></td></tr><tr><td>All 28 features, PCs included: BEST + NN (GRU) against BEST</td><td class="num bad">-0.0145<br><span class="sub">-0.0161 to -0.0129</span><br><span class="sub">2018, 2019: -0.0318, +0.0025</span></td><td class="num good">+0.0035<br><span class="sub">+0.0027 to +0.0043</span><br><span class="sub">2018, 2019: +0.0037, +0.0034</span></td></tr><tr><td>Seed check: the EMA network for 2019 on another seed, BEST + NN against seed 0 (2019; all 28 features)</td><td class="num ">+0.0003<br><span class="sub">-0.0005 to +0.0012</span><br><span class="sub">2019: +0.0003</span></td><td class="num ">-0.0000<br><span class="sub">-0.0008 to +0.0007</span><br><span class="sub">2019: -0.0000</span></td></tr></table>
+<p>On the standard panel (leave one year out):</p>
+<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td colspan="3"><b>Added to the best set (BEST = the full set + E13 + PLW + SEG + REC)</b></td></tr><tr><td>+ NN, GRU long memory</td><td class="num good">+0.0042<br><span class="sub">+0.0035 to +0.0048</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0038<br><span class="sub">+0.0031 to +0.0045</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ NN, EMA long memory</td><td class="num good">+0.0025<br><span class="sub">+0.0021 to +0.0030</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0023<br><span class="sub">+0.0017 to +0.0029</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>GRU against EMA, each on top of BEST</td><td class="num good">+0.0016<br><span class="sub">+0.0011 to +0.0022</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0016<br><span class="sub">+0.0010 to +0.0022</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td colspan="3"><b>Over the full set + E13 (no stacked indices)</b></td></tr><tr><td>+ NN, GRU</td><td class="num good">+0.0052<br><span class="sub">+0.0045 to +0.0059</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0048<br><span class="sub">+0.0040 to +0.0057</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td>+ NN, EMA</td><td class="num good">+0.0033<br><span class="sub">+0.0027 to +0.0038</span><br><span class="sub">better in 3 of 3 years</span></td><td class="num good">+0.0028<br><span class="sub">+0.0021 to +0.0036</span><br><span class="sub">better in 3 of 3 years</span></td></tr><tr><td colspan="3"><b>Instead of the hand-built features: Betfair + NN only</b></td></tr><tr><td>GRU, against the full set + E13</td><td class="num ">-0.0000<br><span class="sub">-0.0012 to +0.0011</span><br><span class="sub">better in 1 of 3 years</span></td><td class="num ">-0.0004<br><span class="sub">-0.0015 to +0.0006</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td>EMA, against the full set + E13</td><td class="num bad">-0.0021<br><span class="sub">-0.0032 to -0.0010</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num bad">-0.0033<br><span class="sub">-0.0043 to -0.0023</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td>GRU, against BEST</td><td class="num bad">-0.0018<br><span class="sub">-0.0030 to -0.0007</span><br><span class="sub">better in 0 of 3 years</span></td><td class="num bad">-0.0035<br><span class="sub">-0.0046 to -0.0024</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td colspan="3"><b>All 28 features, PCs included (the flaw)</b></td></tr><tr><td>+ NN, GRU, on top of BEST</td><td class="num bad">-0.0009<br><span class="sub">-0.0018 to -0.0000</span><br><span class="sub">better in 2 of 3 years</span></td><td class="num good">+0.0038<br><span class="sub">+0.0031 to +0.0045</span><br><span class="sub">better in 3 of 3 years</span></td></tr></table>
+<div class="note">Added to the best set, the GRU NN gains about +0.004 per race in both models and every test year,
+walk-forward and on the panel: BEST + NN scores 0.1674 in LightGBM on the panel (BEST 0.1636) and
+0.1660 in the conditional logit (BEST 0.1619), the best on this set so far. The GRU beats the EMA long
+memory by about 0.0015 per race on top of BEST, for twice the training time. With Betfair alone, the GRU NN about
+matches the full set + E13 (about 400 hand-built columns); the stacked indices (PLW, SEG, REC) still add beyond it, and
+the two together are the best. A second seed for a network moves its year's scores by 0.0003 or less. The trainer
+embedding uses the race-day trainer (thedogs.co.uk before June 2019, S6) for about 90% of entries; the rest keep the
+trainer as at May 2019. The NN is a candidate for ModelLab's stacking step with the stacked indices (open question 8);
+a top-3 Plackett–Luce loss and embedding ablations are not yet run.</div>
 
 <h2>12. Tried and not adopted</h2>
 <table>

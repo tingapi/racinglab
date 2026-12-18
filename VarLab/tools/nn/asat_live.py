@@ -1,7 +1,7 @@
 """Live as-at check of the neural features (tools/nn, varlab.asat.check): each race's head probabilities and dog
 vector from all data and from only earlier days plus the blanked race card must agree, with the fold checkpoint of
 the race's year fixed; and the probabilities must equal cmp.nn.
-Usage: python tools/nn/asat_live.py [race_id ...]"""
+Usage: python tools/nn/asat_live.py [--gru] [race_id ...]   (--gru: the GRU variant's checkpoints and cmp.nn_gru)"""
 import sys
 import time
 from pathlib import Path
@@ -20,12 +20,16 @@ import train as TR  # noqa: E402
 from varlab import asat, config  # noqa: E402
 
 
+GRU = "--gru" in sys.argv
+
+
 def load_fold(fy, seed=0):
-    ck = torch.load(TR.OUTD / f"fold_{fy}_seed{seed}.pt", weights_only=False)
+    ck = torch.load(TR.OUTD / f"fold_{fy}_seed{seed}{'_gru' if GRU else ''}.pt", weights_only=False)
     P = TR.Prep.__new__(TR.Prep)
     P.__dict__.update(ck["prep"])
     net = M.Net(len(P.maps["runner_id"]), len(P.maps["trainer_id"]), len(P.maps["venue_id"]),
-                n_run=2 * len(DA.RUNF), n_ema=2 * len(DA.ema_names()))
+                n_run=2 * len(DA.RUNF), n_ema=2 * len(DA.ema_names()), long="gru" if GRU else "ema",
+                n_glong=2 * len(DA.GRUF))
     net.load_state_dict(ck["state"])
     net.eval()
     return net, P, ck["K"]
@@ -35,12 +39,14 @@ def main():
     torch.set_num_threads(8)
     con = duckdb.connect(str(DA.DB), read_only=True)
     con.execute(f"ATTACH '{config.SRC_DB.as_posix()}' AS src (READ_ONLY)")
-    races = [int(x) for x in sys.argv[1:]] or [450338, 597291]
+    races = [int(x) for x in sys.argv[1:] if x != "--gru"] or [450338, 597291]
     folds = {}
 
     def fn(con, inp, race_ids):
         ids = ", ".join(str(int(r)) for r in race_ids)
-        T, A, V, E, _ = DA.build(con, inp.events, inp.runs, f"race_id IN ({ids})", log=lambda s: None)
+        r = DA.build(con, inp.events, inp.runs, f"race_id IN ({ids})", log=lambda s: None, gru=GRU)
+        T, A, V, E = r[:4]
+        G = r[5] if GRU else None
         out = []
         for fy in sorted(set(T["year"])):
             if fy not in folds:
@@ -48,7 +54,7 @@ def main():
             net, P, K = folds[fy]
             m = (T["year"] == fy).to_numpy()
             Tm = T[m].reset_index(drop=True)
-            X = P.rows(Tm, A[m], V[m], E[m])
+            X = P.rows(Tm, A[m], V[m], E[m], G[m] if GRU else None)
             st, sz, _, _ = TR.pad_races(Tm["race_id"].to_numpy())
             rows_of_race = [np.arange(s, s + n) for s, n in zip(st, sz)]
             probs, vec, idx = TR.predict(net, X, rows_of_race, np.arange(len(st)), max(K, int(sz.max())),
@@ -62,7 +68,8 @@ def main():
     print(f"NN races {races}: {'CLEAN' if not bad else f'{len(bad)} MISMATCH'} ({time.time() - t0:.0f} s)")
     rows = fn(con, asat.full_inputs(con, "canon.event", "meas.feat"), races)
     tab = {(r[0], r[1]): r[2:] for r in con.execute(
-        "SELECT race_id, runner_id, nn__win_p, nn__top_half_p, nn__bot2_p, nn__lead_p FROM cmp.nn WHERE race_id IN "
+        "SELECT race_id, runner_id, nn__win_p, nn__top_half_p, nn__bot2_p, nn__lead_p FROM cmp.nn" + ("_gru" if GRU else "") +
+        " WHERE race_id IN "
         f"({', '.join(map(str, races))})").fetchall()}
     dif = max(abs(a - b) for r in rows for a, b in zip(r[2:6], tab[(r[0], r[1])]))
     print(f"  {len(rows)} entries, max abs diff of the 4 probabilities to cmp.nn {dif:.2e}")

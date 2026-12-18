@@ -86,3 +86,45 @@ def test_one_step_lowers_loss():
         M.loss(net(b), b).backward()
         opt.step()
     assert M.loss(net(b), b).item() < l0
+
+
+def test_gru_variant_step_lowers_loss():
+    torch = pytest.importorskip("torch")
+    import model as M
+    torch.manual_seed(0)
+    R, K = 16, 6
+    b = M.toy_batch(R, K, GL=12, GF=26)
+    net = M.Net(n_dog=10, n_trn=10, n_trk=10, long="gru", n_glong=26)
+    opt = torch.optim.AdamW(net.parameters(), lr=1e-2)
+    l0 = M.loss(net(b), b).item()
+    for _ in range(20):
+        opt.zero_grad()
+        M.loss(net(b), b).backward()
+        opt.step()
+    assert M.loss(net(b), b).item() < l0
+
+
+def test_glags_earlier_days_only_oldest_first():
+    import duckdb
+    import pandas as pd
+    import data as DA
+    con = duckdb.connect()
+    # dog 1: runs on days 1, 5, 10 (and one ON the target day 10 must not count for a target on day 10)
+    h = pd.DataFrame({"runner_id": [1, 1, 1], "rn": [1, 2, 3],
+                      "race_date": pd.to_datetime(["2016-01-01", "2016-01-05", "2016-01-10"]),
+                      "distance_m": [480, 480, 500]})
+    for c in DA.GRUF:
+        if c not in ("ln_days", "ln_gap", "same_dst", "present"):
+            h[c] = 0.0
+    h["spn"] = [1.0, 2.0, 3.0]
+    con.register("h_df", h)
+    con.execute("CREATE TEMP TABLE hist AS SELECT * FROM h_df")
+    T = pd.DataFrame({"runner_id": [1, 1, 2], "race_date": pd.to_datetime(["2016-01-10", "2016-01-11", "2016-01-11"]),
+                      "distance_m": [480, 500, 480]})
+    G = DA.glags(con, T, L=4)
+    sp, pr = DA.GRUF.index("spn"), DA.GRUF.index("present")
+    assert list(G[0, :, pr]) == [0, 0, 1, 1] and list(G[0, 2:, sp]) == [1.0, 2.0]       # day-10 run excluded
+    assert list(G[1, :, pr]) == [0, 1, 1, 1] and list(G[1, 1:, sp]) == [1.0, 2.0, 3.0]  # latest last
+    assert G[1, 3, DA.GRUF.index("same_dst")] == 1 and np.isnan(G[1, 1, DA.GRUF.index("ln_gap")])
+    assert np.isclose(G[1, 3, DA.GRUF.index("ln_gap")], np.log1p(5))
+    assert G[2, :, pr].sum() == 0                                                      # a new dog

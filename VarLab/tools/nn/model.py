@@ -1,6 +1,7 @@
 """The neural feature generator (tools/nn): a dog encoder (short memory: a transformer over the last runs with a
 days-ago encoding and a summary token; long memory: EMAs; dog / trainer / track embeddings; the race card) and
-attention across the runners of each race. Heads: win and led at the first bend (softmax within the race), top half
+attention across the runners of each race. Variant long="gru": a GRU over the last 64 runs (oldest first, left-padded)
+plus the career counts in place of the EMAs. Heads: win and led at the first bend (softmax within the race), top half
 and bottom two (per runner). Batches are races padded to K runners."""
 import math
 
@@ -25,8 +26,10 @@ def day_encoding(ln_days, n=8):
 
 
 class Net(nn.Module):
-    def __init__(self, n_dog, n_trn, n_trk, n_run=48, n_ema=80, n_card=3, ln_days_col=19, p_id_drop=0.3):
+    def __init__(self, n_dog, n_trn, n_trk, n_run=48, n_ema=80, n_card=3, ln_days_col=19, p_id_drop=0.3,
+                 long="ema", n_glong=26, n_cnt=8):
         super().__init__()
+        self.long = long
         self.ln_days_col = ln_days_col
         self.p_id_drop = p_id_drop
         self.trk = nn.Embedding(n_trk + 1, EMB)
@@ -38,7 +41,12 @@ class Net(nn.Module):
         self.pos = nn.Parameter(torch.zeros(1, 9, D))
         self.runs = nn.TransformerEncoder(nn.TransformerEncoderLayer(D, 4, 128, 0.1, batch_first=True,
                                                                      activation="gelu"), 2)
-        self.ema = nn.Sequential(nn.Linear(n_ema, D), nn.GELU(), nn.Linear(D, D))
+        if long == "gru":
+            self.g_in = nn.Sequential(nn.Linear(n_glong, D), nn.GELU())
+            self.gru = nn.GRU(D, D, batch_first=True)
+            self.ema = nn.Sequential(nn.Linear(D + n_cnt, D), nn.GELU(), nn.Linear(D, D))
+        else:
+            self.ema = nn.Sequential(nn.Linear(n_ema, D), nn.GELU(), nn.Linear(D, D))
         self.dogvec = nn.Sequential(nn.Linear(2 * D + 3 * EMB + 8 + n_card, D), nn.GELU(), nn.Linear(D, D))
         self.race = nn.TransformerEncoder(nn.TransformerEncoderLayer(D, 4, 128, 0.1, batch_first=True,
                                                                      activation="gelu"), 2)
@@ -59,7 +67,12 @@ class Net(nn.Module):
         pad = torch.cat([torch.zeros(R * K, 1, dtype=torch.bool, device=h.device),
                          ~b["run_mask"].reshape(R * K, L)], 1)
         short = self.runs(h, src_key_padding_mask=pad)[:, 0]
-        long_ = self.ema(b["ema"].reshape(R * K, -1))
+        if self.long == "gru":
+            g = b["glong"].reshape(R * K, *b["glong"].shape[2:])
+            _, hn = self.gru(self.g_in(g))
+            long_ = self.ema(torch.cat([hn[-1], b["cnt"].reshape(R * K, -1)], -1))
+        else:
+            long_ = self.ema(b["ema"].reshape(R * K, -1))
         e = torch.cat([self.dog(self._ids(b["dog"])), self.trn(self._ids(b["trn"])), self.trk(b["trk"])], -1)
         card = torch.cat([self.trap(b["trap"]), b["card"]], -1)
         v = self.dogvec(torch.cat([short, long_, e.reshape(R * K, -1), card.reshape(R * K, -1)], -1)).reshape(R, K, D)
@@ -85,7 +98,7 @@ def loss(out, b, w_aux=0.3):
     return total
 
 
-def toy_batch(R, K, L=8, F=48, E=80, seed=0):
+def toy_batch(R, K, L=8, F=48, E=80, seed=0, GL=0, GF=26):
     """A synthetic batch (tests): the winner is the runner with the highest first run feature."""
     g = torch.Generator().manual_seed(seed)
     runs = torch.randn(R, K, L, F, generator=g)
@@ -97,4 +110,5 @@ def toy_batch(R, K, L=8, F=48, E=80, seed=0):
             "dog": torch.zeros(R, K, dtype=torch.long), "trn": torch.zeros(R, K, dtype=torch.long),
             "trk": torch.zeros(R, K, dtype=torch.long), "trap": torch.arange(K).repeat(R, 1) + 1,
             "card": torch.zeros(R, K, 3), "mask": torch.ones(R, K, dtype=torch.bool), "y_win": yw,
-            "y_lead": yw.clone(), "y_top_half": (s > 0).float(), "y_bot2": (s < -1).float()}
+            "y_lead": yw.clone(), "y_top_half": (s > 0).float(), "y_bot2": (s < -1).float(),
+            **({"glong": torch.randn(R, K, GL, GF, generator=g), "cnt": torch.randn(R, K, 8, generator=g)} if GL else {})}

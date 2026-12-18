@@ -1,6 +1,26 @@
 # Status
 
-**2026-12-18: Neural feature generator (tools/nn): adds about +0.002 per race to the best set in LightGBM; a candidate for ModelLab's stacking step.**
+**2026-12-18: Neural feature generator, GRU long memory and heads only (tools/nn): +0.004 per race over the best set in both models, every year.**
+- GRU variant (`train.py --gru`, data.py `glags`): a GRU over the last 64 runs (oldest first, left-padded; 13
+  features per run incl. days before today and the gap since the previous run; glags.npy) plus the 4 career counts,
+  in place of the EMAs; the 8-run transformer, embeddings and race attention unchanged. The whole career for 78% of
+  entries (median 36 earlier runs). Lags asserted earlier-day; they match the 8-run lags at every overlap but 1 row
+  in 200,000 (a same-day tie, both earlier days). Validation win log-loss 1.6534 / 1.6599 / 1.6546 (EMA 1.6590 /
+  1.6632 / 1.6599); about 1.5-2.6 h a fold. cmp.nn_gru; live as-at CLEAN (450338, 597291; 4.9e-06); tests 8 pass.
+- Direct log P(winner) per race, 112,666 races: GRU -1.6533, EMA -1.6584, PLW -1.6501, Betfair -1.6333.
+- Flaw found: the 8 dog-vector PCs are fitted per fold, so their signs flip between folds (pc1 is +-0.93 correlated
+  with the win z-score: flipped in EMA fold 2018, GRU fold 2017). Models trained on one fold's rows misread the next:
+  GRU all-28 clogit walk-forward -0.0145 (2018 -0.0318). The NN features are now the 20 head columns only (NNH,
+  `walkforward.py --heads`); this corrects the EMA entry below (its clogit walk-forward is +0.0027, not -0.0012).
+- Heads only, over BEST: walk-forward GRU +0.0039 clogit / +0.0035 LightGBM (2/2; EMA +0.0027 / +0.0024); panel GRU
+  +0.0042 / +0.0038 (3/3; EMA +0.0025 / +0.0023). GRU over EMA +0.0016 / +0.0016 on the panel (3/3). Best scores:
+  panel LightGBM 0.1674, clogit 0.1660 (BEST 0.1636 / 0.1619).
+- Instead of the hand-built features: Betfair + GRU NN against the full set + E13 -0.0000 clogit / -0.0004
+  LightGBM on the panel (walk-forward +0.0031 / +0.0010): it about matches the ~400 hand-built columns; against BEST
+  -0.0018 / -0.0035 (the stacked indices add beyond it).
+- Not run: top-3 Plackett-Luce loss, embedding ablations, PC alignment across folds. Impact report section 11 rewritten.
+
+**2026-12-18: Neural feature generator (tools/nn), first version with the EMA long memory (superseded above: its 28 features include fold-specific PCs; heads only are used).**
 - Spec (the human): a dog encoder (transformer over the last 8 runs with a days-ago encoding; long memory as EMAs
   at 3 / 10 runs and 60 / 365 days; dog, trainer and track embeddings) and attention across the runners, softmax
   within the race; trained on the win (cross-entropy over the race) + 0.3 x (lead at the first bend, top half,

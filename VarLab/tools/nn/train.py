@@ -4,7 +4,8 @@ comes from a model that saw only earlier dates (asserted). Validation = the last
 predicted year, saved to outputs/reports/nn/fold_<year>.npz; then the direct check (log P(winner) per race against
 PLW, E9 and Betfair).
   python tools/nn/train.py [--folds 2017 2018 2019] [--seed 0] [--threads 32] [--epochs 30] [--no-trainer]
-  --no-trainer  every trainer id -> the shared unknown slot (the S6 look-ahead ablation); files get _notrn"""
+  --no-trainer  every trainer id -> the shared unknown slot (the trainer-embedding ablation); files get _notrn
+  --gru         the GRU long memory (data/glags.npy, the last 64 runs) + career counts in place of the EMAs; _gru"""
 import argparse
 import json
 import time
@@ -30,10 +31,13 @@ BATCH = 256
 class Prep:
     """Everything fitted on a fold's training rows: moments, id maps, race padding."""
 
-    def __init__(self, T, A, V, E, train_rows):
+    def __init__(self, T, A, V, E, train_rows, G=None):
         self.mu_a = np.nanmean(A[train_rows].reshape(-1, A.shape[2]), 0)
         self.sd_a = np.nanstd(A[train_rows].reshape(-1, A.shape[2]), 0) + 1e-6
         self.mu_e, self.sd_e = np.nanmean(E[train_rows], 0), np.nanstd(E[train_rows], 0) + 1e-6
+        if G is not None:
+            g = G[np.flatnonzero(train_rows)[::4]].reshape(-1, G.shape[2])      # every 4th fit row: moments only
+            self.mu_g, self.sd_g = np.nanmean(g, 0), np.nanstd(g, 0) + 1e-6
         self.maps = {}
         for col in ("runner_id", "trainer_id", "venue_id"):
             c = T.loc[train_rows, col].dropna()
@@ -45,8 +49,18 @@ class Prep:
         m = self.maps[col]
         return np.array([m.get(int(x), 0) if pd.notna(x) else 0 for x in s], np.int64)
 
-    def rows(self, T, A, V, E):
+    def rows(self, T, A, V, E, G=None):
         """Per-row model inputs (numpy)."""
+        X = self._rows(T, A, V, E)
+        if G is not None:
+            zg = (G - self.mu_g) / self.sd_g
+            X["glong"] = np.clip(np.concatenate([np.nan_to_num(zg), np.isnan(G)], -1).astype(np.float32), -8, 8)
+            c = (E[:, -4:] - self.mu_e[-4:]) / self.sd_e[-4:]
+            X["cnt"] = np.clip(np.concatenate([np.nan_to_num(c), np.isnan(E[:, -4:])], -1), -8, 8).astype(np.float32)
+            del X["ema"]
+        return X
+
+    def _rows(self, T, A, V, E):
         za = (A - self.mu_a) / self.sd_a
         runs = np.concatenate([np.nan_to_num(za), np.isnan(A).astype(np.float32)], -1).astype(np.float32)
         ze = (E - self.mu_e) / self.sd_e
@@ -93,7 +107,7 @@ def batch(X, Y, rows_of_race, races, K):
     return b, idx
 
 
-def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False):
+def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None):
     f = FOLDS[fy]
     year, date = T["year"].to_numpy(), pd.to_datetime(T["race_date"])
     tr_rows = np.isin(year, f["train"])
@@ -101,11 +115,11 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False):
     assert date[tr_rows].max() < date[pr_rows].min(), "walk-forward: training dates must precede predicted dates"
     va_rows = tr_rows & (date >= pd.Timestamp(f"{max(f['train'])}-10-01"))
     fit_rows = tr_rows & ~va_rows
-    P = Prep(T, A, V, E, fit_rows)
+    P = Prep(T, A, V, E, fit_rows, G)
     if no_trainer:
         P.maps["trainer_id"] = {}
-    X = P.rows(T, A, V, E)
-    sfx = "_notrn" if no_trainer else ""
+    X = P.rows(T, A, V, E, G)
+    sfx = ("_notrn" if no_trainer else "") + ("_gru" if G is not None else "")
     race = T["race_id"].to_numpy()
     st, sz, r, k = pad_races(race)
     K = int(sz.max())
@@ -115,7 +129,8 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     net = M.Net(len(P.maps["runner_id"]), len(P.maps["trainer_id"]), len(P.maps["venue_id"]),
-                n_run=X["runs"].shape[2], n_ema=X["ema"].shape[1])
+                n_run=X["runs"].shape[2], n_ema=E.shape[1] * 2, long="gru" if G is not None else "ema",
+                n_glong=2 * (G.shape[2] if G is not None else 13))
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.5, patience=1)
     best, best_state, bad, curve = np.inf, None, 0, []
@@ -202,17 +217,19 @@ def main():
     ap.add_argument("--threads", type=int, default=32)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--no-trainer", action="store_true")
+    ap.add_argument("--gru", action="store_true")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     d = OUTD / "data"
     T = pd.read_parquet(d / "targets.parquet")
     A, V, E, Y = (np.load(d / f"{n}.npy") for n in ("lags", "lag_venue", "emas", "outcomes"))
+    G = np.load(d / "glags.npy") if a.gru else None
     res_p = OUTD / "train.json"
     res = json.loads(res_p.read_text()) if res_p.exists() else {}
     for fy in a.folds:
         log = lambda s: print(s, flush=True)  # noqa: E731
-        res[f"{fy}_seed{a.seed}{'_notrn' if a.no_trainer else ''}"] = run_fold(fy, T, A, V, E, Y, a.seed, a.epochs, log,
-                                                                                  a.no_trainer)
+        key = f"{fy}_seed{a.seed}{'_notrn' if a.no_trainer else ''}{'_gru' if a.gru else ''}"
+        res[key] = run_fold(fy, T, A, V, E, Y, a.seed, a.epochs, log, a.no_trainer, G)
         res_p.write_text(json.dumps(res, indent=1, default=float))
 
 

@@ -19,8 +19,8 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/{age,stack,stack2}/scores/  E19 age and sex (tools/age), the stacking probe by feature set
                                         (tools/stack) and round 2 of stacked indices (tools/stack2; stack2.json)
   outputs/reports/place2/scores/        E17b exact second place (tools/place2; place2.json)
-  outputs/reports/nn/scores{,_seed1}/   the neural feature generator (tools/nn: panel__ and walk-forward wf__ scores;
-                                        direct.json, train.json)
+  outputs/reports/nn/scores{,_seed1,_gru}/  the neural feature generator, EMA and GRU long memory (tools/nn: panel__
+                                        and walk-forward wf__ scores; NNH = heads only; direct{,_gru}.json, train.json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -58,7 +58,8 @@ def path(src, cell, model, y):
             "stack": REP / "stack" / "scores" / f"{cell}__{model}__{y}.npy",
             "stack2": REP / "stack2" / "scores" / f"{cell}__{model}__{y}.npy",
             "place2": REP / "place2" / "scores" / f"{cell}__{model}__{y}.npy",
-            "nn": REP / "nn" / "scores" / f"panel__{cell}__{model}__{y}.npy"}[src]
+            "nn": REP / "nn" / "scores" / f"panel__{cell}__{model}__{y}.npy",
+            "nngru": REP / "nn" / "scores_gru" / f"panel__{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -173,14 +174,21 @@ SECOND = [("On the win panel (the second-place features, S2)", "on top of PLW, o
            f"{_F}+PLW+S2", f"{_F}+PLW", MODELS),
           (None, "on top of PLW + segment + recency indices", "place2", f"{_F}+PLW+SEG+REC+S2", f"{_F}+PLW+SEG+REC",
            MODELS)]
-# the neural feature generator (tools/nn) on the panel
+# the neural feature generator (tools/nn) on the panel, heads only (NNH: the dog-vector PCs are fitted per fold and
+# their signs flip between folds, so they are left out)
 _BEST = f"{_F}+PLW+SEG+REC"
-NNP = [("Added to the best set (BEST = the full set + E13 + PLW + SEG + REC)", "+ the NN's 28 features", "nn",
-        f"{_BEST}+NN", _BEST, MODELS),
-       (None, "+ the NN over the full set + E13 (no stacked indices)", "nn", f"{_F}+NN", _F, MODELS),
-       ("Instead of the hand-built features", "Betfair + NN only, against the full set + E13", "nn", "BF+NN", _F,
-        MODELS),
-       (None, "Betfair + NN only, against BEST", "nn", "BF+NN", _BEST, MODELS)]
+NNP = [("Added to the best set (BEST = the full set + E13 + PLW + SEG + REC)", "+ NN, GRU long memory", "nngru",
+        f"{_BEST}+NNH", _BEST, MODELS),
+       (None, "+ NN, EMA long memory", "nn", f"{_BEST}+NNH", _BEST, MODELS),
+       (None, "GRU against EMA, each on top of BEST", ("nngru", "nn"), f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       ("Over the full set + E13 (no stacked indices)", "+ NN, GRU", "nngru", f"{_F}+NNH", _F, MODELS),
+       (None, "+ NN, EMA", "nn", f"{_F}+NNH", _F, MODELS),
+       ("Instead of the hand-built features: Betfair + NN only", "GRU, against the full set + E13", "nngru", "BF+NNH",
+        _F, MODELS),
+       (None, "EMA, against the full set + E13", "nn", "BF+NNH", _F, MODELS),
+       (None, "GRU, against BEST", "nngru", "BF+NNH", _BEST, MODELS),
+       ("All 28 features, PCs included (the flaw)", "+ NN, GRU, on top of BEST", "nngru", f"{_BEST}+NN", _BEST,
+        MODELS)]
 # the years check: the same win index fitted on other years, each over the full set + E13
 YEARS_CHK = [("2015–2016 (PLW)", "PLW"), ("2016 only", "W16"), ("2015–2016 + fold years", "WEXT"),
              ("fold years only", "WIN")]
@@ -288,7 +296,8 @@ def later_table(rows=None):
         if grp:
             h += f'<tr><td colspan="3"><b>{grp}</b></td></tr>'
         h += f"<tr><td>{lab}</td>" + "".join(
-            diffcell(paired(load(src, new, m), load(src, base, m))) if m in ms else "<td></td>"
+            diffcell(paired(load(src if isinstance(src, str) else src[0], new, m),
+                            load(src if isinstance(src, str) else src[1], base, m))) if m in ms else "<td></td>"
             for m in MODELS) + "</tr>"
     return h + "</table>"
 
@@ -391,37 +400,43 @@ def second_facts():
 
 
 def nn_wf_table():
-    """Walk-forward: the final model trained on the years before the test year (2017 -> 2018, 2017-2018 -> 2019)."""
-    sc = REP / "nn" / "scores"
+    """Walk-forward: the final model trained on the years before the test year (2017 -> 2018, 2017-2018 -> 2019),
+    heads-only NN features."""
     ld = lambda d, c, m, ys=(2018, 2019): [np.load(REP / "nn" / d / f"wf__{c}__{m}__{y}.npy") for y in ys]  # noqa: E731
-    rows = [("BEST + NN against BEST", f"{_BEST}+NN", _BEST), ("Full set + E13 + NN against the full set + E13",
-            f"{_F}+NN", _F), ("Betfair + NN only against the full set + E13", "BF+NN", _F)]
+    rows = [("BEST + NN (GRU) against BEST", "scores_gru", f"{_BEST}+NNH", "scores", _BEST),
+            ("BEST + NN (EMA) against BEST", "scores", f"{_BEST}+NNH", "scores", _BEST),
+            ("GRU against EMA, each on top of BEST", "scores_gru", f"{_BEST}+NNH", "scores", f"{_BEST}+NNH"),
+            ("Betfair + NN (GRU) only against the full set + E13", "scores_gru", "BF+NNH", "scores", _F),
+            ("All 28 features, PCs included: BEST + NN (GRU) against BEST", "scores_gru", f"{_BEST}+NN", "scores",
+             _BEST)]
     h = ('<table><tr><th>Walk-forward</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>')
 
-    def cell(a, b):
+    def cell(a, b, lab="2018, 2019: "):
         r = paired(a, b)
         cls = "good" if r["lo"] > 0 else "bad" if r["hi"] < 0 else ""
         yrs = ", ".join(f"{(x - z).mean():+.4f}" for x, z in zip(a, b))
         return (f'<td class="num {cls}">{f4(r["mu"], True)}<br><span class="sub">{r["lo"]:+.4f} to {r["hi"]:+.4f}'
-                f'</span><br><span class="sub">2018, 2019: {yrs}</span></td>')
-    for lab, new, base in rows:
-        h += f"<tr><td>{lab}</td>" + "".join(cell(ld("scores", new, m), ld("scores", base, m)) for m in MODELS) + "</tr>"
-    h += ('<tr><td>Seed check: BEST + NN with the 2019 network on another seed, against seed 0 (2019)'
-          '</td>' + "".join(cell(ld("scores_seed1", f"{_BEST}+NN", m, (2019,)), ld("scores", f"{_BEST}+NN", m, (2019,)))
-                            .replace("2018, 2019: ", "2019: ") for m in MODELS) + "</tr>")
-    sc_ = {m: (score(ld("scores", _BEST, m)), score(ld("scores", f"{_BEST}+NN", m))) for m in MODELS}
+                f'</span><br><span class="sub">{lab}{yrs}</span></td>')
+    for lab, dn, new, db, base in rows:
+        h += f"<tr><td>{lab}</td>" + "".join(cell(ld(dn, new, m), ld(db, base, m)) for m in MODELS) + "</tr>"
+    h += ('<tr><td>Seed check: the EMA network for 2019 on another seed, BEST + NN against seed 0 (2019; all 28 '
+          'features)</td>' + "".join(cell(ld("scores_seed1", f"{_BEST}+NN", m, (2019,)),
+                                          ld("scores", f"{_BEST}+NN", m, (2019,)), "2019: ") for m in MODELS) + "</tr>")
+    sc_ = {m: (score(ld("scores", _BEST, m)), score(ld("scores_gru", f"{_BEST}+NNH", m))) for m in MODELS}
     return h + "</table>", sc_
 
 
 def nn_facts():
     d = json.loads((REP / "nn" / "direct.json").read_text())
+    dg = json.loads((REP / "nn" / "direct_gru.json").read_text())
     tr = json.loads((REP / "nn" / "train.json").read_text())
     wf, sc = nn_wf_table()
-    pb = {m: (score(load("nn", _BEST, m)), score(load("nn", f"{_BEST}+NN", m))) for m in MODELS}
+    pb = {m: (score(load("nn", _BEST, m)), score(load("nngru", f"{_BEST}+NNH", m))) for m in MODELS}
+    v = lambda sfx: ", ".join(f'{tr[f"{y}_seed0{sfx}"]["best_val_win_ll"]:.4f}' for y in (2017, 2018, 2019))  # noqa: E731
     return {"NN_WF_TABLE": wf, "NN_PANEL_TABLE": later_table(NNP), "NN_RACES": f'{d["races"]:,}',
-            "NN_D_NN": f'{d["NN"]:.4f}', "NN_D_PLW": f'{d["PLW"]:.4f}', "NN_D_E9": f'{d["E9"]:.4f}',
-            "NN_D_BF": f'{d["Betfair m060"]:.4f}',
-            "NN_VAL": ", ".join(f'{tr[f"{y}_seed0"]["best_val_win_ll"]:.4f}' for y in (2017, 2018, 2019)),
+            "NN_D_NN": f'{d["NN"]:.4f}', "NN_D_GRU": f'{dg["NN"]:.4f}', "NN_D_PLW": f'{d["PLW"]:.4f}',
+            "NN_D_E9": f'{d["E9"]:.4f}', "NN_D_BF": f'{d["Betfair m060"]:.4f}',
+            "NN_VAL": v(""), "NN_VAL_GRU": v("_gru"),
             "NN_WF_B_L": f4(sc["lgbm"][0]), "NN_WF_N_L": f4(sc["lgbm"][1]),
             "NN_WF_B_C": f4(sc["clogit"][0]), "NN_WF_N_C": f4(sc["clogit"][1]),
             "NN_P_B_L": f4(pb["lgbm"][0]), "NN_P_N_L": f4(pb["lgbm"][1]),

@@ -3,11 +3,14 @@ entries), with only earlier days' runs (race_date < D) and the race card. Today'
   short memory  the last NLAG runs (races and trials who took part, meas.feat), RUNF features each, by an ASOF join
   long memory   EMAs of EMAV over the dog's whole career at run and day half-lives (numba, earlier days only), plus
                 counts and days since the first and last run
+  GRU variant   the last LONGL runs (GRUF features each, oldest first, left-padded) for a GRU long memory in place of
+                the EMAs (`--gru`: glags.npy); the same earlier-days rule (the ASOF join on race_date < D)
   card          trap, field size, distance; ids: dog, trainer, track
   outcomes      win share (dead heats shared), top half, bottom two (tools/place shares), led at the first bend
 Arrays per build in outputs/reports/nn/data/. The builder reads `events` / `runs` table names so the as-at harness
 can feed it blanked inputs.
-  python tools/nn/data.py"""
+  python tools/nn/data.py [--gru]"""
+import argparse
 import importlib.util
 import time
 from pathlib import Path
@@ -29,6 +32,9 @@ EMAV = ["spn", "spt", "esp", "lsp", "nfp", "won", "tophalf", "tr_any", "led_earl
 HL_RUNS = (3.0, 10.0)
 HL_DAYS = (60.0, 365.0)
 NF = 999.0
+LONGL = 64
+GRUF = ["spn", "spt", "esp", "lsp", "nfp", "plc_frac", "led_early", "tr_any", "is_trial", "ln_days", "ln_gap",
+        "same_dst", "present"]
 
 _sp = importlib.util.spec_from_file_location("place_place", ROOT / "tools" / "place" / "place.py")
 PL = importlib.util.module_from_spec(_sp)
@@ -180,6 +186,47 @@ def ema_names():
         "n_runs", "n_trials", "ln_since_first", "ln_since_last"]
 
 
+def glags(con, T, L=LONGL):
+    """(n, L, len(GRUF)) the last L earlier runs, OLDEST first (position L-1 = the latest), left-padded with
+    present = 0. Needs the hist temp table. Earlier days only: the latest run is the ASOF match on race_date < D."""
+    con.register("g_df", T[["runner_id", "race_date"]].assign(i=np.arange(len(T))))
+    nb = con.execute("""SELECT coalesce(h.rn, 0) AS nb FROM g_df t ASOF LEFT JOIN hist h
+                        ON h.runner_id = t.runner_id AND h.race_date < t.race_date ORDER BY t.i""").fetchnumpy()
+    nb = np.asarray(nb["nb"], np.int64)
+    vc = [c for c in GRUF if c not in ("ln_days", "ln_gap", "same_dst", "present")]
+    h = con.execute(f"SELECT runner_id, rn, date_diff('day', DATE '2000-01-01', race_date)::DOUBLE AS day, distance_m, "
+                    f"{', '.join(vc)} FROM hist ORDER BY runner_id, rn").fetchnumpy()
+    hdog = np.asarray(h["runner_id"], np.int64)
+    hday = np.asarray(h["day"], np.float64)
+    hdist = _np(h, "distance_m")
+    first = np.flatnonzero(np.r_[True, hdog[1:] != hdog[:-1]])
+    udog = hdog[first]
+    tdog = T["runner_id"].to_numpy(np.int64)
+    pos = np.searchsorted(udog, tdog)
+    pos_c = np.minimum(pos, len(udog) - 1)
+    has = (udog[pos_c] == tdog) & (nb > 0)
+    start = np.where(has, first[pos_c], 0)
+    tday = (pd.to_datetime(T["race_date"]) - pd.Timestamp("2000-01-01")).dt.days.to_numpy(np.float64)
+    tdist = T["distance_m"].to_numpy(np.float64)
+    G = np.full((len(T), L, len(GRUF)), np.nan, np.float32)
+    G[:, :, GRUF.index("present")] = 0.0
+    hv = {c: _np(h, c) for c in vc}
+    for j in range(L):                     # position j holds lag k = L - j (k = 1 the latest)
+        k = L - j
+        ok = has & (nb >= k)
+        r = start[ok] + nb[ok] - k        # hist row of lag k (rn is 1-based: row start + rn - 1)
+        assert (hday[r] < tday[ok]).all(), "a lag run on or after the target day"
+        for c in vc:
+            G[ok, j, GRUF.index(c)] = hv[c][r]
+        G[ok, j, GRUF.index("ln_days")] = np.log1p(tday[ok] - hday[r])
+        prev = np.where(nb[ok] >= k + 1, r - 1, -1)
+        gap = np.where(prev >= 0, hday[r] - hday[np.maximum(prev, 0)], np.nan)
+        G[ok, j, GRUF.index("ln_gap")] = np.log1p(gap)
+        G[ok, j, GRUF.index("same_dst")] = (np.abs(hdist[r] - tdist[ok]) <= 20).astype(np.float32)
+        G[ok, j, GRUF.index("present")] = 1.0
+    return G
+
+
 def outcomes(con, T, runs):
     race, key = T["race_id"].to_numpy(), T["key"].to_numpy(np.float64)
     took = T["took"].fillna(False).to_numpy(bool) & T["resulted"].fillna(False).to_numpy(bool)  # NULL on a blank card
@@ -198,7 +245,8 @@ def outcomes(con, T, runs):
     return np.column_stack([win, top_half, bot2, lead]).astype(np.float32)
 
 
-def build(con, events="canon.event", runs="meas.feat", where="year(race_date) BETWEEN 2015 AND 2019", log=print):
+def build(con, events="canon.event", runs="meas.feat", where="year(race_date) BETWEEN 2015 AND 2019", log=print,
+          gru=False):
     t0 = time.time()
     con.execute(HIST.format(runs=runs))
     T = targets(con, events, where)
@@ -208,12 +256,29 @@ def build(con, events="canon.event", runs="meas.feat", where="year(race_date) BE
     E = emas(con, T)
     log(f"  emas {E.shape} ({time.time() - t0:.0f} s)")
     Y = outcomes(con, T, runs)
+    if gru:
+        G = glags(con, T)
+        log(f"  GRU lags {G.shape} ({time.time() - t0:.0f} s)")
+        return T, A, V, E, Y, G
     return T, A, V, E, Y
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gru", action="store_true", help="only add glags.npy for the targets already saved")
+    a = ap.parse_args()
     OUTD.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(DB), read_only=True)
+    if a.gru:
+        t0 = time.time()
+        con.execute(HIST.format(runs="meas.feat"))
+        T = pd.read_parquet(OUTD / "targets.parquet")
+        G = glags(con, T)
+        np.save(OUTD / "glags.npy", G)
+        n = G[:, :, GRUF.index("present")].sum(1)
+        print(f"glags {G.shape} ({time.time() - t0:.0f} s); runs per entry: median {np.median(n):.0f}, "
+              f"full {(n == LONGL).mean():.3f}")
+        return
     T, A, V, E, Y = build(con)
     T.to_parquet(OUTD / "targets.parquet", index=False)
     np.save(OUTD / "lags.npy", A)
