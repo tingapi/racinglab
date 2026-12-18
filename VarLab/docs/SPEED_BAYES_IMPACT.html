@@ -87,7 +87,7 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 not adopted (section 6), and on 17 December four more ideas, race shape v2, field concentration, an away par
 that carries across tracks (E14–E16) and weight against the field (E18), were tried and not adopted (section 7). Place strength (E17, section 8)
 found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature; more stacked
-indices, and age, followed overnight (section 9). This report puts them on one ladder, on the same 112,002
+indices, and age, followed overnight (section 9), and an index for second place (section 10). This report puts them on one ladder, on the same 112,002
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -365,7 +365,36 @@ the peak, age × days since the last run, age × distance) is open question 7 in
 alone and 0.1639 with all of it, the best on this set so far. Segment indices and the learned recency index
 are candidates for ModelLab's stacking step, or for src as fixed indices; nothing has moved yet.</div>
 
-<h2>10. Tried and not adopted</h2>
+<h2>10. Second place (E17b, 18 December)</h2>
+<p>Who finishes second, given the winner? Plackett–Luce with the win strengths for every place (Harville) already
+gives an answer from the win index alone, non-linear in every dog's win chance. Fitted on 2015–2016
+(113,317 races) and checked out of sample on 2017–2019 (175,292 races): how far is the second place from
+Harville, and does it help the win?</p>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Harville overrates favourites for second</h3>
+<div class="legend"><span><i style="background:var(--text-primary)"></i>observed</span><span><i style="background:#f47230"></i>Harville</span><span><i style="background:#257de0"></i>temperature + placer deviation</span></div><svg viewBox="0 0 400 230" width="100%" style="max-width:400px;font:12px system-ui,sans-serif" role="img" aria-label="P(2nd) by win chance: observed, Harville and the fitted model"><line x1="44" x2="392" y1="160.7" y2="160.7" stroke="var(--line)"/><text x="38" y="164.7" text-anchor="end" fill="var(--text-secondary)">10%</text><line x1="44" x2="392" y1="127.3" y2="127.3" stroke="var(--line)"/><text x="38" y="131.3" text-anchor="end" fill="var(--text-secondary)">15%</text><line x1="44" x2="392" y1="94.0" y2="94.0" stroke="var(--line)"/><text x="38" y="98.0" text-anchor="end" fill="var(--text-secondary)">20%</text><line x1="44" x2="392" y1="60.7" y2="60.7" stroke="var(--line)"/><text x="38" y="64.7" text-anchor="end" fill="var(--text-secondary)">25%</text><line x1="44" x2="392" y1="27.3" y2="27.3" stroke="var(--line)"/><text x="38" y="31.3" text-anchor="end" fill="var(--text-secondary)">30%</text><text x="64.0" y="210" text-anchor="middle" fill="var(--text-secondary)">< 0.1</text><text x="127.2" y="210" text-anchor="middle" fill="var(--text-secondary)">0.1–0.2</text><text x="190.4" y="210" text-anchor="middle" fill="var(--text-secondary)">0.2–0.3</text><text x="253.6" y="210" text-anchor="middle" fill="var(--text-secondary)">0.3–0.4</text><text x="316.8" y="210" text-anchor="middle" fill="var(--text-secondary)">0.4–0.5</text><text x="380.0" y="210" text-anchor="middle" fill="var(--text-secondary)">> 0.5</text><text x="222" y="226" text-anchor="middle" fill="var(--text-secondary)">P(win), from PLW</text><polyline points="64.0,167.2 127.2,120.1 190.4,76.1 253.6,47.0 316.8,34.5 380.0,44.3" fill="none" stroke="#f47230" stroke-width="2"/><g><title>Harville, P(win) < 0.1: 9.0% (n 234,907)</title><circle cx="64.0" cy="167.2" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Harville, P(win) 0.1–0.2: 16.1% (n 490,271)</title><circle cx="127.2" cy="120.1" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Harville, P(win) 0.2–0.3: 22.7% (n 221,892)</title><circle cx="190.4" cy="76.1" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Harville, P(win) 0.3–0.4: 27.0% (n 63,436)</title><circle cx="253.6" cy="47.0" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Harville, P(win) 0.4–0.5: 28.9% (n 15,617)</title><circle cx="316.8" cy="34.5" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>Harville, P(win) > 0.5: 27.5% (n 5,214)</title><circle cx="380.0" cy="44.3" r="4" fill="#f47230" stroke="var(--surface, #fff)" stroke-width="2"/></g><polyline points="64.0,149.1 127.2,115.6 190.4,91.6 253.6,79.9 316.8,78.0 380.0,89.7" fill="none" stroke="#257de0" stroke-width="2"/><g><title>fitted, P(win) < 0.1: 11.7% (n 234,907)</title><circle cx="64.0" cy="149.1" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>fitted, P(win) 0.1–0.2: 16.8% (n 490,271)</title><circle cx="127.2" cy="115.6" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>fitted, P(win) 0.2–0.3: 20.4% (n 221,892)</title><circle cx="190.4" cy="91.6" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>fitted, P(win) 0.3–0.4: 22.1% (n 63,436)</title><circle cx="253.6" cy="79.9" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>fitted, P(win) 0.4–0.5: 22.4% (n 15,617)</title><circle cx="316.8" cy="78.0" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>fitted, P(win) > 0.5: 20.6% (n 5,214)</title><circle cx="380.0" cy="89.7" r="4" fill="#257de0" stroke="var(--surface, #fff)" stroke-width="2"/></g><polyline points="64.0,150.9 127.2,112.6 190.4,89.5 253.6,83.9 316.8,82.9 380.0,91.3" fill="none" stroke="var(--text-primary)" stroke-width="2" stroke-dasharray="3 3"/><g><title>observed, P(win) < 0.1: 11.5% (n 234,907)</title><circle cx="64.0" cy="150.9" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>observed, P(win) 0.1–0.2: 17.2% (n 490,271)</title><circle cx="127.2" cy="112.6" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>observed, P(win) 0.2–0.3: 20.7% (n 221,892)</title><circle cx="190.4" cy="89.5" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>observed, P(win) 0.3–0.4: 21.5% (n 63,436)</title><circle cx="253.6" cy="83.9" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>observed, P(win) 0.4–0.5: 21.7% (n 15,617)</title><circle cx="316.8" cy="82.9" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g><g><title>observed, P(win) > 0.5: 20.4% (n 5,214)</title><circle cx="380.0" cy="91.3" r="4" fill="var(--text-primary)" stroke="var(--surface, #fff)" stroke-width="2"/></g></svg>
+<p class="sub">Runners grouped by their win chance (PLW). Dogs given 0.4–0.5 to win come second 21.7% of the
+time; Harville says 28.9%, the fitted model 22.4%. Outsiders under 0.1 come second 11.5%, Harville
+9.0%. One temperature factor (0.66 on the win index) flattens the strengths; the placer deviation does
+the rest.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What it is worth</h3>
+<table><tr><th>Model of 2nd place</th><th>against</th><th class="num">log P(2nd | winner), per race</th></tr><tr><td>Harville with a temperature (one factor on PLW)</td><td>over Harville</td><td class="num good">+0.0131<br><span class="sub">+0.0123 to +0.0139</span></td></tr><tr><td>+ a placer deviation on PLW's 374 inputs</td><td>over Harville</td><td class="num good">+0.0235<br><span class="sub">+0.0225 to +0.0245</span></td></tr><tr><td></td><td>over the temperature alone</td><td class="num good">+0.0104<br><span class="sub">+0.0097 to +0.0110</span></td></tr><tr><td>A separate stage-2 logit instead</td><td>over the deviation model</td><td class="num ">-0.0008<br><span class="sub">-0.0011 to -0.0005</span></td></tr><tr><td>Betfair m060 as Harville strengths, with its own temperature</td><td>over Betfair's Harville (2018–2019)</td><td class="num good">+0.0141<br><span class="sub">+0.0129 to +0.0153</span></td></tr><tr><td>+ our placer deviation</td><td>over Betfair with the temperature</td><td class="num good">+0.0075<br><span class="sub">+0.0067 to +0.0084</span></td></tr></table>
+<p class="sub">Paired gains per race, 95% interval. The market rows: 83,578 priced races of 2018–2019, its
+temperature (0.66, the same as ours) and the deviation's weight fitted on 2017.</p>
+</div>
+</div>
+<p>Betfair's win prices carry the same Harville bias for second, and our placer deviation adds to them: a lead for
+pricing places and forecasts, not winners. The forecast market itself prices the top two a little better than our
+form-only model (Bernoulli log-likelihood per runner -0.6012 against -0.6040; Harville -0.6064): the
+two together are a ModelLab and betting question. On the win panel the second-place features add nothing:</p>
+<table><tr><th>Added</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr><tr><td colspan="3"><b>On the win panel (the second-place features, S2)</b></td></tr><tr><td>on top of PLW, over the full set + E13</td><td class="num ">-0.0000<br><span class="sub">-0.0001 to +0.0000</span><br><span class="sub">better in 1 of 3 years</span></td><td class="num ">-0.0001<br><span class="sub">-0.0006 to +0.0003</span><br><span class="sub">better in 0 of 3 years</span></td></tr><tr><td>on top of PLW + segment + recency indices</td><td class="num ">-0.0000<br><span class="sub">-0.0001 to +0.0000</span><br><span class="sub">better in 1 of 3 years</span></td><td class="num good">+0.0007<br><span class="sub">+0.0003 to +0.0011</span><br><span class="sub">better in 3 of 3 years</span></td></tr></table>
+<p class="sub">The second row's LightGBM gain is within its refit noise and not seen on top of PLW alone. The
+index is kept (<code>cmp.place2</code>) with the stacked indices of open question 8, for ModelLab.</p>
+
+<h2>11. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -401,11 +430,11 @@ against +0.0016 for one index, nothing on top of it; position in the field −0.
 stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>11. How to read the numbers</h2>
+<h2>12. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from fourteen scripts written over five days, all on one panel (same races, same row order, checked by
+<li>The runs come from fifteen scripts written over five days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to +0.00000 in conditional logit; LightGBM refits differ by up
 to -0.0002, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>

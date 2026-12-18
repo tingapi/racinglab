@@ -204,3 +204,23 @@ To take up when the flow reaches a natural point for each (noted during the cros
    rescore; if LightGBM clears zero, move age to src (feat.age, as-at by construction: the birth month is fixed),
    else record it as clogit only and leave age to ModelLab. Natural point: the next VarLab session (the human,
    2026-12-17: remember and prompt again).
+8. **Stacked indices: src or ModelLab?** E17's win index PLW (a conditional logit on 374 form features, fitted on
+   2015-2016, frozen) and its round 2 developments, segment indices and a learned recency index (tools/place,
+   tools/stack2), add +0.0018 clogit / +0.0034 LightGBM over the full set + E13. They are not in src. Options:
+   - **src** (e.g. feat.stack): fixed indices with frozen 2015-2016 weights, published like any feature; as-at
+     by construction, simple to consume. But they are fitted win models, not measurements; frozen weights age
+     as the years move on (2020 onward is further from 2015-2016), and refitting them means choosing training
+     windows, which is ModelLab's job.
+   - **ModelLab**: a stacking step in each training run, fitted on all resulted races of years before the
+     training window (rolling, as PLW; not cross-fitted inside the fold: the probe showed that costs -0.0009 in
+     clogit), feeding LightGBM and clogit.
+   - **Recommendation (Claude):** ModelLab owns the indices; VarLab publishes their inputs. VarLab would add to src
+     what ModelLab cannot easily make: the last-10-runs lag table (the recency index's 100 as-at columns) and a
+     segment key (distance band x field-strength tier), with tools/place and tools/stack2 as the reference
+     recipe and their scores as the target to reproduce. Until ModelLab exists, cmp.place and stack2 stay for
+     comparison.
+   The same applies to E17b's second-place index (tools/place2: Harville with a temperature and a placer
+   deviation; +0.0235 per race for 2nd given the winner, +0.0075 beyond Betfair; no value for the win), whose use
+   is pricing places and forecasts: a ModelLab and betting input.
+   Natural point: before ModelLab's first model build, or if fixed indices are wanted in the store sooner (the
+   human, 2026-12-18).

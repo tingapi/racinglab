@@ -1,5 +1,22 @@
 # Status
 
+**2026-12-18: Exact second place (E17b prototype, tools/place2): kept for placings and forecasts, not the win model.**
+- Question (the human): P(2nd) and P(3rd) are a non-linear function of every dog's win probability, if not more:
+  is a conditional logit for exactly 2nd place worth having? Stage 2 of Plackett-Luce: who is 2nd given the
+  winner, over the runners who took part less the winner (resulted races, one winner, one 2nd, 3+ runners).
+- Fitted on 2015-2016 (113,317 races; rows asserted <= 2016): H0 Harville (PLW's index), H1 temperature (lambda
+  0.663 x PLW), H2 offset (lambda x PLW + a deviation on PLW's 374 inputs, ridge 0.1 chosen on 2015 -> 2016), H3 a
+  free stage-2 logit. cmp.place2 (1,735,998 rows: s2__eta_off, dev, eta_free, p_second, p_top2); live as-at CLEAN
+  (450338, 597291); tests 4 pass.
+- Direct, 2017-2019 (175,292 races), log P(2nd | winner) per race: Harville -1.5403; temperature +0.0131; H2 offset
+  +0.0235 (+0.0225 to +0.0245); H3 +0.0227. Harville overrates favourites for 2nd (P(win) 0.4-0.5: observed 21.7%,
+  Harville 28.9%, H2 22.4%) and underrates outsiders (< 0.1: 11.5% / 9.0% / 11.7%).
+- Market, 2018-2019 priced races (fitted on 2017): Betfair m060 as Harville strengths needs the same temperature
+  (0.660, +0.0141); H2's deviation adds +0.0075 (+0.0067 to +0.0084) for 2nd beyond it. P(top 2) Bernoulli: the
+  forecast market -0.6012, H2 (form only) -0.6040, Harville -0.6064.
+- Win panel over the full set + E13: on top of PLW -0.0000 clogit / -0.0001 LightGBM; on top of PLW + SEG + REC
+  -0.0000 / +0.0007 (within LightGBM refit noise, inconsistent with the first). No value for the win model.
+
 **2026-12-18: Stacked indices round 2 (tools/stack2), the stacking probe (tools/stack) and age (E19, tools/age).**
 - Segment indices (SEG): per segment (sprint, middle, stayer; standard distances in weak / middle / strong fields
   by the field's mean E9 rating, cuts from 2015-2016) a k = 1 conditional logit on PLW's 374 inputs with PLW's index

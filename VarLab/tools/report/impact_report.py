@@ -18,6 +18,7 @@ LightGBM). Reads the saved per-race scores only (no fitting):
   outputs/reports/weight/scores/        E18 weight against the field, not adopted (tools/weight; direct.json)
   outputs/reports/{age,stack,stack2}/scores/  E19 age and sex (tools/age), the stacking probe by feature set
                                         (tools/stack) and round 2 of stacked indices (tools/stack2; stack2.json)
+  outputs/reports/place2/scores/        E17b exact second place (tools/place2; place2.json)
 All panels share one row order (asserted by their builders against before_after/meta.npz).
 Usage: python tools/report/impact_report.py"""
 import json
@@ -53,7 +54,8 @@ def path(src, cell, model, y):
             "weight": REP / "weight" / "scores" / f"{cell}__{model}__{y}.npy",
             "age": REP / "age" / "scores" / f"{cell}__{model}__{y}.npy",
             "stack": REP / "stack" / "scores" / f"{cell}__{model}__{y}.npy",
-            "stack2": REP / "stack2" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
+            "stack2": REP / "stack2" / "scores" / f"{cell}__{model}__{y}.npy",
+            "place2": REP / "place2" / "scores" / f"{cell}__{model}__{y}.npy"}[src]
 
 
 def load(src, cell, model):
@@ -163,6 +165,11 @@ AFTER = [("E19 age and sex (6 age__; not in the store before)", "sex only, over 
          (None, "learned recency index (last 10 runs), alone", "stack2", f"{_F}+REC", _F, MODELS),
          (None, "learned recency index on top of PLW", "stack2", f"{_F}+PLW+REC", f"{_F}+PLW", MODELS),
          (None, "all of round 2 against the full set + E13", "stack2", f"{_F}+PLW+PLX+SEG+REC", _F, MODELS)]
+# E17b: the second-place features on the win panel
+SECOND = [("On the win panel (the second-place features, S2)", "on top of PLW, over the full set + E13", "place2",
+           f"{_F}+PLW+S2", f"{_F}+PLW", MODELS),
+          (None, "on top of PLW + segment + recency indices", "place2", f"{_F}+PLW+SEG+REC+S2", f"{_F}+PLW+SEG+REC",
+           MODELS)]
 # the years check: the same win index fitted on other years, each over the full set + E13
 YEARS_CHK = [("2015–2016 (PLW)", "PLW"), ("2016 only", "W16"), ("2015–2016 + fold years", "WEXT"),
              ("fold years only", "WIN")]
@@ -305,6 +312,71 @@ def after_facts():
             "S2_BEST_L_CI": f'{bl["lo"]:+.4f} to {bl["hi"]:+.4f}',
             "S2_SCORE_L": f4(score(load("stack2", f"{_F}+PLW+PLX+SEG+REC", "lgbm"))),
             "S2_SCORE_PLW": f4(score(load("stack2", f"{_F}+PLW", "lgbm")))}
+
+
+def second_table():
+    d = json.loads((REP / "place2" / "place2.json").read_text())["direct"]
+    g, mk = d["gains"], d["market"]
+    cell = lambda r: (f'<td class="num {"good" if r["lo"] > 0 else ""}">{r["gain"]:+.4f}<br><span class="sub">'  # noqa: E731
+                      f'{r["lo"]:+.4f} to {r["hi"]:+.4f}</span></td>')
+    rows = [("Harville with a temperature (one factor on PLW)", "over Harville", g["H1 temperature"]),
+            ("+ a placer deviation on PLW's 374 inputs", "over Harville", g["H2 offset"]),
+            ("", "over the temperature alone", g["H2 offset vs H1"]),
+            ("A separate stage-2 logit instead", "over the deviation model", g["H3 free vs H2"]),
+            ("Betfair m060 as Harville strengths, with its own temperature", "over Betfair's Harville (2018–2019)",
+             mk["gains"]["temperature vs Harville"]),
+            ("+ our placer deviation", "over Betfair with the temperature", mk["gains"]["+ H2 dev vs temperature"])]
+    h = ('<table><tr><th>Model of 2nd place</th><th>against</th><th class="num">log P(2nd | winner), per race'
+         '</th></tr>')
+    for a, b, r in rows:
+        h += f"<tr><td>{a}</td><td>{b}</td>{cell(r)}</tr>"
+    return h + "</table>"
+
+
+def second_chart():
+    """P(2nd) by band of P(win), 2017-2019: observed, Harville and the fitted model (three series)."""
+    cal = json.loads((REP / "place2" / "place2.json").read_text())["direct"]["calibration"]
+    labs = ["< 0.1", "0.1–0.2", "0.2–0.3", "0.3–0.4", "0.4–0.5", "> 0.5"]
+    W, H, left, bot, top = 400, 230, 44, 36, 14
+    lo, hi = 0.05, 0.32
+    x = lambda i: left + 20 + i * (W - left - 40) / (len(cal) - 1)  # noqa: E731
+    y = lambda v: H - bot - (v - lo) / (hi - lo) * (H - bot - top)  # noqa: E731
+    s = [f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;font:12px system-ui,sans-serif" '
+         'role="img" aria-label="P(2nd) by win chance: observed, Harville and the fitted model">']
+    for t in (0.1, 0.15, 0.2, 0.25, 0.3):
+        s.append(f'<line x1="{left}" x2="{W - 8}" y1="{y(t):.1f}" y2="{y(t):.1f}" stroke="var(--line)"/>'
+                 f'<text x="{left - 6}" y="{y(t) + 4:.1f}" text-anchor="end" fill="var(--text-secondary)">'
+                 f'{t:.0%}</text>')
+    for i, lab in enumerate(labs):
+        s.append(f'<text x="{x(i):.1f}" y="{H - bot + 16}" text-anchor="middle" fill="var(--text-secondary)">'
+                 f'{lab}</text>')
+    s.append(f'<text x="{left + (W - left) / 2:.0f}" y="{H - 4}" text-anchor="middle" fill="var(--text-secondary)">'
+             'P(win), from PLW</text>')
+    for j, col, name in ((3, ORANGE, "Harville"), (4, BLUE, "fitted"), (2, "var(--text-primary)", "observed")):
+        pts = " ".join(f"{x(i):.1f},{y(r[j]):.1f}" for i, r in enumerate(cal))
+        dash = ' stroke-dasharray="3 3"' if j == 2 else ""
+        s.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="2"{dash}/>')
+        for i, r in enumerate(cal):
+            s.append(f'<g><title>{name}, P(win) {labs[i]}: {r[j]:.1%} (n {r[1]:,})</title><circle cx="{x(i):.1f}" '
+                     f'cy="{y(r[j]):.1f}" r="4" fill="{col}" stroke="var(--surface, #fff)" stroke-width="2"/></g>')
+    s.append("</svg>")
+    leg = (f'<div class="legend"><span><i style="background:var(--text-primary)"></i>observed</span>'
+           f'<span><i style="background:{ORANGE}"></i>Harville</span>'
+           f'<span><i style="background:{BLUE}"></i>temperature + placer deviation</span></div>')
+    return leg + "".join(s)
+
+
+def second_facts():
+    d = json.loads((REP / "place2" / "place2.json").read_text())
+    dd, t2 = d["direct"], d["direct"]["top2_bernoulli"]
+    cal = {c[0]: c for c in dd["calibration"]}
+    k = [c for c in cal if c.startswith("(0.4")][0]
+    k0 = [c for c in cal if c.startswith("(0.0")][0]
+    return {"P2_LAM": f'{d["lambda"]:.2f}', "P2_LAMM": f'{dd["market"]["lambda_m"]:.2f}',
+            "P2_RACES": f'{dd["races"]:,}', "P2_FIT": f'{d["fit_races"]:,}', "P2_MRACES": f'{dd["market"]["races"]:,}',
+            "P2_O45": f"{cal[k][2]:.1%}", "P2_H45": f"{cal[k][3]:.1%}", "P2_F45": f"{cal[k][4]:.1%}",
+            "P2_O0": f"{cal[k0][2]:.1%}", "P2_H0": f"{cal[k0][3]:.1%}",
+            "P2_T_MKT": f'{t2["exacta market"]:.4f}', "P2_T_H2": f'{t2["H2"]:.4f}', "P2_T_H0": f'{t2["H0"]:.4f}'}
 
 
 def lag_chart():
@@ -538,6 +610,8 @@ def main():
         "LEAD_ROWS": lead_rows, "STYLE": style, "CALIB": calib_chart(bdir),
         "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
         "PLACE_TABLE": later_table(PLACE), "AFTER_TABLE": later_table(AFTER), "LAG_CHART": lag_chart(),
+        "SECOND_TABLE": second_table(), "SECOND_CHART": second_chart(), "SECOND_WIN": later_table(SECOND),
+        **second_facts(),
         **after_facts(), "YEARS_CHART": years_chart(), **place_facts(), **weight_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")

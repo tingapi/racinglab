@@ -25,7 +25,7 @@ early-pace rating (E10, <code>feat.bayes_early</code>), shrunk event rates and t
 not adopted (section 6), and on 17 December four more ideas, race shape v2, field concentration, an away par
 that carries across tracks (E14–E16) and weight against the field (E18), were tried and not adopted (section 7). Place strength (E17, section 8)
 found that a stacked win index helps LightGBM, a lesson for ModelLab rather than a new feature; more stacked
-indices, and age, followed overnight (section 9). This report puts them on one ladder, on the same {{N}}
+indices, and age, followed overnight (section 9), and an index for second place (section 10). This report puts them on one ladder, on the same {{N}}
 benchmark races and folds: 2017–2019, leave one year out, conditional logit and LightGBM, every runner priced on
 Betfair at 60 s. Scores are held-out nats per race against picking at random; higher is better. 2020 on is untouched,
 kept for ModelLab.</p>
@@ -303,7 +303,36 @@ the peak, age × days since the last run, age × distance) is open question 7 in
 alone and {{S2_SCORE_L}} with all of it, the best on this set so far. Segment indices and the learned recency index
 are candidates for ModelLab's stacking step, or for src as fixed indices; nothing has moved yet.</div>
 
-<h2>10. Tried and not adopted</h2>
+<h2>10. Second place (E17b, 18 December)</h2>
+<p>Who finishes second, given the winner? Plackett–Luce with the win strengths for every place (Harville) already
+gives an answer from the win index alone, non-linear in every dog's win chance. Fitted on 2015–2016
+({{P2_FIT}} races) and checked out of sample on 2017–2019 ({{P2_RACES}} races): how far is the second place from
+Harville, and does it help the win?</p>
+<div class="cols">
+<div class="card">
+<h3 style="margin-top:0">Harville overrates favourites for second</h3>
+{{SECOND_CHART}}
+<p class="sub">Runners grouped by their win chance (PLW). Dogs given 0.4–0.5 to win come second {{P2_O45}} of the
+time; Harville says {{P2_H45}}, the fitted model {{P2_F45}}. Outsiders under 0.1 come second {{P2_O0}}, Harville
+{{P2_H0}}. One temperature factor ({{P2_LAM}} on the win index) flattens the strengths; the placer deviation does
+the rest.</p>
+</div>
+<div class="card">
+<h3 style="margin-top:0">What it is worth</h3>
+{{SECOND_TABLE}}
+<p class="sub">Paired gains per race, 95% interval. The market rows: {{P2_MRACES}} priced races of 2018–2019, its
+temperature ({{P2_LAMM}}, the same as ours) and the deviation's weight fitted on 2017.</p>
+</div>
+</div>
+<p>Betfair's win prices carry the same Harville bias for second, and our placer deviation adds to them: a lead for
+pricing places and forecasts, not winners. The forecast market itself prices the top two a little better than our
+form-only model (Bernoulli log-likelihood per runner {{P2_T_MKT}} against {{P2_T_H2}}; Harville {{P2_T_H0}}): the
+two together are a ModelLab and betting question. On the win panel the second-place features add nothing:</p>
+{{SECOND_WIN}}
+<p class="sub">The second row's LightGBM gain is within its refit noise and not seen on top of PLW alone. The
+index is kept (<code>cmp.place2</code>) with the stacked indices of open question 8, for ModelLab.</p>
+
+<h2>11. Tried and not adopted</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>Figure on a log scale instead of a ratio</td><td>No gain; ratio kept (speed_par v2 ablation).</td></tr>
@@ -339,11 +368,11 @@ against +0.0016 for one index, nothing on top of it; position in the field −0.
 stacked win index; the stacked index itself goes to ModelLab (section 8).</td></tr>
 </table>
 
-<h2>11. How to read the numbers</h2>
+<h2>12. How to read the numbers</h2>
 <ul class="tight">
 <li>All scores are out of sample: each year is predicted by a model fitted on the other two. The rating settings
 were fitted on 2015–2016, before any scored race.</li>
-<li>The runs come from fourteen scripts written over five days, all on one panel (same races, same row order, checked by
+<li>The runs come from fifteen scripts written over five days, all on one panel (same races, same row order, checked by
 each script). The E9 set scored in two of them agrees to {{TWIN_C}} in conditional logit; LightGBM refits differ by up
 to {{TWIN_L}}, so LightGBM steps under about 0.0003 are noise. Steps that move to another script are paired
 against the base as refitted in that script.</li>
