@@ -1,5 +1,32 @@
 # Status
 
+**2026-12-19: The optimal report's open points (tools/nn/overnight.sh, nodog.sh, tools/refit; summary in outputs/reports/nn/overnight/summary.md).**
+- Seeds: a second GRU seed moves the final model by up to 0.0017 a year (seed 1 - seed 0 over BEST+NNH: panel -0.0010
+  clogit / -0.0009 LightGBM, 0/3), not <= 0.0003 as first noted. Averaging seeds 0 + 1 (`features.py --avg-seeds 0 1`,
+  tag gru2s): +0.0005 clogit (3/3) / +0.0001 LightGBM; the network's own log P(winner) +0.005 to +0.010 a year.
+- Plackett-Luce top 3 (`train.py --pl3`, model.py `pl_stages`): +0.0002 LightGBM panel / +0.0004 walk-forward, intervals
+  span zero; the network's own log P(winner) 0.007-0.011 worse; log P(2nd | winner) -1.5202 against -1.5428. Dropped.
+- No trainer embedding (`--no-trainer`, fold 2019): log P(winner) -1.65389 against -1.65399, nothing; the S6 trainer
+  caveat does not matter.
+- No dog embedding (`--no-dog`, all folds, tag gru_nodog): log P(winner) -1.6529 / -1.6456 / -1.6445 against -1.6563 /
+  -1.6507 / -1.6540; over BEST+NNH +0.0010 clogit / +0.0010 LightGBM on the panel (3/3), +0.0016 / +0.0014
+  walk-forward (2/2). It trains longer before early stopping (up to 14 epochs against 8). Its 2-seed average (tag
+  gru_nodog2s; log P(winner) -1.6457 / -1.6393 / -1.6394) over BEST+NNH beats the current network: against seed 0
+  +0.0025 clogit / +0.0018 LightGBM panel (3/3), +0.0029 / +0.0024 walk-forward (2/2); against the 2-seed average with
+  the dog embedding +0.0020 / +0.0017 (3/3). Its seeds differ by 0.0004-0.0006. The final model (every catalog feature + PLW + SEG + REC +
+  NNH, LightGBM) with it: panel 0.1703 (was 0.1684; +0.0019, 3/3), walk-forward 0.1696 (was 0.1676; +0.0020, 2/2);
+  the network step is now +0.0067 clogit / +0.0057 LightGBM over BEST. Live as-at CLEAN for both no-dog seeds
+  (450338, 597291; 5e-06; asat_live.py --suffix/--seed/--table). OPTIMAL_MODEL ladder on gru_nodog2s; impact
+  report section 11b added.
+- Fresher indices (tools/refit/build.py: PLW, SEG, REC refitted expanding 2015..Y-1 and rolling Y-2..Y-1, BSETS PSRE /
+  PSRR, `walkforward.py --refit`): better alone (SEG 2019 -1.6462 against -1.6489) but in the final model panel
+  +0.0001 / -0.0007 LightGBM, with NNH -0.0003 / -0.0006 (0/3); walk-forward -0.0002 to -0.0008. Keep the 2015-2016 fits.
+  A PLW refit reaches the same likelihood (8e-6) with coefficients differing mainly by per-race constants, so the refit
+  check is within-race (sd 0.0037) and the 2015-2016 window uses the stored indices.
+- Fixed: features.py's copy filter (`"NN" not in` the set name) let the EMA NNH cells overwrite scores_gru's GRU ones;
+  the 30 cells were rescored and match the stored gains exactly. stack2/build.py's SEG and REC fits are now functions
+  (seg_index, rec_index), same output. Tests 11 pass. OPTIMAL_MODEL section 6 and appendix A updated; not committed.
+
 **2026-12-18: Neural feature generator, GRU long memory and heads only (tools/nn): +0.004 per race over the best set in both models, every year.**
 - GRU variant (`train.py --gru`, data.py `glags`): a GRU over the last 64 runs (oldest first, left-padded; 13
   features per run incl. days before today and the gap since the previous run; glags.npy) plus the 4 career counts,

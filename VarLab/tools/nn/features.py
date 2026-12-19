@@ -6,7 +6,9 @@ stack2's SEG / REC columns appended so BEST can be scored here). Then the direct
 NN's P(win) against PLW, E9's p_win and Betfair m060, on races where all four are set.
   python tools/nn/features.py [--seed 0]
   variants: --tag notrn --suffix _notrn (every fold from fold_*_seed0_notrn); --tag seed1 --seeds 0 0 1 (2019 from
-  seed 1); outputs nn_{tag}.parquet, cmp.nn_{tag}, scores_{tag}/, direct_{tag}.json"""
+  seed 1); outputs nn_{tag}.parquet, cmp.nn_{tag}, scores_{tag}/, direct_{tag}.json
+  --avg-seeds 0 1   the head probabilities averaged over those seeds per row (the PCs from the first seed)
+  --folds 2019      only those folds: nn_{tag}.parquet and the direct check on their rows (no panel scores)"""
 import argparse
 import importlib.util
 import json
@@ -60,20 +62,30 @@ def main():
     ap.add_argument("--seeds", nargs=3, type=int, help="per fold 2017 2018 2019 (overrides --seed)")
     ap.add_argument("--suffix", default="")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--avg-seeds", nargs="+", type=int)
+    ap.add_argument("--folds", nargs="+", type=int, default=[2017, 2018, 2019])
     a = ap.parse_args()
     seeds = a.seeds or [a.seed] * 3
     t = f"_{a.tag}" if a.tag else ""
     T = pd.read_parquet(OUTD / "data" / "targets.parquet")
     parts = []
     for fy, sd in zip((2017, 2018, 2019), seeds):
-        z = np.load(OUTD / f"fold_{fy}_seed{sd}{a.suffix}.npz")
-        rows = z["rows"]
+        if fy not in a.folds:
+            continue
+        zs = [np.load(OUTD / f"fold_{fy}_seed{q}{a.suffix}.npz") for q in (a.avg_seeds or [sd])]
+        rows = zs[0]["rows"]
+        assert all((z["rows"] == rows).all() for z in zs)
         assert (T["year"].to_numpy()[rows] == fy).all()
-        parts.append(build_features(T.iloc[rows].reset_index(drop=True), z["probs"], z["pcs"]))
+        probs = np.mean([z["probs"] for z in zs], 0)
+        parts.append(build_features(T.iloc[rows].reset_index(drop=True), probs, zs[0]["pcs"]))
     out = pd.concat(parts, ignore_index=True)
     pq = OUTD / f"nn{t}.parquet"
     out.to_parquet(pq, index=False)
     cols = [c for c in out.columns if c.startswith("nn__")]
+    if sorted(a.folds) != [2017, 2018, 2019]:
+        con = duckdb.connect(str(DB), read_only=True)
+        direct(out, T, con, t)
+        return
     con = duckdb.connect(str(DB))
     con.execute("CREATE SCHEMA IF NOT EXISTS cmp")
     con.execute(f"CREATE OR REPLACE TABLE cmp.nn{t} AS SELECT * FROM read_parquet('{pq.as_posix()}')")
@@ -92,13 +104,22 @@ def main():
     sc.mkdir(exist_ok=True)
     if t:   # the cells without NN are the same as the base run's: copied, so the pairs are exact
         for g in (OUTD / "scores").glob("*.npy"):
-            if g.name.count("__") == 3 and "NN" not in g.name.split("__")[1].split("+"):
+            if g.name.count("__") == 3 and not any(q.startswith("NN") for q in g.name.split("__")[1].split("+")):
                 shutil.copy(g, sc / g.name)
     for n in ("B.npy", "cols.json"):
         shutil.copy(ROOT / "outputs" / "reports" / "place" / "scores" / n, sc / n)
-    np.save(sc / "E.npy", np.hstack([m[cols].to_numpy(np.float32), E2[:, keep]]))
-    (sc / "ecols.json").write_text(json.dumps(cols + [c2[i] for i in keep]))
-    # direct check
+    blocks, names = [m[cols].to_numpy(np.float32), E2[:, keep]], cols + [c2[i] for i in keep]
+    rf = ROOT / "outputs" / "reports" / "refit" / "scores"
+    if (rf / "E.npy").exists():     # tools/refit's fresher PLW / SEG / REC (same panel rows)
+        blocks.append(np.load(rf / "E.npy"))
+        names += json.loads((rf / "ecols.json").read_text())
+    np.save(sc / "E.npy", np.hstack(blocks))
+    (sc / "ecols.json").write_text(json.dumps(names))
+    direct(out, T, con, t)
+
+
+def direct(out, T, con, t):
+    """log P(winner) per race of the NN's P(win) against PLW, E9 and Betfair m060 (races where all four are set)."""
     d = out.merge(T[["race_id", "runner_id", "year"]], on=["race_id", "runner_id"])
     y = pd.read_parquet(OUTD / "data" / "targets.parquet", columns=["race_id", "runner_id"]).assign(
         y=np.load(OUTD / "data" / "outcomes.npy")[:, 0])

@@ -39,6 +39,8 @@ BLUE, ORANGE = "#257de0", "#f47230"
 
 
 def path(src, cell, model, y):
+    if src.startswith("nn:"):   # a network variant's scores (tools/nn, NN_TAG): nn:<tag> -> scores_<tag>/
+        return REP / "nn" / f"scores_{src[3:]}" / f"panel__{cell}__{model}__{y}.npy"
     return {"vf": REP / "compare_vf_ll" / f"{model}__{cell}__{y}.npy",
             "B": REP / "before_after" / f"B__{cell}__{model}__{y}.npy",
             "A": REP / "before_after" / f"A__{cell}__{model}__{y}.npy",
@@ -189,6 +191,64 @@ NNP = [("Added to the best set (BEST = the full set + E13 + PLW + SEG + REC)", "
        (None, "GRU, against BEST", "nngru", "BF+NNH", _BEST, MODELS),
        ("All 28 features, PCs included (the flaw)", "+ NN, GRU, on top of BEST", "nngru", f"{_BEST}+NN", _BEST,
         MODELS)]
+# the network's open points (19 December: tools/nn/overnight.sh, nodog.sh, tools/refit), each on top of BEST
+_ALL = "BF+ALL+BS+BEP+BR+TF+CT+PLW+SEG+REC"
+NN2 = [("Seeds", "seed 1 against seed 0", ("nn:gru_s1", "nngru"), f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       (None, "two seeds averaged against seed 0", ("nn:gru2s", "nngru"), f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       ("Loss", "top-3 Plackett–Luce against the win cross-entropy", ("nn:gru_pl3", "nngru"), f"{_BEST}+NNH",
+        f"{_BEST}+NNH", MODELS),
+       ("No dog embedding", "one seed, against the current network (seed 0)", ("nn:gru_nodog", "nngru"),
+        f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       (None, "its seed 1 against its seed 0", ("nn:gru_nodog_s1", "nn:gru_nodog"), f"{_BEST}+NNH",
+        f"{_BEST}+NNH", MODELS),
+       (None, "two seeds averaged, against the current network (seed 0)", ("nn:gru_nodog2s", "nngru"),
+        f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       (None, "two seeds averaged, against the current network averaged over two seeds",
+        ("nn:gru_nodog2s", "nn:gru2s"), f"{_BEST}+NNH", f"{_BEST}+NNH", MODELS),
+       ("PLW, SEG, REC refitted on later years (with the current network)", "expanding, 2015 to Y − 1",
+        "nngru", f"{_F}+PSRE+NNH", f"{_BEST}+NNH", MODELS),
+       (None, "rolling, Y − 2 and Y − 1", "nngru", f"{_F}+PSRR+NNH", f"{_BEST}+NNH", MODELS)]
+NN2_ALL = ("The final model (every catalog feature + PLW + SEG + REC, LightGBM)",
+           "no dog, two seeds, against the current network", ("nn:gru_nodog2s", "nngru"), f"{_ALL}+NNH",
+           f"{_ALL}+NNH", ("lgbm",))
+
+
+def nn2_facts():
+    """Section 11b: the network's open points: panel table, walk-forward table, direct log P(winner)."""
+    rows = NN2 + ([NN2_ALL] if path("nn:gru_nodog2s", NN2_ALL[3], "lgbm", 2019).exists() else [])
+    wfd = lambda src: REP / "nn" / ("scores_gru" if src == "nngru" else f"scores_{src[3:]}")  # noqa: E731
+    h = ('<table><tr><th>Walk-forward</th><th class="num">Conditional logit</th><th class="num">LightGBM</th></tr>')
+    for grp, lab, src, new, base, ms in rows:
+        a_s, b_s = (src, src) if isinstance(src, str) else src
+        if grp:
+            h += f'<tr><td colspan="3"><b>{grp}</b></td></tr>'
+        h += f"<tr><td>{lab}</td>"
+        for m in MODELS:
+            if m not in ms:
+                h += "<td></td>"
+                continue
+            a = [np.load(wfd(a_s) / f"wf__{new}__{m}__{y}.npy") for y in (2018, 2019)]
+            b = [np.load(wfd(b_s) / f"wf__{base}__{m}__{y}.npy") for y in (2018, 2019)]
+            h += diffcell(paired(a, b))
+        h += "</tr>"
+    dr = {t: json.loads((REP / "nn" / f"direct_{t}.json").read_text()) for t in
+          ("gru", "gru_s1", "gru2s", "gru_pl3", "gru_nodog", "gru_nodog2s", "gru_notrn")}
+    by = lambda t, y: f'{dr[t]["by_year"][str(y)]["NN"]:.4f}'  # noqa: E731
+    d = dr["gru"]
+    dt = ('<table><tr><th>Network</th><th class="num">2017</th><th class="num">2018</th><th class="num">2019</th>'
+          '<th class="num">All</th></tr>')
+    for t, lab in (("gru", "current (GRU, seed 0)"), ("gru_s1", "seed 1"), ("gru2s", "two seeds averaged"),
+                   ("gru_pl3", "top-3 Plackett–Luce loss"), ("gru_nodog", "no dog embedding"),
+                   ("gru_nodog2s", "no dog embedding, two seeds averaged")):
+        dt += (f"<tr><td>{lab}</td>" + "".join(f'<td class="num">{by(t, y)}</td>' for y in (2017, 2018, 2019)) +
+               f'<td class="num">{dr[t]["NN"]:.4f}</td></tr>')
+    dt += (f'<tr><td>no trainer embedding (2019 only)</td><td></td><td></td><td class="num">{by("gru_notrn", 2019)}'
+           f'</td><td></td></tr><tr><td>PLW</td><td></td><td></td><td></td><td class="num">{d["PLW"]:.4f}</td></tr>'
+           f'<tr><td>Betfair m060</td><td></td><td></td><td></td><td class="num">{d["Betfair m060"]:.4f}</td></tr>'
+           '</table>')
+    return {"NN2_PANEL_TABLE": later_table(rows), "NN2_WF_TABLE": h + "</table>", "NN2_DIRECT": dt}
+
+
 # the years check: the same win index fitted on other years, each over the full set + E13
 YEARS_CHK = [("2015–2016 (PLW)", "PLW"), ("2016 only", "W16"), ("2015–2016 + fold years", "WEXT"),
              ("fold years only", "WIN")]
@@ -675,7 +735,7 @@ def main():
         "LATER_TABLE": later_table(), "ENT_CHART": entropy_chart(), **later_facts(),
         "PLACE_TABLE": later_table(PLACE), "AFTER_TABLE": later_table(AFTER), "LAG_CHART": lag_chart(),
         "SECOND_TABLE": second_table(), "SECOND_CHART": second_chart(), "SECOND_WIN": later_table(SECOND),
-        **second_facts(), **nn_facts(),
+        **second_facts(), **nn_facts(), **nn2_facts(),
         **after_facts(), "YEARS_CHART": years_chart(), **place_facts(), **weight_facts(),
     }
     t = (HERE / "impact_template.html").read_text(encoding="utf-8")

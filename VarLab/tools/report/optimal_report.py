@@ -17,6 +17,7 @@ REP = ROOT / "outputs" / "reports"
 F, A = I._F, "BF+ALL+BS+BEP+BR+TF+CT"
 BEST = f"{F}+PLW+SEG+REC"
 BLUE, ORANGE = I.BLUE, I.ORANGE
+NNT = "nn:gru_nodog2s"   # the recommended network: GRU, no dog embedding, two seeds averaged (tools/nn/nodog.sh)
 
 # (label, what it is, (src, cell) new, (src, cell) base, models)
 STEPS = [
@@ -36,14 +37,15 @@ STEPS = [
      ("stack2", f"{F}+PLW"), ("stack2", F), I.MODELS),
     ("+ SEG + REC indices", "segment deviations from PLW and a learned recency index, fitted on 2015-2016",
      ("nn", BEST), ("stack2", f"{F}+PLW"), I.MODELS),
-    ("+ GRU network", "the neural feature generator's 20 head features, networks trained by date",
-     ("nngru", f"{BEST}+NNH"), ("nn", BEST), I.MODELS),
+    ("+ GRU network", "the neural feature generator's 20 head features, networks trained by date (no dog embedding, "
+     "two seeds averaged)", (NNT, f"{BEST}+NNH"), ("nn", BEST), I.MODELS),
     ("every catalog feature", "the 1,551 catalog features in place of core 80 + comments (LightGBM)",
-     ("nngru", f"{A}+PLW+SEG+REC+NNH"), ("nngru", f"{BEST}+NNH"), ("lgbm",)),
+     (NNT, f"{A}+PLW+SEG+REC+NNH"), (NNT, f"{BEST}+NNH"), ("lgbm",)),
 ]
 
 
-def wf(cell, m, d="scores_gru", ys=(2018, 2019)):
+def wf(cell, m, ys=(2018, 2019)):
+    d = "scores_" + NNT[3:] if "NNH" in cell.split("+") else "scores_gru"   # cells without the network: any tag
     return [np.load(REP / "nn" / d / f"wf__{cell}__{m}__{y}.npy") for y in ys]
 
 
@@ -89,7 +91,7 @@ def ladder_chart(rows, start):
     W, H, left, right, top, bot = 720, 300, 52, 16, 16, 92
     n = len(rows) + 1
     vals = {m: [start[m]] + [r[m]["score"] if m in r else None for r in rows] for m in I.MODELS}
-    lo, hi = 0.144, 0.170
+    lo, hi = 0.144, 0.172
     x = lambda i: left + 12 + i * (W - left - right - 24) / (n - 1)  # noqa: E731
     y = lambda v: top + (hi - v) / (hi - lo) * (H - top - bot)  # noqa: E731
     s = [f'<svg viewBox="0 0 {W} {H}" width="100%" style="max-width:{W}px;font:12px system-ui,sans-serif" '
@@ -149,17 +151,17 @@ def wf_table():
 
 def facts(rows, start, cum):
     pr = lambda r: f'{r["mu"]:+.4f}'  # noqa: E731
-    stack = {m: I.paired(I.load("nngru", f"{BEST}+NNH", m), I.load("stack2", F, m)) for m in I.MODELS}
-    tot = {m: I.paired(I.load("nngru", f"{BEST}+NNH", m), I.load("vf", "BF", m)) for m in I.MODELS}
-    lc = {m: I.paired(I.load("nngru", f"{BEST}+NNH", "lgbm"), I.load("nngru", f"{BEST}+NNH", "clogit"))
+    stack = {m: I.paired(I.load(NNT, f"{BEST}+NNH", m), I.load("stack2", F, m)) for m in I.MODELS}
+    tot = {m: I.paired(I.load(NNT, f"{BEST}+NNH", m), I.load("vf", "BF", m)) for m in I.MODELS}
+    lc = {m: I.paired(I.load(NNT, f"{BEST}+NNH", "lgbm"), I.load(NNT, f"{BEST}+NNH", "clogit"))
           for m in ("x",)}["x"]
-    final = I.score(I.load("nngru", f"{A}+PLW+SEG+REC+NNH", "lgbm"))
-    allf = I.paired(I.load("nngru", f"{A}+PLW+SEG+REC+NNH", "lgbm"), I.load("vf", "BF", "lgbm"))
-    d, dg = (json.loads((REP / "nn" / n).read_text()) for n in ("direct.json", "direct_gru.json"))
+    final = I.score(I.load(NNT, f"{A}+PLW+SEG+REC+NNH", "lgbm"))
+    allf = I.paired(I.load(NNT, f"{A}+PLW+SEG+REC+NNH", "lgbm"), I.load("vf", "BF", "lgbm"))
+    d, dg = (json.loads((REP / "nn" / n).read_text()) for n in ("direct.json", f"direct_{NNT[3:]}.json"))
     gain_bf = final - start["lgbm"]
     return {"START_L": f'{start["lgbm"]:.4f}', "START_C": f'{start["clogit"]:.4f}', "FINAL_L": f"{final:.4f}",
-            "CORE_L": f'{cum["lgbm"]:.4f}', "BESTNN_C": f'{I.score(I.load("nngru", f"{BEST}+NNH", "clogit")):.4f}',
-            "BESTNN_L": f'{I.score(I.load("nngru", f"{BEST}+NNH", "lgbm")):.4f}',
+            "CORE_L": f'{cum["lgbm"]:.4f}', "BESTNN_C": f'{I.score(I.load(NNT, f"{BEST}+NNH", "clogit")):.4f}',
+            "BESTNN_L": f'{I.score(I.load(NNT, f"{BEST}+NNH", "lgbm")):.4f}',
             "F_L": f'{I.score(I.load("stack2", F, "lgbm")):.4f}', "F_C": f'{I.score(I.load("stack2", F, "clogit")):.4f}',
             "STACK_C": pr(stack["clogit"]), "STACK_L": pr(stack["lgbm"]),
             "TOT_L": pr(allf), "TOT_L_CI": f'{allf["lo"]:+.4f} to {allf["hi"]:+.4f}',
@@ -171,7 +173,18 @@ def facts(rows, start, cum):
             "S_SR_L": pr(rows[7]["lgbm"]), "S_SR_C": pr(rows[7]["clogit"]),
             "S_NN_L": pr(rows[8]["lgbm"]), "S_NN_C": pr(rows[8]["clogit"]), "S_ALL_L": pr(rows[9]["lgbm"]),
             "S_ALL_L_CI": f'{rows[9]["lgbm"]["lo"]:+.4f} to {rows[9]["lgbm"]["hi"]:+.4f}',
-            "S_ALL_W": str(rows[9]["lgbm"]["w"])}
+            "S_ALL_W": str(rows[9]["lgbm"]["w"]), **nodog_all()}
+
+
+def nodog_all():
+    """The final model with the recommended network against the GRU network of 18 December (dog embedding, 1 seed)."""
+    c = f"{A}+PLW+SEG+REC+NNH"
+    p = I.paired(I.load(NNT, c, "lgbm"), I.load("nngru", c, "lgbm"))
+    a = [np.load(REP / "nn" / f"scores_{NNT[3:]}" / f"wf__{c}__lgbm__{y}.npy") for y in (2018, 2019)]
+    b = [np.load(REP / "nn" / "scores_gru" / f"wf__{c}__lgbm__{y}.npy") for y in (2018, 2019)]
+    w = I.paired(a, b)
+    return {"NODOG_ALL": f'{p["mu"]:+.4f} ({p["lo"]:+.4f} to {p["hi"]:+.4f}, {p["w"]} of 3 years)',
+            "NODOG_ALL_WF": f'{w["mu"]:+.4f} ({w["lo"]:+.4f} to {w["hi"]:+.4f}, {w["w"]} of 2)'}
 
 
 def main():

@@ -5,7 +5,10 @@ predicted year, saved to outputs/reports/nn/fold_<year>.npz; then the direct che
 PLW, E9 and Betfair).
   python tools/nn/train.py [--folds 2017 2018 2019] [--seed 0] [--threads 32] [--epochs 30] [--no-trainer]
   --no-trainer  every trainer id -> the shared unknown slot (the trainer-embedding ablation); files get _notrn
-  --gru         the GRU long memory (data/glags.npy, the last 64 runs) + career counts in place of the EMAs; _gru"""
+  --gru         the GRU long memory (data/glags.npy, the last 64 runs) + career counts in place of the EMAs; _gru
+  --no-dog      every dog id -> the shared unknown slot (the dog-embedding ablation); _nodog
+  --pl3         win loss = the top-3 Plackett-Luce likelihood (the win cross-entropy + 2nd and 3rd, dead-heat stages
+                skipped) in place of the win cross-entropy alone; _pl3"""
 import argparse
 import json
 import time
@@ -26,6 +29,7 @@ LN_DAYS = DA.RUNF.index("ln_days")
 NPC = 8
 MIN_ID = 3
 BATCH = 256
+WIN = "ce"         # the win loss (M.loss win=), set per run by main
 
 
 class Prep:
@@ -101,13 +105,18 @@ def batch(X, Y, rows_of_race, races, K):
         b[n] = torch.from_numpy(np.ascontiguousarray(a))
     b["mask"] = torch.from_numpy(m)
     if Y is not None:
-        for j, n in enumerate(("win", "top_half", "bot2", "lead")):
+        for j, n in enumerate(("win", "top_half", "bot2", "lead", "key")[:Y.shape[1]]):
             b[f"y_{n}"] = torch.from_numpy(np.where(m, Y[sel, j], 0.0 if n in ("win", "lead") else np.nan)
                                            .astype(np.float32))
     return b, idx
 
 
-def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None):
+def suffix(no_trainer=False, gru=False, no_dog=False, pl3=False):
+    return ("_notrn" if no_trainer else "") + ("_nodog" if no_dog else "") + ("_pl3" if pl3 else "") + \
+        ("_gru" if gru else "")
+
+
+def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None, no_dog=False, pl3=False):
     f = FOLDS[fy]
     year, date = T["year"].to_numpy(), pd.to_datetime(T["race_date"])
     tr_rows = np.isin(year, f["train"])
@@ -118,8 +127,12 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None):
     P = Prep(T, A, V, E, fit_rows, G)
     if no_trainer:
         P.maps["trainer_id"] = {}
+    if no_dog:
+        P.maps["runner_id"] = {}
+    if pl3:      # the finishing key as a 5th outcome, only where the race's win shares are known
+        Y = np.column_stack([Y, np.where(np.isfinite(Y[:, 0]), T["key"].to_numpy(np.float32), np.nan)])
     X = P.rows(T, A, V, E, G)
-    sfx = ("_notrn" if no_trainer else "") + ("_gru" if G is not None else "")
+    sfx = suffix(no_trainer, G is not None, no_dog, pl3)
     race = T["race_id"].to_numpy()
     st, sz, r, k = pad_races(race)
     K = int(sz.max())
@@ -145,7 +158,7 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None):
         for i in range(0, len(perm), BATCH):
             b, _ = batch(X, Y, rows_of_race, perm[i:i + BATCH], K)
             opt.zero_grad()
-            ls = M.loss(net(b), b)
+            ls = M.loss(net(b), b, win=WIN)
             ls.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
@@ -182,7 +195,7 @@ def evaluate(net, X, Y, rows_of_race, races, K):
     for i in range(0, len(races), 1024):
         b, _ = batch(X, Y, rows_of_race, races[i:i + 1024], K)
         out = net(b)
-        tot += M.loss(out, b).item() * len(races[i:i + 1024])
+        tot += M.loss(out, b, win=WIN).item() * len(races[i:i + 1024])
         lp = torch.log_softmax(out["win"].masked_fill(~b["mask"], float("-inf")), 1)
         y = b["y_win"]
         ok = y.sum(1) > 0
@@ -218,7 +231,11 @@ def main():
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--no-trainer", action="store_true")
     ap.add_argument("--gru", action="store_true")
+    ap.add_argument("--no-dog", action="store_true")
+    ap.add_argument("--pl3", action="store_true")
     a = ap.parse_args()
+    global WIN
+    WIN = "pl3" if a.pl3 else "ce"
     torch.set_num_threads(a.threads)
     d = OUTD / "data"
     T = pd.read_parquet(d / "targets.parquet")
@@ -228,8 +245,10 @@ def main():
     res = json.loads(res_p.read_text()) if res_p.exists() else {}
     for fy in a.folds:
         log = lambda s: print(s, flush=True)  # noqa: E731
-        key = f"{fy}_seed{a.seed}{'_notrn' if a.no_trainer else ''}{'_gru' if a.gru else ''}"
-        res[key] = run_fold(fy, T, A, V, E, Y, a.seed, a.epochs, log, a.no_trainer, G)
+        key = f"{fy}_seed{a.seed}{suffix(a.no_trainer, a.gru, a.no_dog, a.pl3)}"
+        r = run_fold(fy, T, A, V, E, Y, a.seed, a.epochs, log, a.no_trainer, G, a.no_dog, a.pl3)
+        res = json.loads(res_p.read_text()) if res_p.exists() else {}      # re-read: parallel runs share the file
+        res[key] = r
         res_p.write_text(json.dumps(res, indent=1, default=float))
 
 

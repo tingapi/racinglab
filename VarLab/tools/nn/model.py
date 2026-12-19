@@ -81,9 +81,29 @@ class Net(nn.Module):
         return {"win": o[..., 0], "lead": o[..., 1], "top_half": o[..., 2], "bot2": o[..., 3], "vec": v}
 
 
-def loss(out, b, w_aux=0.3):
+def pl_stages(logits, mask, key, stages=(2, 3)):
+    """Mean over races of the Plackett-Luce terms for places 2..: at stage s, -log softmax of the unique runner placed
+    s among the runners not placed before s (non-finishers stay in the pool). A stage is skipped in a race where place
+    s is not held by exactly one runner (dead heats) or the race has no result (key NaN)."""
+    tot = logits.new_zeros(())
+    for s in stages:
+        hit = mask & (key == s)
+        ok = (hit.sum(1) == 1) & torch.isfinite(torch.where(mask, key, torch.zeros_like(key))).all(1)
+        if not ok.any():
+            continue
+        pool = mask & ~(key < s)
+        lp = torch.log_softmax(logits.masked_fill(~pool, float("-inf")), 1)
+        tot = tot - lp[ok].masked_fill(~hit[ok], 0.0).sum(1).mean()
+    return tot
+
+
+def loss(out, b, w_aux=0.3, win="ce"):
+    """win: "ce" = cross-entropy of the race softmax against the win shares; "pl3" = that plus the Plackett-Luce
+    terms for 2nd and 3rd (b["y_key"], the finishing key)."""
     m = b["mask"]
     total = 0.0
+    if win == "pl3":
+        total = total + pl_stages(out["win"], m, b["y_key"])
     for name, w in (("win", 1.0), ("lead", w_aux)):
         y = b[f"y_{name}"]                                   # (R, K), NaN where unknown
         ok = torch.isfinite(y).all(1) & (torch.nan_to_num(y).sum(1) > 0)
@@ -111,4 +131,5 @@ def toy_batch(R, K, L=8, F=48, E=80, seed=0, GL=0, GF=26):
             "trk": torch.zeros(R, K, dtype=torch.long), "trap": torch.arange(K).repeat(R, 1) + 1,
             "card": torch.zeros(R, K, 3), "mask": torch.ones(R, K, dtype=torch.bool), "y_win": yw,
             "y_lead": yw.clone(), "y_top_half": (s > 0).float(), "y_bot2": (s < -1).float(),
+            "y_key": (1 + torch.argsort(torch.argsort(-s, 1), 1)).float(),
             **({"glong": torch.randn(R, K, GL, GF, generator=g), "cnt": torch.randn(R, K, 8, generator=g)} if GL else {})}

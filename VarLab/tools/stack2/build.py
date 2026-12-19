@@ -108,6 +108,52 @@ def race_ll(eta, y, race):
     return float(((np.add.reduceat(y * eta, st)) - np.add.reduceat(y, st) * lse).mean())
 
 
+def seg_index(X, std, race, year, key, band, mu9, w, fitm, ridge_fit, ridge_score, log=print):
+    """SEG: per segment (distance band; standard distances split into weak / middle / strong fields by the declared
+    field's mean E9 rating, tercile cuts from the fit rows) a k = 1 conditional logit on X (standardised by std) with
+    w as a fixed offset, ridge-shrunk toward it: the ridge chosen by fitting on the fit rows of years ridge_fit and
+    scoring on those of ridge_score; refitted on every fit row (zero if no ridge gains). Returns (eta, info)."""
+    fld = pd.Series(mu9).groupby(race).transform("mean").to_numpy()
+    fm_std = fitm & (band == "standard")
+    cuts = np.nanquantile(pd.Series(fld[fm_std]).groupby(race[fm_std]).first().to_numpy(), [1 / 3, 2 / 3])
+    tier = np.where(np.isnan(fld), 1, np.searchsorted(cuts, fld))
+    seg = np.where(band == "standard", np.array(["std_weak", "std_mid", "std_strong"])[tier], band)
+    y_all = np.zeros(len(race))
+    y_all[fitm], _, _ = PL.shares(race[fitm], key[fitm])
+    seg_eta = w.copy()
+    info = {"cuts_field_mu9": cuts.tolist(), "segments": {}}
+    for sg in np.unique(seg):
+        m = fitm & (seg == sg)
+        Zs = std(np.asarray(X[m], np.float64))
+        r_s = race[m]
+        nr = len(np.unique(r_s))
+        a15, a16 = np.isin(year[m], ridge_fit), np.isin(year[m], ridge_score)
+        sc = {}
+        for lam in RIDGES:
+            bb = fit_offset(Zs[a15], w[m][a15], y_all[m][a15], r_s[a15], lam)
+            sc[lam] = race_ll(w[m][a16] + Zs[a16] @ bb, y_all[m][a16], r_s[a16]) - race_ll(
+                w[m][a16], y_all[m][a16], r_s[a16])
+        lam = max(sc, key=sc.get)
+        bb = fit_offset(Zs, w[m], y_all[m], r_s, lam) if sc[lam] > 0 else np.zeros(Zs.shape[1])
+        a = seg == sg
+        for lo in range(0, int(a.sum()), 200_000):          # every entry of the segment, in chunks
+            ix = np.flatnonzero(a)[lo:lo + 200_000]
+            seg_eta[ix] = w[ix] + std(np.asarray(X[ix], np.float64)) @ bb
+        info["segments"][str(sg)] = {"fit_races": nr, "ridge": lam, "gain_by_ridge": {
+            str(k): v for k, v in sc.items()}, "used": bool(sc[lam] > 0)}
+        log(f"  segment {sg:10s} {nr:7,} fit races, ridge {lam:g}, gain over PLW {sc[lam]:+.5f} per race")
+    return seg_eta, info
+
+
+def rec_index(A, race, key, fitm):
+    """REC: a k = 1 conditional logit on the lag matrix alone, standardised on the fit rows. Returns (eta, b, info)."""
+    l_mu, l_sd = np.nanmean(A[fitm], 0), np.nanstd(A[fitm], 0)
+    lstd = BD.standardiser(l_mu, np.where(l_sd > 0, l_sd, 1.0))
+    yw, _, _ = PL.shares(race[fitm], key[fitm])
+    b_rec, info = PL.fit(lstd(A[fitm]), yw, race[fitm], 1, maxiter=BD.MAXITER)
+    return lstd(A) @ b_rec, b_rec, info
+
+
 def main():
     OUTD.mkdir(parents=True, exist_ok=True)
     (OUTD / "scores").mkdir(exist_ok=True)
@@ -144,48 +190,14 @@ def main():
                           GROUP BY 1""").df()
     b = kk.merge(band, on="race_id", how="left")["b"].fillna("standard").to_numpy()
     mu9 = np.asarray(X[:, cols.index("bys__mu")], np.float64)
-    fld = pd.Series(mu9).groupby(race).transform("mean").to_numpy()
-    fm_std = fitm & (b == "standard")
-    cuts = np.nanquantile(pd.Series(fld[fm_std]).groupby(race[fm_std]).first().to_numpy(), [1 / 3, 2 / 3])
-    tier = np.where(np.isnan(fld), 1, np.searchsorted(cuts, fld))
-    seg = np.where(b == "standard", np.array(["std_weak", "std_mid", "std_strong"])[tier], b)
-    y_all = np.zeros(len(race))
-    yw, _, _ = PL.shares(race[fitm], K["key"][fitm])
-    y_all[fitm] = yw
-    seg_eta = w.copy()
-    res["seg"] = {"cuts_field_mu9": cuts.tolist(), "segments": {}}
-    for sg in np.unique(seg):
-        m = fitm & (seg == sg)
-        Zs = std(np.asarray(X[m], np.float64))
-        r_s = race[m]
-        nr = len(np.unique(r_s))
-        # ridge: fit on 2015, score 2016
-        a15, a16 = year[m] == 2015, year[m] == 2016
-        sc = {}
-        for lam in RIDGES:
-            bb = fit_offset(Zs[a15], w[m][a15], y_all[m][a15], r_s[a15], lam)
-            sc[lam] = race_ll(w[m][a16] + Zs[a16] @ bb, y_all[m][a16], r_s[a16]) - race_ll(
-                w[m][a16], y_all[m][a16], r_s[a16])
-        lam = max(sc, key=sc.get)
-        bb = fit_offset(Zs, w[m], y_all[m], r_s, lam) if sc[lam] > 0 else np.zeros(Zs.shape[1])
-        a = seg == sg
-        for lo in range(0, int(a.sum()), 200_000):          # every entry of the segment, in chunks
-            ix = np.flatnonzero(a)[lo:lo + 200_000]
-            seg_eta[ix] = w[ix] + std(np.asarray(X[ix], np.float64)) @ bb
-        res["seg"]["segments"][str(sg)] = {"fit_races": nr, "ridge": lam, "gain_2016_by_ridge": {
-            str(k): v for k, v in sc.items()}, "used": bool(sc[lam] > 0)}
-        print(f"  segment {sg:10s} {nr:7,} fit races, ridge {lam:g}, 2016 gain over PLW {sc[lam]:+.5f} per race "
-              f"({time.time() - t0:.0f} s)", flush=True)
+    seg_eta, res["seg"] = seg_index(X, std, race, year, K["key"], b, mu9, w, fitm, (2015,), (2016,),
+                                    lambda q: print(f"{q} ({time.time() - t0:.0f} s)", flush=True))
     out.update({"seg__eta": seg_eta, "seg__p": PL.predict(seg_eta, race, 1), "seg__dev": seg_eta - w})
 
     # ---- REC: learned recency index
     A, lcols = lags(con, K)
     print(f"lags {A.shape} ({time.time() - t0:.0f} s)", flush=True)
-    l_mu, l_sd = np.nanmean(A[fitm], 0), np.nanstd(A[fitm], 0)
-    lstd = BD.standardiser(l_mu, np.where(l_sd > 0, l_sd, 1.0))
-    Zl = lstd(A[fitm])
-    b_rec, info = PL.fit(Zl, yw, race[fitm], 1, maxiter=BD.MAXITER)
-    rec = lstd(A) @ b_rec
+    rec, b_rec, info = rec_index(A, race, K["key"], fitm)
     out.update({"rec__eta": rec, "rec__p": PL.predict(rec, race, 1)})
     res["rec"] = {**info, "coef": dict(zip(lcols, np.round(b_rec, 4).tolist()))}
     print("  REC weights per s.d. by lag (spn, esp, nfp, won): " + "; ".join(

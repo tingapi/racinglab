@@ -49,7 +49,7 @@ final test.</p>
 <li><b>PLW</b>: a conditional logit on 374 form inputs</li>
 <li><b>SEG</b>: PLW's deviations by distance band × field strength</li>
 <li><b>REC</b>: a learned weighting of the last 10 runs</li>
-<li><b>GRU network</b>: raw runs to P(win), P(lead), P(top half), P(bottom two); 20 within-race features</li>
+<li><b>GRU network</b>: raw runs to P(win), P(lead), P(top half), P(bottom two); no dog embedding; two seeds averaged; 20 within-race features</li>
 </ul>
 </div>
 <div class="arrow">→</div>
@@ -99,9 +99,10 @@ for the final learner.</p>
 
 <h3>Step 9: the GRU network finds what the hand-built features miss</h3>
 <p>The network learns from raw runs alone: a transformer over the last 8 runs, a GRU that reads the last 64 runs in
-order, dog, trainer and track embeddings, then attention across the runners in the race. On its own it scores
-{{D_GRU}} log P(winner) per race, close to PLW ({{D_PLW}}) and well above E9 ({{D_E9}}); with Betfair alone it about
-matches the whole hand-built set. On top of everything above it adds <b>{{S_NN_L}}</b> in LightGBM and
+order, trainer and track embeddings (no per-dog embedding: it memorised dogs, section 6), then attention across
+the runners in the race; two networks from different seeds are averaged. On its own it scores
+{{D_GRU}} log P(winner) per race, better than PLW ({{D_PLW}}) and well above E9 ({{D_E9}}); Betfair is
+{{D_BF}}. On top of everything above it adds <b>{{S_NN_L}}</b> in LightGBM and
 <b>{{S_NN_C}}</b> in the conditional logit, in every year: after the core set itself (step 1), the largest single step. Its features are
 the four heads' probabilities, their logs, z-scores, ranks and gaps to the race's best dog: 20 columns that mean the
 same in every training fold.</p>
@@ -130,7 +131,8 @@ level-1 indices are the same in both (they never see the test year).</p>
 <tr><td>Ratings and features (E9–E13, the catalog)</td><td>each race's earlier days only (as-at by construction)
 </td><td>everything</td><td>VarLab's store (src), as now</td></tr>
 <tr><td>PLW, SEG, REC</td><td>2015–2016, frozen</td><td>the final learner, 2017 on</td><td rowspan="2">ModelLab's stacking
-step: refitted on a rolling window before each training window; VarLab publishes their inputs (open question 8)</td>
+step; VarLab publishes their inputs (open question 8). Refitting the indices on later years gained nothing (section 6),
+so they need refitting only as new years arrive for live use</td>
 </tr>
 <tr><td>GRU network</td><td>2015 to Y − 1, for year Y (walk-forward by date)</td><td>the final learner, year Y</td>
 </tr>
@@ -139,19 +141,32 @@ step: refitted on a rolling window before each training window; VarLab publishes
 <div class="note">Cross-fitting the indices inside the final model's training years (fit on four folds, predict the
 fifth) was tested: against PLW fitted on earlier years it lost 0.0015 per race in the conditional logit and
 0.0012 in LightGBM (appendix A). All the stacked pieces together (steps 7–9) add {{STACK_C}} in the conditional logit and {{STACK_L}}
-in LightGBM over the measured features of step 6. Rolling indices also match live use, where today's index comes from a model
-fitted on the past. For live use the network and the indices are refitted as new years arrive; frozen 2015–2016
+in LightGBM over the measured features of step 6. Indices fitted on earlier years also match live use, where today's index comes from a
+model fitted on the past. For live use the network and the indices are refitted as new years arrive; frozen 2015–2016
 weights would age.</div>
 
 <h2>6. Open points before ModelLab builds it</h2>
 <ul class="tight">
 <li><b>Age</b> (E19) adds +0.0005 in the conditional logit but not clearly in LightGBM; a refinement (age against the
 peak, × days since the last run, × distance) is pending (open question 7). Not in the recommendation yet.</li>
-<li><b>The network</b>: one seed per fold (a second seed moved scores by 0.0003 or less); a top-3 Plackett–Luce loss
-and dog / trainer embedding ablations are not yet run. The trainer embedding uses the race-day trainer for about 90%
-of entries before June 2019 (thedogs.co.uk, S6); the rest carry the trainer as at May 2019.</li>
-<li><b>Refits</b>: PLW, SEG and REC were fitted once, on 2015–2016. ModelLab should refit them on a rolling window
-and confirm the gain holds when they are fresher.</li>
+<li><b>Network seeds</b>: one network per fold is noisy. A second seed moved the final model by up to 0.0017 per
+year: seed 1 minus seed 0 on top of the best set is −0.0010 in the conditional logit and −0.0009 in LightGBM on the
+panel (0/3 years). So a one-seed network's gain carries about ±0.001 of seed noise. Averaging the two seeds' probabilities
+adds +0.0005 in the conditional logit (3/3) and +0.0001 in LightGBM; the network's own log P(winner) improves by
+0.005–0.010 per year. Build the network from at least two seeds, averaged.</li>
+<li><b>Dog embedding (resolved): dropped, two seeds averaged</b>. Without the per-dog vector the network still reads each
+dog's runs through the GRU; the vector seems to memorise dogs rather than generalise. On top of the best set, the
+no-dog network averaged over two seeds beats the current network (one seed) by +0.0025 in the conditional logit and
++0.0018 in LightGBM on the panel (3/3 years), and by +0.0029 / +0.0024 walk-forward (2/2); against the current network
+also averaged over two seeds, +0.0020 / +0.0017 (3/3); in the final model (every catalog feature,
+LightGBM) {{NODOG_ALL}} on the panel and {{NODOG_ALL_WF}} walk-forward. Its own log P(winner) is −1.6457 / −1.6393 / −1.6394 for
+2017–2019, against −1.6563 / −1.6507 / −1.6540. It is also steadier: its two seeds differ by 0.0004–0.0006. It trains
+longer before stopping (up to 14 epochs against 8). Both seeds pass the live as-at check. It is the
+network in the recommendation and the ladder above. Without a dog embedding the network also depends less on retraining
+as new dogs arrive.</li>
+<li><b>Trainer embedding</b>: dropping it changed the 2019 log P(winner) by +0.0001, within seed noise. The trainer
+caveat (about 10% of pre-June-2019 entries carry the trainer as at May 2019, S6) does not matter, and the embedding
+could go.</li>
 <li><b>The final test</b>: 2020 onward has never been scored. ModelLab's first build should fix the recipe above,
 then score it once on 2020+.</li>
 </ul>
@@ -184,6 +199,13 @@ learners)</td><td>the GRU reads the career in order and learns its own forgettin
 <tr><td>The network's 8 dog-vector components (PCA)</td><td>fitted per fold, their signs flip between folds (the first
 is ±0.93 correlated with the win score); with them the conditional logit lost 0.015 in walk-forward</td><td>not
 comparable across folds; the 20 head features are</td></tr>
+<tr><td>A top-3 Plackett–Luce loss for the network (2nd and 3rd as softmax stages after the winner)</td><td>+0.0004
+LightGBM walk-forward / +0.0002 panel, intervals span zero; the network's own log P(winner) 0.007–0.011 worse; log
+P(2nd | winner) +0.023 better</td><td>no win gain; the stage-2 model (E17b) covers placings</td></tr>
+<tr><td>PLW, SEG and REC refitted on later years: expanding (2015 to Y − 1) or rolling (Y − 2, Y − 1)</td><td>alone
+they predict better (SEG 2019 −1.6462 against −1.6489), but in the final model on the panel +0.0001 / −0.0007
+LightGBM, with the network −0.0003 / −0.0006 (0/3); walk-forward −0.0002 to −0.0008</td><td>the final learner already
+corrects an older index; fitted once on 2015–2016 is enough</td></tr>
 <tr><td>Earlier figure and rating variants (log-scale figure, pooled noise, inflated noise for trouble, informed
 priors for new dogs, scaled beaten times, heavy-tailed E9, E13 trap / trainer / track changes)</td><td>no gain or
 worse (impact report, section 12)</td><td>simpler versions kept</td></tr>

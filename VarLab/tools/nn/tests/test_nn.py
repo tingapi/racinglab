@@ -128,3 +128,54 @@ def test_glags_earlier_days_only_oldest_first():
     assert G[1, 3, DA.GRUF.index("same_dst")] == 1 and np.isnan(G[1, 1, DA.GRUF.index("ln_gap")])
     assert np.isclose(G[1, 3, DA.GRUF.index("ln_gap")], np.log1p(5))
     assert G[2, :, pr].sum() == 0                                                      # a new dog
+
+
+def test_pl_stages_by_hand_and_dead_heats():
+    torch = pytest.importorskip("torch")
+    import model as M
+    lg = torch.tensor([[2.0, 1.0, 0.0, -1.0, 5.0]])
+    mask = torch.tensor([[True, True, True, True, False]])           # the last slot is padding
+    key = torch.tensor([[1.0, 2.0, 3.0, 999.0, 0.0]])
+    e = np.exp([2.0, 1.0, 0.0, -1.0])
+    want = -(np.log(e[1] / e[1:].sum()) + np.log(e[2] / e[2:].sum()))  # 2nd among {2,3,nf}, 3rd among {3,nf}
+    assert np.isclose(M.pl_stages(lg, mask, key).item(), want, atol=1e-6)
+    # dead heat for 2nd: stage 2 skipped; no unique 3rd (the next place is 4): stage 3 skipped as well
+    key2 = torch.tensor([[1.0, 2.0, 2.0, 4.0, 0.0]])
+    assert M.pl_stages(lg, mask, key2).item() == 0.0
+    # a race without a result (key NaN) contributes nothing
+    key3 = torch.full((1, 5), float("nan"))
+    assert M.pl_stages(lg, mask, key3).item() == 0.0
+
+
+def test_pl3_step_lowers_loss():
+    torch = pytest.importorskip("torch")
+    import model as M
+    torch.manual_seed(0)
+    b = M.toy_batch(16, 6, GL=12, GF=26)
+    net = M.Net(n_dog=10, n_trn=10, n_trk=10, long="gru", n_glong=26)
+    opt = torch.optim.AdamW(net.parameters(), lr=1e-2)
+    net.eval()
+    with torch.no_grad():
+        out = net(b)
+        assert M.loss(out, b, win="pl3").item() > M.loss(out, b).item()   # the extra stages add to the loss
+    net.train()
+    l0 = M.loss(net(b), b, win="pl3").item()
+    for _ in range(20):
+        opt.zero_grad()
+        M.loss(net(b), b, win="pl3").backward()
+        opt.step()
+    assert M.loss(net(b), b, win="pl3").item() < l0
+
+
+def test_refit_windows_strictly_earlier():
+    import importlib.util
+    root = HERE.parents[2]
+    sp = importlib.util.spec_from_file_location("refit_build", root / "tools" / "refit" / "build.py")
+    RB = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(RB)
+    for sc in ("E", "R"):
+        assert RB.windows_before(sc)
+        for y, w in RB.SCHEMES[sc].items():
+            assert max(w) == y - 1
+    assert RB.SCHEMES["E"][2019] == (2015, 2016, 2017, 2018) and RB.SCHEMES["R"][2019] == (2017, 2018)
+    assert RB.SCHEMES["E"][2017] == RB.SCHEMES["R"][2017] == (2015, 2016)

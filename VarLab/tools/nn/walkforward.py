@@ -26,7 +26,9 @@ NN = json.loads((OUTD / "ecols.json").read_text()) if (OUTD / "ecols.json").exis
 CP.BSETS.update({"NN": [c for c in NN if c.startswith("nn__")],
                  "NNH": [c for c in NN if c.startswith("nn__") and "_pc" not in c],   # heads only (no fold PCs)
                  "SEG": ["seg__eta", "seg__p", "seg__dev"],
-                 "REC": ["rec__eta", "rec__p"]})
+                 "REC": ["rec__eta", "rec__p"],
+                 **{f"PSR{k}": [f"plw{k}__eta", f"plw{k}__p", f"seg{k}__eta", f"seg{k}__p", f"seg{k}__dev",
+                                f"rec{k}__eta", f"rec{k}__p"] for k in "ER"}})   # tools/refit (expanding, rolling)
 F = "BF+CORE+CMT+BS+BEP+BR+TF+CT"
 BEST = f"{F}+PLW+SEG+REC"
 CELLS = [(c, m) for m in ("clogit", "lgbm") for c in (F, BEST, f"{BEST}+NN", f"{F}+NN", "BF+NN")]
@@ -34,6 +36,7 @@ CELLS = [(c, m) for m in ("clogit", "lgbm") for c in (F, BEST, f"{BEST}+NN", f"{
 # correlated with the win z-score, its sign flipping by fold); a model trained on one fold's rows misreads another's
 _A = "BF+ALL+BS+BEP+BR+TF+CT"   # every catalog feature + E9-E13 (LightGBM only, as tools/place)
 CELLS_A = [(c, "lgbm") for c in (_A, f"{_A}+PLW+SEG+REC", f"{_A}+PLW+SEG+REC+NNH")]
+CELLS_R = [(c, m) for m in ("clogit", "lgbm") for c in (f"{F}+PSRE", f"{F}+PSRR", f"{F}+PSRE+NNH", f"{F}+PSRR+NNH")]
 CELLS_H = [(c, m) for m in ("clogit", "lgbm") for c in (f"{BEST}+NNH", f"{F}+NNH", "BF+NNH")]
 C = CP.C
 
@@ -81,10 +84,13 @@ def main():
     ap.add_argument("--years", nargs="*", type=int)
     ap.add_argument("--heads", action="store_true", help="the heads-only cells (NNH) instead")
     ap.add_argument("--all", action="store_true", help="the every-catalog-feature cells (LightGBM; ~4.4 GB a fit)")
+    ap.add_argument("--refit", action="store_true", help="tools/refit's fresher PLW / SEG / REC cells")
+    ap.add_argument("--cells", nargs="*", help="explicit cells as set|model (overrides the lists)")
     a = ap.parse_args()
     tag, years, fn = ("panel", CP.YEARS, run_panel) if a.panel else ("wf", (2018, 2019), run_wf)
     years = a.years or years
-    cells = CELLS_A if a.all else CELLS_H if a.heads else [(c, m) for c, m in CELLS if not a.nn_only or "NN" in c.split("+")]
+    cells = [tuple(c.split("|")) for c in a.cells] if a.cells else CELLS_R if a.refit else CELLS_A if a.all else \
+        CELLS_H if a.heads else [(c, m) for c, m in CELLS if not a.nn_only or "NN" in c.split("+")]
     out = OUTD / f"results_{tag}.json"
     res = json.loads(out.read_text()) if out.exists() else {}
     J = [(c, m, y, a.threads) for c, m in cells for y in years if f"{c}|{m}|{y}" not in res]

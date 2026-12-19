@@ -1,7 +1,9 @@
 """Live as-at check of the neural features (tools/nn, varlab.asat.check): each race's head probabilities and dog
 vector from all data and from only earlier days plus the blanked race card must agree, with the fold checkpoint of
 the race's year fixed; and the probabilities must equal cmp.nn.
-Usage: python tools/nn/asat_live.py [--gru] [race_id ...]   (--gru: the GRU variant's checkpoints and cmp.nn_gru)"""
+Usage: python tools/nn/asat_live.py [--gru] [--suffix S --seed N --table T] [race_id ...]
+  --gru: the GRU variant's checkpoints and cmp.nn_gru; --suffix / --seed / --table: another variant's checkpoints
+  (fold_{year}_seed{N}{S}.pt) and its cmp table, e.g. --suffix _nodog_gru --seed 1 --table nn_gru_nodog_s1"""
 import sys
 import time
 from pathlib import Path
@@ -20,11 +22,20 @@ import train as TR  # noqa: E402
 from varlab import asat, config  # noqa: E402
 
 
-GRU = "--gru" in sys.argv
+def _opt(name, default):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+
+SUFFIX = _opt("--suffix", None)
+GRU = "--gru" in sys.argv or (SUFFIX or "").endswith("_gru")
+SUFFIX = SUFFIX if SUFFIX is not None else ("_gru" if GRU else "")
+SEED = int(_opt("--seed", 0))
+TABLE = _opt("--table", "nn_gru" if GRU else "nn")
+_VALUED = {"--suffix", "--seed", "--table"}
 
 
 def load_fold(fy, seed=0):
-    ck = torch.load(TR.OUTD / f"fold_{fy}_seed{seed}{'_gru' if GRU else ''}.pt", weights_only=False)
+    ck = torch.load(TR.OUTD / f"fold_{fy}_seed{seed}{SUFFIX}.pt", weights_only=False)
     P = TR.Prep.__new__(TR.Prep)
     P.__dict__.update(ck["prep"])
     net = M.Net(len(P.maps["runner_id"]), len(P.maps["trainer_id"]), len(P.maps["venue_id"]),
@@ -39,7 +50,8 @@ def main():
     torch.set_num_threads(8)
     con = duckdb.connect(str(DA.DB), read_only=True)
     con.execute(f"ATTACH '{config.SRC_DB.as_posix()}' AS src (READ_ONLY)")
-    races = [int(x) for x in sys.argv[1:] if x != "--gru"] or [450338, 597291]
+    args = [x for i, x in enumerate(sys.argv[1:], 1) if x != "--gru" and x not in _VALUED and sys.argv[i - 1] not in _VALUED]
+    races = [int(x) for x in args] or [450338, 597291]
     folds = {}
 
     def fn(con, inp, race_ids):
@@ -50,7 +62,7 @@ def main():
         out = []
         for fy in sorted(set(T["year"])):
             if fy not in folds:
-                folds[fy] = load_fold(fy)
+                folds[fy] = load_fold(fy, SEED)
             net, P, K = folds[fy]
             m = (T["year"] == fy).to_numpy()
             Tm = T[m].reset_index(drop=True)
@@ -68,7 +80,7 @@ def main():
     print(f"NN races {races}: {'CLEAN' if not bad else f'{len(bad)} MISMATCH'} ({time.time() - t0:.0f} s)")
     rows = fn(con, asat.full_inputs(con, "canon.event", "meas.feat"), races)
     tab = {(r[0], r[1]): r[2:] for r in con.execute(
-        "SELECT race_id, runner_id, nn__win_p, nn__top_half_p, nn__bot2_p, nn__lead_p FROM cmp.nn" + ("_gru" if GRU else "") +
+        "SELECT race_id, runner_id, nn__win_p, nn__top_half_p, nn__bot2_p, nn__lead_p FROM cmp." + TABLE +
         " WHERE race_id IN "
         f"({', '.join(map(str, races))})").fetchall()}
     dif = max(abs(a - b) for r in rows for a, b in zip(r[2:6], tab[(r[0], r[1])]))
