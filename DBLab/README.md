@@ -14,7 +14,7 @@ The store is a DuckDB file at `data/gbgb.duckdb`, which can be queried with SQL 
 | `raw` | The JSON exactly as written, all values as text. One row set per file revision. Older revisions are kept (`raw.source_file.is_current = false`). `raw.revision_log` lists field-level changes when a file changes. | `load-raw` only |
 | `ref` | Hand-curated mappings, loaded from `ref/*.csv`: `track`, `track_alias`, `alias_decision`, `track_geometry`, `track_distance`, `track_hare`. | You, by editing the CSVs |
 | `res` | `res.entity` is the permanent ID registry for names without a GBGB id (trainers, owner groups, owner people, sires and dams). IDs are never reused or renumbered. | `build-core` (adds new names) |
-| `core` | Cleaned and typed tables: `meeting`, `race`, `run`, `dog`, `dog_name_history`, `trainer`, `owner_group`, `owner_person`, `owner_group_member`, `parent_dog`. Also `parse_issue`, `qa_result`, `meeting_source`, `build_log`. | `build-core` (rebuildable at any time) |
+| `core` | Cleaned and typed tables: `meeting`, `race`, `run`, `dog`, `dog_name_history`, `trainer`, `owner_group`, `owner_person`, `owner_group_member`, `parent_dog`. Also `parse_issue`, `qa_result`, `qa_known`, `meeting_source`, `build_log`. | `build-core` (rebuildable at any time) |
 
 A modelling layer (grade groups, distance bands, comment indicators, crosses) comes later. It goes in its own schema and is built from `core`.
 
@@ -27,6 +27,7 @@ All commands run from this folder.
 .venv\Scripts\python -m gbgb.cli build-core --mode full   # rebuild core from scratch (about 10 minutes)
 .venv\Scripts\python -m gbgb.cli build-core               # incremental: only meetings from new or changed files
 .venv\Scripts\python -m gbgb.cli qa                       # quality checks -> core.qa_result
+.venv\Scripts\python -m gbgb.cli qa --legacy              # list known QA items (the log shows new items only)
 .venv\Scripts\python -m gbgb.cli update --fetch-days 7   # fetch the last 7 days from the GBGB API, then load + build + checks + qa (daily use; --mode lite is the default)
 .venv\Scripts\python -m gbgb.cli update --mode all       # occasional: full build and all candidate lists; then verify automatic decisions in review-ui
 .venv\Scripts\python -m gbgb.cli fetch --days 7 [--end YYYY-MM-DD] [--dry-run]   # fetch only: writes JSON to the fetch folder
@@ -46,6 +47,7 @@ Use `--db path` before the command to work on another database file, e.g. a test
   - `dog_name_raw`, exactly as in the JSON;
   - `dog_name_clean`, trimmed with single spaces;
   - `dog_name_key`, upper case letters and digits only, for matching other sources.
+- **QA** (`qa`, and the last step of `update`) lists each check's problem items. For most WARN checks the log shows only items not seen by an earlier run, plus one line per check for the known ones. Known items are kept in `core.qa_known`, and `qa --legacy` lists them. FAIL checks and review queues always show every item. An item that disappears is reported as resolved.
 - **Tracks** are mapped through `ref/track_alias.csv`. Renames of the same venue share a `track_id`, and Perry Barr and Dunstall Park are separate tracks. A track name not in the CSV is reported as a FAIL by QA. See also `gbgb_track_mapping.sql`.
 - **Track geometry** (lap length, bends, run to the first bend, hare) is curated by hand from published pages into `ref/track_geometry.csv`, `ref/track_distance.csv` and `ref/track_hare.csv`, with a source URL, retrieval date and confidence per row and validity dates (DATA_NOTES G1–G3). A bad row fails the build. Published as `model.track_geometry`, `model.track_distance` and `model.track_hare`.
 - **Trainers, owners, sires and dams** are merged automatically only when their names are identical after removing case, spaces and punctuation. Similar names are never merged automatically:

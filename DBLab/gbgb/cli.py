@@ -36,7 +36,8 @@ def main(argv=None):
     bc = sub.add_parser("build-core", help="build the core layer from current raw data")
     bc.add_argument("--mode", choices=["full", "incremental"], default="incremental")
 
-    sub.add_parser("qa", help="run quality checks on the core layer")
+    qp = sub.add_parser("qa", help="run quality checks on the core layer")
+    qp.add_argument("--legacy", action="store_true", help="list the known (legacy) QA items instead; changes nothing")
     rc = sub.add_parser("resolve-candidates", help="write review/candidates_*.csv of similar names with evidence")
     rc.add_argument("--kinds", default="trainer,parent,owner_group")
     cn = sub.add_parser("check-new-names", help="compare names created since a time with existing names")
@@ -89,7 +90,7 @@ def main(argv=None):
         elif a.cmd == "build-core":
             build_core.build(mode=a.mode, con=con)
         elif a.cmd == "qa":
-            qa.run(con=con)
+            qa.legacy(con=con) if a.legacy else qa.run(con=con)
         elif a.cmd == "check-new-names":
             since = dt.datetime.fromisoformat(a.since) if a.since else dt.datetime.now() - dt.timedelta(days=1)
             resolve.check_new_names(con, since=since)

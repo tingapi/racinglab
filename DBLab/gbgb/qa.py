@@ -1,6 +1,8 @@
 """Quality gates run after each build. Results go to core.qa_result and are printed.
 
-status: PASS / WARN (explainable, review) / FAIL (should not happen; investigate before use)
+status: PASS / WARN (explainable, review) / FAIL (should not happen; investigate before use) /
+KNOWN (only items reported by an earlier run). Known items are in core.qa_known; list them with
+`gbgb qa --legacy`.
 """
 import datetime as dt
 import json
@@ -38,131 +40,114 @@ def load_date_pages(con, log=print):
     log(f"DatePages winners loaded: {len(rows):,}")
 
 
-_DUP_POS = """SELECT {what} FROM (SELECT race_id, position FROM core.run WHERE position IS NOT NULL AND status <> 'dnf'
-    AND race_kind = '{kind}' GROUP BY 1, 2 HAVING count(*) > 1) d
-    WHERE NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = d.race_id AND u.position = d.position AND u.btn_code = 'DH') {limit}"""
+_DUP_POS = """SELECT d.race_id || '|' || d.position, d.race_id FROM (SELECT race_id, position FROM core.run
+    WHERE position IS NOT NULL AND status <> 'dnf' AND race_kind = '{kind}' GROUP BY 1, 2 HAVING count(*) > 1) d
+    WHERE NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = d.race_id AND u.position = d.position AND u.btn_code = 'DH')"""
 
 _IN_CORE_RANGE = """w.day BETWEEN (SELECT min(race_date)::VARCHAR FROM core.race)
                      AND (SELECT max(race_date)::VARCHAR FROM core.race)"""
 
 # start_to_first_crossing_m = distance_m - k * circumference_m for a whole k >= 0 (within 3 m)
-_FIRST_CROSSING = """SELECT {what} FROM (SELECT d.track_id, d.distance_m, d.start_to_first_crossing_m, g.circumference_m,
+_FIRST_CROSSING = """SELECT track_id || '|' || distance_m, start_to_first_crossing_m, circumference_m, laps
+    FROM (SELECT d.track_id, d.distance_m, d.start_to_first_crossing_m, g.circumference_m,
         (d.distance_m - d.start_to_first_crossing_m) / g.circumference_m AS laps
     FROM model.track_distance d JOIN model.track_geometry g ON g.track_id = d.track_id
      AND d.valid_from <= coalesce(g.valid_to, DATE '9999-12-31') AND g.valid_from <= coalesce(d.valid_to, DATE '9999-12-31')
     WHERE d.start_to_first_crossing_m IS NOT NULL AND g.circumference_m IS NOT NULL) x
     WHERE abs(laps - round(laps)) * circumference_m > 3"""
 
+_FORECAST_W = """WITH w AS (SELECT race_id, max(trap) FILTER (WHERE position = 1) t1, max(trap) FILTER (WHERE position = 2) t2,
+                         count(*) FILTER (WHERE position = 1) n1, count(*) FILTER (WHERE position = 2) n2
+                  FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1)"""
+
+# Each check lists its problem items: one row per item, the first column a stable item key, the rest detail.
+# mode 'new': items already reported are known (core.qa_known); the log shows new items only and one summary
+#   line for the known ones (full list: gbgb qa --legacy). An item is new the first time QA finds it.
+# mode 'all': every item is reported every run (FAIL checks, and review queues that need action).
 CHECKS = [
-    # (name, sql returning a single number = count of problems, level if > 0, detail sql)
+    # (name, items sql, level if any item, mode)
     ("unmapped track names",
-     "SELECT count(*) FROM core.parse_issue WHERE field = 'trackName'", "FAIL",
-     "SELECT raw_value, count(*) FROM core.parse_issue WHERE field = 'trackName' GROUP BY 1"),
+     "SELECT raw_value, count(*) FROM core.parse_issue WHERE field = 'trackName' GROUP BY 1", "FAIL", "all"),
     ("duplicate meeting_id",
-     "SELECT count(*) FROM (SELECT meeting_id FROM core.meeting GROUP BY 1 HAVING count(*) > 1)", "FAIL",
-     "SELECT meeting_id, list(rel_path) FROM core.meeting GROUP BY 1 HAVING count(*) > 1 LIMIT 10"),
+     "SELECT meeting_id::VARCHAR, list(rel_path) FROM core.meeting GROUP BY meeting_id HAVING count(*) > 1", "FAIL", "all"),
     ("duplicate race_id",
-     "SELECT count(*) FROM (SELECT race_id FROM core.race GROUP BY 1 HAVING count(*) > 1)", "FAIL",
-     "SELECT race_id, list(meeting_id) FROM core.race GROUP BY 1 HAVING count(*) > 1 LIMIT 10"),
+     "SELECT race_id::VARCHAR, list(meeting_id) FROM core.race GROUP BY race_id HAVING count(*) > 1", "FAIL", "all"),
     ("dog counted twice in a race (excluding entries marked duplicate_entry)",
-     "SELECT count(*) FROM (SELECT 1 FROM core.run WHERE status <> 'duplicate_entry' GROUP BY race_id, dog_id HAVING count(*) > 1)", "FAIL",
-     "SELECT race_id, dog_id, count(*) FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
+     """SELECT race_id || '|' || dog_id, count(*) FROM core.run WHERE status <> 'duplicate_entry'
+        GROUP BY race_id, dog_id HAVING count(*) > 1""", "FAIL", "all"),
     ("duplicate trap within a race (excluding duplicate_entry copies, already handled)",
-     "SELECT count(*) FROM (SELECT 1 FROM core.run WHERE status <> 'duplicate_entry' GROUP BY race_id, trap HAVING count(*) > 1)", "WARN",
-     "SELECT race_id, trap, list(dog_id) FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
+     """SELECT race_id || '|' || trap, list(dog_id ORDER BY dog_id) FROM core.run WHERE status <> 'duplicate_entry'
+        GROUP BY race_id, trap HAVING count(*) > 1""", "WARN", "new"),
     ("resulted races (non-trial) with more than one winner and no dead heat",
-     """SELECT count(*) FROM (
+     """SELECT race_id::VARCHAR, w FROM (
           SELECT r.race_id, count(*) FILTER (WHERE u.position = 1) AS w,
                  bool_or(u.dead_heat AND u.position = 1) AS dh
           FROM core.race r JOIN core.run u USING (race_id)
           WHERE r.race_kind = 'race' AND r.status = 'resulted' GROUP BY 1)
-        WHERE w > 1 AND NOT dh""", "FAIL", None),
+        WHERE w > 1 AND NOT dh""", "FAIL", "all"),
     ("resulted races (non-trial) with no winner listed",
-     """SELECT count(*) FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
-        AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.position = 1)""", "WARN",
-     """SELECT race_id, race_date FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
-        AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.position = 1) LIMIT 10"""),
-    ("shared positions not flagged dead heat (non-trial races)",
-     _DUP_POS.format(kind="race", what="count(*)", limit=""), "WARN",
-     _DUP_POS.format(kind="race", what="d.race_id, d.position", limit="LIMIT 10")),
-    ("shared positions not flagged dead heat (trials)",
-     _DUP_POS.format(kind="trial", what="count(*)", limit=""), "WARN",
-     _DUP_POS.format(kind="trial", what="d.race_id, d.position", limit="LIMIT 10")),
+     """SELECT race_id::VARCHAR, race_date FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
+        AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.position = 1)""", "WARN", "new"),
+    ("shared positions not flagged dead heat (non-trial races)", _DUP_POS.format(kind="race"), "WARN", "new"),
+    ("shared positions not flagged dead heat (trials)", _DUP_POS.format(kind="trial"), "WARN", "new"),
     ("prize totals that do not add up (races flagged ok)",
-     """SELECT count(*) FROM core.race r
+     """SELECT race_id::VARCHAR, race_date FROM core.race r
         WHERE prize_check IN ('ok_declared', 'ok_ran')
           AND abs(prize_total_stated - prize_unallocated - (SELECT coalesce(sum(prize_won), 0) FROM core.run u WHERE u.race_id = r.race_id)) > 0.01""",
-     "FAIL", None),
+     "FAIL", "all"),
     ("racetime_number repeated within a meeting (non-trial)",
-     "SELECT count(*) FROM (SELECT meeting_id, racetime_number FROM core.race WHERE race_kind = 'race' AND racetime_number IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1)",
-     "WARN",
-     "SELECT meeting_id, racetime_number, list(race_no) FROM core.race WHERE race_kind = 'race' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
+     """SELECT meeting_id || '|' || racetime_number, list(race_no ORDER BY race_no) FROM core.race
+        WHERE race_kind = 'race' AND racetime_number IS NOT NULL
+        GROUP BY meeting_id, racetime_number HAVING count(*) > 1""", "WARN", "new"),
     ("non-trial races with no off time",
-     "SELECT count(*) FROM core.race WHERE race_kind = 'race' AND off_time IS NULL", "WARN",
-     "SELECT race_id, class_raw, race_date FROM core.race WHERE race_kind = 'race' AND off_time IS NULL LIMIT 10"),
+     "SELECT race_id::VARCHAR, race_date, class_raw FROM core.race WHERE race_kind = 'race' AND off_time IS NULL",
+     "WARN", "new"),
     ("non-trial resulted races where no finisher has an SP",
-     """SELECT count(*) FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
+     """SELECT race_id::VARCHAR, race_date, class_raw FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
         AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.sp_decimal IS NOT NULL)""",
-     "WARN",
-     """SELECT class_raw, count(*) FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
-        AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.sp_decimal IS NOT NULL) GROUP BY 1 ORDER BY 2 DESC LIMIT 10"""),
+     "WARN", "new"),
     ("DatePages winners missing from core",
-     """SELECT count(*) FROM raw.date_winner w WHERE """ + _IN_CORE_RANGE + """ AND NOT EXISTS
-        (SELECT 1 FROM core.run u WHERE u.race_id = w.race_id AND u.dog_id = w.dog_id AND u.position = 1)""",
-     "WARN",
-     """SELECT w.day, w.race_id, w.dog_id, (SELECT list(u.position) FROM core.run u WHERE u.race_id = w.race_id AND u.dog_id = w.dog_id) AS core_pos
+     """SELECT w.race_id || '|' || w.dog_id, w.day,
+               (SELECT list(u.position) FROM core.run u WHERE u.race_id = w.race_id AND u.dog_id = w.dog_id) AS core_pos
         FROM raw.date_winner w WHERE """ + _IN_CORE_RANGE + """ AND NOT EXISTS
-        (SELECT 1 FROM core.run u WHERE u.race_id = w.race_id AND u.dog_id = w.dog_id AND u.position = 1) LIMIT 10"""),
+        (SELECT 1 FROM core.run u WHERE u.race_id = w.race_id AND u.dog_id = w.dog_id AND u.position = 1)""",
+     "WARN", "new"),
     ("core winners (non-trial) missing from DatePages",
-     """SELECT count(*) FROM core.run u WHERE u.position = 1 AND u.race_kind = 'race'
+     """SELECT u.race_id || '|' || u.dog_id, u.race_date FROM core.run u WHERE u.position = 1 AND u.race_kind = 'race'
         AND NOT EXISTS (SELECT 1 FROM raw.date_winner w WHERE w.race_id = u.race_id AND w.dog_id = u.dog_id)""",
-     "WARN",
-     """SELECT u.race_date, count(*) FROM core.run u WHERE u.position = 1 AND u.race_kind = 'race'
-        AND NOT EXISTS (SELECT 1 FROM raw.date_winner w WHERE w.race_id = u.race_id AND w.dog_id = u.dog_id)
-        GROUP BY 1 ORDER BY 2 DESC LIMIT 10"""),
+     "WARN", "new"),
     ("raw files that failed to parse",
-     "SELECT count(*) FROM raw.source_file WHERE is_current AND parse_error IS NOT NULL", "FAIL",
-     "SELECT rel_path, parse_error FROM raw.source_file WHERE is_current AND parse_error IS NOT NULL LIMIT 10"),
-    ("unknown JSON keys (schema drift)",
-     "SELECT (SELECT count(*) FROM raw.meeting WHERE extra_json IS NOT NULL) + (SELECT count(*) FROM raw.race WHERE extra_json IS NOT NULL) + (SELECT count(*) FROM raw.run WHERE extra_json IS NOT NULL)",
-     "WARN",
-     "SELECT extra_json, count(*) FROM raw.run WHERE extra_json IS NOT NULL GROUP BY 1 LIMIT 10"),
+     "SELECT rel_path, parse_error FROM raw.source_file WHERE is_current AND parse_error IS NOT NULL", "FAIL", "all"),
+    ("unknown JSON keys (schema drift; item = table.key, detail = rows)",
+     """SELECT tbl || '.' || k, count(*) FROM (
+            SELECT 'meeting' AS tbl, unnest(json_keys(extra_json::JSON)) AS k FROM raw.meeting WHERE extra_json IS NOT NULL
+            UNION ALL SELECT 'race', unnest(json_keys(extra_json::JSON)) FROM raw.race WHERE extra_json IS NOT NULL
+            UNION ALL SELECT 'run', unnest(json_keys(extra_json::JSON)) FROM raw.run WHERE extra_json IS NOT NULL)
+        GROUP BY tbl, k""", "WARN", "new"),
     ("new names similar to an existing name, pending review (review/candidates_new.csv)",
-     "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NULL", "WARN",
-     "SELECT entity_type, a_name, b_name, suggested FROM core.name_review_pending WHERE auto_decision IS NULL "
-     "ORDER BY entity_type LIMIT 10"),
-    ("track_distance start_to_first_crossing_m is not distance minus whole laps (G2)",
-     _FIRST_CROSSING.format(what="count(*)"), "WARN", _FIRST_CROSSING.format(what="*") + " LIMIT 10"),
+     """SELECT entity_type || '|' || a_name || '|' || b_name, suggested FROM core.name_review_pending
+        WHERE auto_decision IS NULL ORDER BY entity_type""", "WARN", "all"),
+    ("track_distance start_to_first_crossing_m is not distance minus whole laps (G2)", _FIRST_CROSSING, "WARN", "new"),
     ("automatic name decisions not yet verified (review UI: Automatic, unverified)",
-     "SELECT count(*) FROM core.name_review_pending WHERE auto_decision IS NOT NULL", "WARN",
-     "SELECT entity_type, a_name, b_name, auto_decision FROM core.name_review_pending WHERE auto_decision IS NOT NULL "
-     "ORDER BY entity_type LIMIT 10"),
+     """SELECT entity_type || '|' || a_name || '|' || b_name, auto_decision FROM core.name_review_pending
+        WHERE auto_decision IS NOT NULL ORDER BY entity_type""", "WARN", "all"),
     ("dogIds that look like one dog, pending review (review/dog_duplicates.csv)",
-     "SELECT count(DISTINCT grp) FROM core.dog_review_pending", "WARN",
-     "SELECT grp, list(dog_id), any_value(dog_name), any_value(suggested) FROM core.dog_review_pending GROUP BY 1 LIMIT 10"),
+     "SELECT grp::VARCHAR, list(dog_id), any_value(dog_name), any_value(suggested) FROM core.dog_review_pending GROUP BY grp",
+     "WARN", "all"),
     ("same dog twice in a race after dogId aliases (check ref/dog_alias.csv)",
-     "SELECT count(*) FROM (SELECT 1 FROM core.run WHERE status <> 'duplicate_entry' GROUP BY race_id, dog_uid HAVING count(*) > 1)",
-     "FAIL",
-     "SELECT race_id, dog_uid, list(dog_id) FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
+     """SELECT race_id || '|' || dog_uid, list(dog_id) FROM core.run WHERE status <> 'duplicate_entry'
+        GROUP BY race_id, dog_uid HAVING count(*) > 1""", "FAIL", "all"),
     ("model.run rows differ from core.run excluding duplicate entries (dog missing from core.dog?)",
-     "SELECT abs((SELECT count(*) FROM model.run) - (SELECT count(*) FROM core.run WHERE status <> 'duplicate_entry'))",
-     "FAIL",
-     "SELECT r.dog_uid, count(*) FROM core.run r LEFT JOIN core.dog d ON d.dog_id = r.dog_uid WHERE d.dog_id IS NULL GROUP BY 1 LIMIT 10"),
+     """SELECT 'row count difference', n FROM (SELECT abs((SELECT count(*) FROM model.run)
+            - (SELECT count(*) FROM core.run WHERE status <> 'duplicate_entry')) AS n) WHERE n > 0""", "FAIL", "all"),
     ("forecast traps differ from the traps placed 1st and 2nd (single combination, no dead heat)",
-     """WITH w AS (SELECT race_id, max(trap) FILTER (WHERE position = 1) t1, max(trap) FILTER (WHERE position = 2) t2,
-                         count(*) FILTER (WHERE position = 1) n1, count(*) FILTER (WHERE position = 2) n2
-                  FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1)
-        SELECT count(*) FROM model.race r JOIN w USING (race_id)
+     _FORECAST_W + """
+        SELECT r.race_id::VARCHAR, r.race_date, r.forecast_raw, w.t1, w.t2 FROM model.race r JOIN w USING (race_id)
         WHERE r.forecast_n_combos = 1 AND w.n1 = 1 AND w.n2 = 1 AND (r.forecast_p1 <> w.t1 OR r.forecast_p2 <> w.t2)""",
-     "WARN",
-     """WITH w AS (SELECT race_id, max(trap) FILTER (WHERE position = 1) t1, max(trap) FILTER (WHERE position = 2) t2,
-                         count(*) FILTER (WHERE position = 1) n1, count(*) FILTER (WHERE position = 2) n2
-                  FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1)
-        SELECT r.race_id, r.race_date, r.forecast_raw, w.t1, w.t2 FROM model.race r JOIN w USING (race_id)
-        WHERE r.forecast_n_combos = 1 AND w.n1 = 1 AND w.n2 = 1 AND (r.forecast_p1 <> w.t1 OR r.forecast_p2 <> w.t2) LIMIT 10"""),
+     "WARN", "new"),
     ("field values that failed to parse",
-     "SELECT count(*) FROM core.parse_issue WHERE field <> 'trackName'", "WARN",
-     "SELECT field, count(*), any_value(raw_value) FROM core.parse_issue WHERE field <> 'trackName' GROUP BY 1 ORDER BY 2 DESC"),
+     """SELECT level || '|' || row_key || '|' || field, raw_value FROM core.parse_issue WHERE field <> 'trackName'""",
+     "WARN", "new"),
 ]
 
 INFO = [
@@ -211,33 +196,106 @@ INFO = [
 ]
 
 
-def run(con=None, log=print, reload_date_pages=True):
-    own = con is None
-    con = con or db.connect()
-    if reload_date_pages or not con.execute(
-            "SELECT count(*) FROM information_schema.tables WHERE table_schema='raw' AND table_name='date_winner'").fetchone()[0]:
-        load_date_pages(con, log)
+def _setup(con):
     con.execute("""CREATE TABLE IF NOT EXISTS core.qa_result (
         run_at TIMESTAMP, check_name VARCHAR, status VARCHAR, n_problems BIGINT, detail VARCHAR)""")
-    now = dt.datetime.now()
-    fails = 0
+    con.execute("ALTER TABLE core.qa_result ADD COLUMN IF NOT EXISTS n_new BIGINT")
+    con.execute("ALTER TABLE core.qa_result ADD COLUMN IF NOT EXISTS n_resolved BIGINT")
+    con.execute("""CREATE TABLE IF NOT EXISTS core.qa_known (
+        check_name VARCHAR, item_key VARCHAR, first_seen TIMESTAMP, detail VARCHAR)""")
+    con.execute("CREATE TABLE IF NOT EXISTS core.qa_seeded (check_name VARCHAR, seeded_at TIMESTAMP)")
     con.execute("CREATE TABLE IF NOT EXISTS core.dog_review_pending (grp INTEGER, dog_id BIGINT, dog_name VARCHAR, "
                 "suggested VARCHAR, main_dog_id BIGINT)")
     con.execute("CREATE TABLE IF NOT EXISTS core.name_review_pending (entity_type VARCHAR, a_name VARCHAR, "
                 "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP, "
                 "auto_decision VARCHAR)")
     con.execute("ALTER TABLE core.name_review_pending ADD COLUMN IF NOT EXISTS auto_decision VARCHAR")
-    for name, sql, level, detail_sql in CHECKS:
-        n = con.execute(sql).fetchone()[0]
-        status = "PASS" if n == 0 else level
+
+
+def _eg(items, n=10):
+    return json.dumps([list(i) for i in items[:n]], default=str)[:2000]
+
+
+def run(con=None, log=print, reload_date_pages=True, checks=None):
+    """Run the checks. Returns the number of FAIL checks.
+
+    'new' checks report only items not seen by an earlier run; known items get one summary line at the end.
+    The first run of a check (or after it is renamed) takes its current items as the known baseline.
+    """
+    own = con is None
+    con = con or db.connect()
+    if reload_date_pages or not con.execute(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='raw' AND table_name='date_winner'").fetchone()[0]:
+        load_date_pages(con, log)
+    _setup(con)
+    now = dt.datetime.now()
+    fails = 0
+    seeded = {r[0] for r in con.execute("SELECT check_name FROM core.qa_seeded").fetchall()}
+    known_lines = []
+    for name, sql, level, mode in (checks or CHECKS):
+        items = [(str(r[0]),) + tuple(r[1:]) for r in con.execute(sql).fetchall()]
+        n_new = n_resolved = None
+        shown = items
+        if mode == "new":
+            keys = {i[0] for i in items}
+            known = {r[0] for r in con.execute("SELECT item_key FROM core.qa_known WHERE check_name = ?", [name]).fetchall()}
+            if name not in seeded:  # first run of this check: current items are the known baseline
+                con.execute("INSERT INTO core.qa_seeded VALUES (?, ?)", [name, now])
+                known = set()
+                baseline = True
+            else:
+                baseline = False
+            new = [i for i in items if i[0] not in known]
+            resolved = known - keys
+            if new:
+                con.executemany("INSERT INTO core.qa_known VALUES (?,?,?,?)",
+                                [[name, i[0], now, json.dumps(list(i[1:]), default=str, ensure_ascii=False)[:500]] for i in new])
+            if resolved:
+                con.execute("DELETE FROM core.qa_known WHERE check_name = ? AND item_key IN (SELECT unnest(?))",
+                            [name, sorted(resolved)])
+            if baseline and items:
+                log(f"[BASE] {name}: {len(items):,} current items taken as known")
+                new = []
+            n_new, n_resolved = len(new), len(resolved)
+            shown = new
+            status = level if new else ("KNOWN" if items else "PASS")
+        else:
+            status = level if items else "PASS"
         fails += status == "FAIL"
-        detail = None
-        if n and detail_sql:
-            detail = json.dumps(con.execute(detail_sql).fetchall(), default=str)[:2000]
-        con.execute("INSERT INTO core.qa_result VALUES (?,?,?,?,?)", [now, name, status, n, detail])
-        log(f"[{status:4}] {name}: {n:,}" + (f"\n        e.g. {detail[:300]}" if detail else ""))
+        detail = _eg(shown) if shown else None
+        con.execute("INSERT INTO core.qa_result VALUES (?,?,?,?,?,?,?)",
+                    [now, name, status, len(items), detail, n_new, n_resolved])
+        res = f", {n_resolved:,} resolved" if n_resolved else ""
+        if mode == "new" and status == "KNOWN":
+            known_lines.append(f"  {name}: {len(items):,}{res}")
+            continue
+        if mode == "new":
+            msg = f"{n_new:,} new" + (f" ({len(items) - n_new:,} known{res})" if len(items) - n_new or res else "")
+        else:
+            msg = f"{len(items):,}"
+        log(f"[{status:4}] {name}: {msg}" + (f"\n        e.g. {detail[:300]}" if detail else ""))
+    if known_lines:
+        log("Known issues, no new items (details: gbgb qa --legacy):\n" + "\n".join(known_lines))
     for name, sql in INFO:
         log(f"[INFO] {name}: {con.execute(sql).fetchall()}")
     if own:
         con.close()
     return fails
+
+
+def legacy(con=None, log=print, limit=20):
+    """Print the known (legacy) items per check from core.qa_known; nothing is changed."""
+    own = con is None
+    con = con or db.connect(read_only=True)
+    rows = con.execute("""SELECT check_name, count(*), min(first_seen)::DATE, max(first_seen)::DATE
+                          FROM core.qa_known GROUP BY 1 ORDER BY 1""").fetchall()
+    for name, n, first, last in rows:
+        log(f"{name}: {n:,} known (first seen {first}" + (f" to {last})" if last != first else ")"))
+        for key, detail, seen in con.execute(
+                "SELECT item_key, detail, first_seen::DATE FROM core.qa_known WHERE check_name = ? ORDER BY item_key LIMIT ?",
+                [name, limit]).fetchall():
+            log(f"    {key}  {detail}  ({seen})")
+        if n > limit:
+            log(f"    ... {n - limit:,} more (core.qa_known)")
+    if own:
+        con.close()
