@@ -198,12 +198,12 @@ To take up when the flow reaches a natural point for each (noted during the cros
    rebuild fails; the hare side feeds `geo.race` and the `rnr_hare` features (`geo_rnr`), and the track
    geometry feeds lap and early-split measures. Check DBLab's `model.contract` and `DATA_NOTES.md`, then fix
    VarLab's side (never DBLab's). Natural point: before the next geometry rebuild (the human, 2026-12-14).
-7. **Age refinement (E19):** age carries information the store never had (the age set adds +0.0005 clogit,
-   3/3 years, but +0.0003 LightGBM with the interval touching zero, over the full set + E13; tools/age). Try age
-   against the dog's peak (age squared, months past about 36), age x days since the last run and age x distance,
-   rescore; if LightGBM clears zero, move age to src (feat.age, as-at by construction: the birth month is fixed),
-   else record it as clogit only and leave age to ModelLab. Natural point: the next VarLab session (the human,
-   2026-12-17: remember and prompt again).
+7. **Age refinement (E19): closed 2026-12-21, clogit only; age is left to ModelLab.** The refinement (tools/age
+   --refine: months past 36, the curve around the peak, ln days since the last run, age x layoff, age x distance)
+   adds nothing to the age set: +0.0000 clogit, +0.0000 LightGBM (-0.0005 to +0.0005); age + layoff alone +0.0001
+   LightGBM (-0.0003 to +0.0006). Over the full set + E13 the age set stays +0.0005 clogit (3/3) and +0.0003 to
+   +0.0005 LightGBM with the interval touching zero, so age does not go to src (the human's rule, 2026-12-17).
+   An older dog does not pay more for a break, so an age- or layoff-dependent drift in E9 is not worth building.
 8. **Stacked indices: src or ModelLab?** E17's win index PLW (a conditional logit on 374 form features, fitted on
    2015-2016, frozen) and its round 2 developments, segment indices and a learned recency index (tools/place,
    tools/stack2), add +0.0018 clogit / +0.0034 LightGBM over the full set + E13. They are not in src. Options:

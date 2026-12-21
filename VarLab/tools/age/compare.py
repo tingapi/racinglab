@@ -10,7 +10,14 @@ Columns (born_month and sex are fixed pedigree attributes; the first race is on 
   age__vs_field    age less the mean of the declared field
   age__rank        rank of age in the field (0 = youngest, 1 = oldest)
 Sets: AGE (all six), SEX (age__bitch only).
-  python tools/age/compare.py [--workers 6 --threads 4]"""
+Refinement (--refine, open question 7; scores in scores_refine/, the base cells copied from scores/):
+  age__past_peak   months past 36 (0 before)
+  age__sq          (months - 36)^2 / 100: the curve around the peak
+  age__layoff      ln(1 + days since the dog's last run, race or trial, on an earlier day); NULL for a first run
+  age__x_layoff    (months - 36) / 12 x age__layoff: does a break cost an older dog more?
+  age__x_dist      (months - 36) / 12 x (distance_m - 480) / 100: do older dogs stay, younger ones sprint?
+  Sets AGE2 = AGE + all five, AGEL = AGE + age__layoff (the layoff alone, to separate the interactions).
+  python tools/age/compare.py [--refine] [--workers 6 --threads 4]"""
 import argparse
 import importlib.util
 import json
@@ -32,9 +39,18 @@ _s.loader.exec_module(CP)
 OUTD = ROOT / "outputs" / "reports" / "age" / "scores"
 CP.OUTD = OUTD
 AGE = ["age__months", "age__bitch", "age__debut", "age__career", "age__vs_field", "age__rank"]
-CP.BSETS.update({"AGE": AGE, "SEX": ["age__bitch"]})
+REF = ["age__past_peak", "age__sq", "age__layoff", "age__x_layoff", "age__x_dist"]
+CP.BSETS.update({"AGE": AGE, "SEX": ["age__bitch"], "AGE2": AGE + REF, "AGEL": AGE + ["age__layoff"]})
 FULL = "BF+CORE+CMT+BS+BEP+BR+TF+CT"
 CELLS = [(c, m) for m in ("clogit", "lgbm") for c in (FULL, f"{FULL}+SEX", f"{FULL}+AGE")]
+REF_CELLS = [(c, m) for m in ("clogit", "lgbm") for c in (f"{FULL}+AGEL", f"{FULL}+AGE2")]
+BASE_DIR = OUTD
+LAST = """
+WITH d AS (SELECT DISTINCT runner_id, race_date FROM canon.event WHERE entry_status IN ('ran', 'dnf', 'disqualified')),
+     l AS (SELECT runner_id, race_date, lag(race_date) OVER (PARTITION BY runner_id ORDER BY race_date) AS prev FROM d)
+SELECT e.race_id, e.runner_id, e.distance_m, date_diff('day', l.prev, e.race_date)::DOUBLE AS days_last
+FROM canon.event e LEFT JOIN l USING (runner_id, race_date)
+WHERE e.race_kind = 'race' AND year(e.race_date) BETWEEN 2017 AND 2019"""
 
 SQL = """
 WITH f AS (SELECT runner_id, min(race_date) AS first_race FROM canon.event WHERE race_kind = 'race' GROUP BY 1)
@@ -59,18 +75,29 @@ def columns():
         WHERE e.entry_status IN ('ran', 'dnf', 'disqualified') ORDER BY e.race_id, e.runner_id""").df()
     m = pk.merge(d, on=["race_id", "runner_id"], how="left")
     assert len(m) == len(pk)
-    E = m[AGE].to_numpy(np.float32)
-    print("missing share: " + ", ".join(f"{c} {x:.3%}" for c, x in zip(AGE, np.isnan(E).mean(0))), flush=True)
-    print(m[AGE].describe().round(2).to_string(), flush=True)
+    cols = AGE
+    if OUTD != BASE_DIR:                        # the refinement: the five extra columns
+        x = pk.merge(con.execute(LAST).df(), on=["race_id", "runner_id"], how="left")
+        assert len(x) == len(pk)
+        a = (m["age__months"] - 36) / 12
+        m["age__past_peak"] = (m["age__months"] - 36).clip(lower=0)
+        m["age__sq"] = (m["age__months"] - 36) ** 2 / 100
+        m["age__layoff"] = np.log1p(x["days_last"])
+        m["age__x_layoff"] = a * m["age__layoff"]
+        m["age__x_dist"] = a * (x["distance_m"] - 480) / 100
+        cols = AGE + REF
+    E = m[cols].to_numpy(np.float32)
+    print("missing share: " + ", ".join(f"{c} {x:.3%}" for c, x in zip(cols, np.isnan(E).mean(0))), flush=True)
+    print(m[cols].describe().round(2).to_string(), flush=True)
     OUTD.mkdir(parents=True, exist_ok=True)
     for n in ("B.npy", "cols.json"):
         shutil.copy(ROOT / "outputs" / "reports" / "place" / "scores" / n, OUTD / n)
     np.save(OUTD / "E.npy", E)
-    (OUTD / "ecols.json").write_text(json.dumps(AGE))
+    (OUTD / "ecols.json").write_text(json.dumps(cols))
 
 
-def run(job):
-    CP.OUTD = OUTD
+def run(job, outd=None):
+    CP.OUTD = outd or OUTD
     return CP.run(job)
 
 
@@ -78,21 +105,44 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--refine", action="store_true", help="the refinement sets (scores_refine/)")
+    ap.add_argument("--serial", action="store_true", help="one fit at a time in this process (no pool)")
     a = ap.parse_args()
+    global OUTD
+    cells = CELLS
+    if a.refine:
+        OUTD = BASE_DIR.parent / "scores_refine"
+        cells = REF_CELLS
+        OUTD.mkdir(parents=True, exist_ok=True)
+        base = json.loads((BASE_DIR / "results.json").read_text())
+        for c, m in CELLS:                      # the base cells, unchanged (same panel, same seeds)
+            for y in CP.YEARS:
+                if c in (FULL, f"{FULL}+AGE"):
+                    shutil.copy(BASE_DIR / f"{c}__{m}__{y}.npy", OUTD / f"{c}__{m}__{y}.npy")
+        out = OUTD / "results.json"
+        if not out.exists():
+            out.write_text(json.dumps({k: v for k, v in base.items() if k.split("|")[0] in (FULL, f"{FULL}+AGE")},
+                                      indent=1))
+    CP.OUTD = OUTD
     if not (OUTD / "E.npy").exists():
         columns()
     out = OUTD / "results.json"
     res = json.loads(out.read_text()) if out.exists() else {}
-    J = [(c, m, y, a.threads) for c, m in CELLS for y in CP.YEARS if f"{c}|{m}|{y}" not in res]
+    J = [(c, m, y, a.threads) for c, m in cells for y in CP.YEARS if f"{c}|{m}|{y}" not in res]
     J.sort(key=lambda j: j[1] == "clogit")
     print(f"{len(J)} fits", flush=True)
     t0 = time.time()
-    with ProcessPoolExecutor(a.workers) as ex:
-        for c, m, y, g, info in ex.map(run, J):
+    ex = None if a.serial else ProcessPoolExecutor(a.workers)
+    it = (run(j, OUTD) for j in J) if a.serial else ex.map(run, J, [OUTD] * len(J))
+    try:
+        for c, m, y, g, info in it:
             res[f"{c}|{m}|{y}"] = {"gain": float(g.mean()), **info}
             np.save(OUTD / f"{c}__{m}__{y}.npy", g)
             out.write_text(json.dumps(res, indent=1))
             print(f"{time.time() - t0:6.0f} s  {m:6s} {c:34s} {y} {g.mean():.4f} {info}", flush=True)
+    finally:
+        if ex is not None:
+            ex.shutdown()
 
 
 if __name__ == "__main__":
