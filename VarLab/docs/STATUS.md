@@ -1,5 +1,7 @@
 # Status
 
+- 2026-12-21: OPTIMAL_MODEL and E9_E13_VARIABLES corrected: ladder step 4 (E10) now reads the published-table scores (tools/bayes_form `BF+CORE+CMT+BS+BEP`, the cell step 5 is measured against) instead of the prototype (`refine`): LightGBM +0.0015 (+0.0010 to +0.0020, 3/3), score 0.1572 (was +0.0020, 0.1577); clogit unchanged. Closes the open point of the LightGBM benchmark entry.
+
 - 2026-12-21: LightGBM added to the benchmark (ModelLab's second request): `--model lgbm`, `outputs/benchmark/lgbm/`, BENCHMARK.md section 9; 30 fits in 25 min serial. Reproduces the ladder race by race except step 4 (E10 prototype: the ladder's step-4 LightGBM score is 0.0005 high, E10's gain +0.0015 not +0.0020). Deterministic across threads and `deterministic`. Open: correct the step-4 source in OPTIMAL_MODEL / E9_E13_VARIABLES (the human).
 
 - 2026-12-21: Track geometry (open question 6): the hare is read from DBLab's `model.track_hare` (G3) instead of a `hare` column `model.track_geometry` no longer has; tests/test_geometry.py. Verified read-only against DBLab build 45 (laps unchanged; hare now set for 739,864 more races, 8,261 of them inside at Valley). geo.* not rebuilt: it would change the two `rnr_hare__*` core features and the benchmark; pending the next full rebuild.

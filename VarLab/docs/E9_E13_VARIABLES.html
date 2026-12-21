@@ -97,7 +97,7 @@ speed add anything? <b>No: E9 and E10 already are Kalman filters</b> (section 7)
 on its speed figures</td><td class="num">13</td><td class="num">+0.0015 / +0.0018</td></tr>
 <tr><td><b>E10</b> early-pace rating</td><td>How quickly does it break, and will it clear its neighbours?</td><td>The
 same filter on the early figure, robust to missed breaks</td><td class="num">17</td>
-<td class="num">+0.0014 / +0.0020</td></tr>
+<td class="num">+0.0014 / +0.0015</td></tr>
 <tr><td><b>E11</b> event rates</td><td>How often does it win, break slowly, meet trouble, run wide… against what was
 expected?</td><td>Counts against expectation, shrunk to the average</td><td class="num">56</td>
 <td class="num" rowspan="2">+0.0013 / +0.0008<br><span class="sub">added together</span></td></tr>
@@ -199,7 +199,7 @@ today's trap allowance is added back for the prediction.</li>
 
 <h3>Its columns</h3>
 <details><summary>17 columns (<code>bep__*</code>, feat.bayes_early)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>bep__mu</code></td><td>expected early figure (early_speed_par, trap allowance added for today&#x27;s trap) before the race day</td></tr><tr><td><code>bep__sd_post</code></td><td>posterior s.d. of the dog&#x27;s early ability</td></tr><tr><td><code>bep__sd_noise</code></td><td>the dog&#x27;s run-to-run noise scale of its early figure in a race (t runs)</td></tr><tr><td><code>bep__sd_pred</code></td><td>predictive scale of the next early figure: sqrt(sd_post^2 + sd_noise^2)</td></tr><tr><td><code>bep__n_runs</code></td><td>clean runs with an early time (races and trials) behind the rating</td></tr><tr><td><code>bep__p_lead</code></td><td>P(first at the first timing point) in the declared field</td></tr><tr><td><code>bep__log_p_lead</code></td><td>log of bep__p_lead</td></tr><tr><td><code>bep__p_top2</code></td><td>P(in the first two at the first timing point)</td></tr><tr><td><code>bep__p_beat_mean</code></td><td>mean P(faster away) against each rival</td></tr><tr><td><code>bep__p_beat_min</code></td><td>lowest P(faster away) against any rival</td></tr><tr><td><code>bep__mu_rank</code></td><td>rank of bep__mu in the field (1 = fastest away)</td></tr><tr><td><code>bep__mu_gap</code></td><td>bep__mu less the best rival&#x27;s</td></tr><tr><td><code>bep__p_beat_in</code></td><td>P(faster away than the nearest declared trap inside); 1 if none</td></tr><tr><td><code>bep__p_beat_out</code></td><td>P(faster away than the nearest declared trap outside); 1 if none</td></tr><tr><td><code>bep__p_clear</code></td><td>P(faster away than both trap neighbours)</td></tr><tr><td><code>bep__gap_in</code></td><td>bep__mu less the inside neighbour&#x27;s; 0 if none</td></tr><tr><td><code>bep__gap_out</code></td><td>bep__mu less the outside neighbour&#x27;s; 0 if none</td></tr></table></details>
-<p><b>What it adds:</b> +0.0014 / +0.0020 on top of E9: the early pace is not just the overall speed.
+<p><b>What it adds:</b> +0.0014 / +0.0015 on top of E9: the early pace is not just the overall speed.
 <b>Tried and dropped:</b>
 <ul class="tight">
 <li>a joint model of pace and finish with first-bend crowding (+0.0001 / +0.0002, interval spans zero);</li>

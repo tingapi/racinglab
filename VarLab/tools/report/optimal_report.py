@@ -28,7 +28,8 @@ STEPS = [
     ("+ E9 speed rating", "Bayesian speed rating per dog (feat.bayes_speed)",
      ("early", "BF+CORE+CMT+BS"), ("A", "BF+CORE+CMT"), I.MODELS),
     ("+ E10 early-pace rating", "Bayesian early-pace rating, heavy-tailed runs (feat.bayes_early)",
-     ("refine", "BF+CORE+CMT+BS+ET"), ("early", "BF+CORE+CMT+BS"), I.MODELS),
+     ("form", "BF+CORE+CMT+BS+BEP"), ("early", "BF+CORE+CMT+BS"), I.MODELS),   # the published table, not the
+    # prototype (cmp.bayes_refine, 'refine'): +0.0005 too high in LightGBM (tools/benchmark, 2026-12-21)
     ("+ E11 rates + E12 trainer form", "shrunk event rates and trainer form (feat.bayes_rates, feat.bayes_trainer)",
      ("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF"), ("form", "BF+CORE+CMT+BS+BEP"), I.MODELS),
     ("+ E13 change of circumstance", "grade, distance and weight changes (feat.circumstance)",
