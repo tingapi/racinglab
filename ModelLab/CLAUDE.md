@@ -14,9 +14,15 @@ too.
 
 ## Rules
 
-- **Status:** skeleton only. No code, `pyproject.toml` or `.venv` until P2 is approved (see `docs/ROADMAP.md` at the
-  repo root). P2 starts once VarLab feature family 1 exists.
-- Time splits are walk-forward only: no fold ever trains on dates at or after its test fold.
+- **Status:** part A only (2026-12-19): the Python project and the input layer (`src/modellab/inputs.py`: attach
+  the stores read-only, check each contract first). No models until the human approves the next step; see
+  `docs/STATUS.md`.
+- **Inputs in code:** only through `modellab.inputs.open_stores`, which refuses unpublished schemas. Keep the block
+  short. Never open a real store while its owner may be writing to it (DBLab's 06:00 update, a VarLab or
+  VarLabLegacy build); tests use dummy stores only.
+- **Requests** to other components go in `docs/requests/<TO>_<topic>.md` with a status line.
+- Time splits are walk-forward only: no fold ever trains on dates at or after its test fold. One exception: the
+  VarLab replication benchmark may also use leave-one-year-out (`docs/DECISIONS.md`, 2026-12-19).
 - SP-only backtests are labelled as not executable.
 - Reports go to `ModelLab/reports/`; derived data to `ModelLab/outputs/` (not in git).
 - Record decisions in `docs/DECISIONS.md` and state in `docs/STATUS.md`.

@@ -1,0 +1,40 @@
+"""modellab check [store ...]: attach the stores read-only, check each contract, print the result.
+
+This opens the real store files. Run it only when no other component is writing to them (DBLab's 06:00 update,
+a VarLab or VarLabLegacy build): while it holds a file open, the owner cannot open it for writing.
+"""
+import argparse
+import sys
+
+from .config import STORES
+from .inputs import InputError, open_stores
+
+
+def check(aliases) -> int:
+    bad = 0
+    for a in aliases:
+        try:
+            with open_stores(a) as inp:
+                c = inp.contracts[a]
+                print(f"{a:13} OK    version {c.version}  {c.path}")
+                for k, v in c.row.items():
+                    print(f"{'':13}       {k} = {v}")
+        except InputError as e:
+            bad += 1
+            print(f"{a:13} FAIL  {type(e).__name__}: {e}")
+    return 1 if bad else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="modellab")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="check the upstream stores' contracts (opens the real files)")
+    c.add_argument("stores", nargs="*", help=f"any of {', '.join(STORES)} (default: all)")
+    args = ap.parse_args(argv)
+    if args.cmd == "check":
+        return check(args.stores or list(STORES))
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
