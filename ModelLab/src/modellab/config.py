@@ -27,6 +27,9 @@ class Store:
         return Path(os.environ.get(f"MODELLAB_{self.alias.upper()}_PATH", self.path))
 
 
+# VarLab's published benchmark reference files (VarLab/docs/BENCHMARK.md section 8, STORE.md section 3)
+VARLAB_BENCHMARK = Path(os.environ.get("MODELLAB_VARLAB_BENCHMARK", REPO / "VarLab" / "outputs" / "benchmark"))
+
 STORES = {
     "dblab": Store(
         alias="dblab",

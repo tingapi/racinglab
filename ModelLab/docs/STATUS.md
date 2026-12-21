@@ -1,5 +1,18 @@
 # Status
 
+**2026-12-21: part B, the clogit replication of VarLab's pre-complex benchmark: MATCH (awaiting the human's review).**
+- Written from `VarLab/docs/BENCHMARK.md` and the published store only (VarLab's script not read):
+  `src/modellab/clogit.py` (Newton, ridge, step halving, no-variation drop), `scoring.py`, `folds.py`
+  (walk-forward check; leave-one-year-out only with `benchmark_only`), `bench/varlab.py` (`modellab bench-varlab
+  load|run|compare`). Tests: 29 pass.
+- Load (store open about 2 min, VarLab idle): 664,363 rows, 112,002 races, as the spec; no feature rows missing; no
+  contract drift since VarLab made its reference. Cache in `outputs/varlab_benchmark/data`.
+- Steps 0 and 2-6, panel and walk-forward, every fold: every race's log P(winner) within 8.6e-11 of VarLab's
+  (target 1e-6); scores equal to 5e-14; same races, field sizes, winners, kept/dropped columns, iterations;
+  coefficients within 2.3e-8; standardisation and E9-E13 fills identical. Panel 0.146242 / 0.155102 / 0.156586 /
+  0.158003 / 0.159313 / 0.160061; walk-forward 0.148257 / 0.154673 / 0.156032 / 0.157082 / 0.157804 / 0.158523.
+- Report: `reports/varlab_benchmark.md`. Fits: about 13 min in all (24 distinct fits, up to 64 s each).
+
 **2026-12-19: part A, the connection layer (approved by the human ahead of P2).**
 - Python project: `pyproject.toml` (duckdb, numpy, pandas; pytest), `.venv` on Python 3.12 (duckdb 2.0.1).
 - Input layer `src/modellab/inputs.py`, stores in `src/modellab/config.py`: `open_stores(...)` attaches DBLab

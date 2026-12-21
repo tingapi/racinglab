@@ -30,9 +30,23 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="check the upstream stores' contracts (opens the real files)")
     c.add_argument("stores", nargs="*", help=f"any of {', '.join(STORES)} (default: all)")
+    b = sub.add_parser("bench-varlab", help="replicate VarLab's pre-complex benchmark (load opens the VarLab store)")
+    b.add_argument("what", choices=["load", "run", "compare", "all"])
+    b.add_argument("--allow-drift", action="store_true", help="load even if the store changed since the reference")
     args = ap.parse_args(argv)
     if args.cmd == "check":
         return check(args.stores or list(STORES))
+    if args.cmd == "bench-varlab":
+        import json
+        from .bench import varlab as bv
+        steps = ["load", "run", "compare"] if args.what == "all" else [args.what]
+        for s in steps:
+            r = bv.load(args.allow_drift) if s == "load" else bv.run() if s == "run" else bv.compare()
+            if s == "compare":
+                print(f"verdict: {r['verdict']}  (report: ModelLab/reports/varlab_benchmark.md)")
+            else:
+                print(s, json.dumps({k: v for k, v in r.items() if k not in ("columns", "provenance")}, default=str)[:2000])
+        return 0
     return 2
 
 
