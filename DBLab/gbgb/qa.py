@@ -67,9 +67,9 @@ CHECKS = [
     ("dog counted twice in a race (excluding entries marked duplicate_entry)",
      "SELECT count(*) FROM (SELECT 1 FROM core.run WHERE status <> 'duplicate_entry' GROUP BY race_id, dog_id HAVING count(*) > 1)", "FAIL",
      "SELECT race_id, dog_id, count(*) FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
-    ("duplicate trap within a race",
-     "SELECT count(*) FROM (SELECT 1 FROM core.run GROUP BY race_id, trap HAVING count(*) > 1)", "WARN",
-     "SELECT race_id, trap, list(dog_id) FROM core.run GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
+    ("duplicate trap within a race (excluding duplicate_entry copies, already handled)",
+     "SELECT count(*) FROM (SELECT 1 FROM core.run WHERE status <> 'duplicate_entry' GROUP BY race_id, trap HAVING count(*) > 1)", "WARN",
+     "SELECT race_id, trap, list(dog_id) FROM core.run WHERE status <> 'duplicate_entry' GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 10"),
     ("resulted races (non-trial) with more than one winner and no dead heat",
      """SELECT count(*) FROM (
           SELECT r.race_id, count(*) FILTER (WHERE u.position = 1) AS w,
