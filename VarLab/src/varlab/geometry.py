@@ -23,22 +23,25 @@ LAP_BANDS = (("tight", 360.0), ("medium", 420.0), ("big", 1e9))                 
 
 
 def has_published(con):
+    """DBLab's curated geometry (DATA_NOTES G1-G3, contract 2.1 on): track shape, track x distance and the hare."""
     return con.execute("""SELECT count(*) FROM information_schema.tables WHERE table_catalog = 'src'
-                          AND table_schema = 'model' AND table_name IN ('track_geometry', 'track_distance')"""
-                       ).fetchone()[0] == 2
+                          AND table_schema = 'model'
+                          AND table_name IN ('track_geometry', 'track_distance', 'track_hare')""").fetchone()[0] == 3
 
 
 def _race_periods_sql(events, pub):
     """One row per race of `events`: race_id, venue_id, distance_m, race_date, period and published fields."""
     if pub:
         return f"""SELECT e.race_id, e.venue_id, e.distance_m, e.race_date, g.valid_from AS period,
-                          g.circumference_m AS lap_pub, g.hare, g.run_to_first_bend_m AS rtfb_track,
+                          g.circumference_m AS lap_pub, h.hare_side AS hare, g.run_to_first_bend_m AS rtfb_track,
                           d.n_bends AS n_bends_pub, d.run_to_first_bend_m AS rtfb_dist
                    FROM (SELECT DISTINCT race_id, venue_id, distance_m, race_date FROM {events}) e
                    LEFT JOIN src.model.track_geometry g ON g.track_id = e.venue_id
                         AND e.race_date BETWEEN g.valid_from AND coalesce(g.valid_to, DATE '9999-12-31')
                    LEFT JOIN src.model.track_distance d ON d.track_id = e.venue_id AND d.distance_m = e.distance_m
-                        AND e.race_date BETWEEN d.valid_from AND coalesce(d.valid_to, DATE '9999-12-31')"""
+                        AND e.race_date BETWEEN d.valid_from AND coalesce(d.valid_to, DATE '9999-12-31')
+                   LEFT JOIN src.model.track_hare h ON h.track_id = e.venue_id
+                        AND e.race_date BETWEEN h.valid_from AND coalesce(h.valid_to, DATE '9999-12-31')"""
     return f"""SELECT race_id, venue_id, distance_m, race_date, NULL::DATE AS period, NULL::DOUBLE AS lap_pub,
                       NULL::VARCHAR AS hare, NULL::DOUBLE AS rtfb_track, NULL::INTEGER AS n_bends_pub,
                       NULL::DOUBLE AS rtfb_dist

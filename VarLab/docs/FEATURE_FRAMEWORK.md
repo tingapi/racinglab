@@ -191,13 +191,17 @@ To take up when the flow reaches a natural point for each (noted during the cros
    counts are published (`*__run__n__*`). Open: whether k = 3 is right per measure (fit it, e.g. empirical Bayes),
    and whether models should also see the reliability explicitly (count, standard error, mean x count
    interactions). Natural point: the next feature-tuning pass or ModelLab's assessment (the human, 2026-12-14).
-6. **DBLab's track-geometry change:** on 2026-12-14 VarLab's geometry build (`varlab.geometry`, run by
-   `build-speed-par`) failed against DBLab build 36: DBLab's published track geometry no longer has a `hare`
-   column. Find out why (an intended DBLab contract change, a renamed or moved column, or a defect), and the
-   impact: `geo.*` still holds the last good build, so features are unchanged for now, but the next geometry
-   rebuild fails; the hare side feeds `geo.race` and the `rnr_hare` features (`geo_rnr`), and the track
-   geometry feeds lap and early-split measures. Check DBLab's `model.contract` and `DATA_NOTES.md`, then fix
-   VarLab's side (never DBLab's). Natural point: before the next geometry rebuild (the human, 2026-12-14).
+6. **DBLab's track-geometry change: cause found and fixed in code 2026-12-21; the rebuild is pending.** Not a
+   DBLab defect: DBLab publishes the hare in its own view, `model.track_hare` (`hare_side`, DATA_NOTES G3, contract
+   2.1; every track has a row), and VarLab read a `hare` column from `model.track_geometry`, where earlier builds
+   had it (DBLab moved it). `varlab.geometry` now joins `track_hare` (test: tests/test_geometry.py). Checked read-only against
+   DBLab build 45: published laps unchanged (689,026 races); hare unchanged where set (504,514 outside), and now set
+   for the races at the 10 tracks without a geometry row (731,603 outside, 8,261 inside at Valley, low confidence).
+   So far `hare` was NULL there, so the two core features on the hare key (`rnr_hare__speed_par__mean__hl365d`,
+   `rnr_hare__nfp__mean__hl365d`) measured form at the 19 tracks with geometry rather than hare side; after the
+   rebuild they are close to the dog's form everywhere. The rebuild (geo.*, then the feature tables on it) changes
+   core features and so every benchmark step from 2 on: do it with the next full store rebuild (canon from a newer
+   DBLab build), with a new store version and a rerun of tools/benchmark (the human decides when).
 7. **Age refinement (E19): closed 2026-12-21, clogit only; age is left to ModelLab.** The refinement (tools/age
    --refine: months past 36, the curve around the peak, ln days since the last run, age x layoff, age x distance)
    adds nothing to the age set: +0.0000 clogit, +0.0000 LightGBM (-0.0005 to +0.0005); age + layoff alone +0.0001
