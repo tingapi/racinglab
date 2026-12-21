@@ -1,12 +1,16 @@
-"""The pre-complex benchmark, for ModelLab's conditional-logit replication (request ModelLab/docs/requests/
-VARLAB_benchmark.md; spec docs/BENCHMARK.md). Rebuilds steps 0 and 2-6 of the ladder in docs/OPTIMAL_MODEL.html
-(conditional logit) from the published store only (feat.*, canon.*: docs/STORE.md), both schemes for every step:
+"""The pre-complex benchmark, for ModelLab's replication (requests ModelLab/docs/requests/VARLAB_benchmark.md and
+VARLAB_benchmark_lgbm.md; spec docs/BENCHMARK.md). Rebuilds steps 0 and 2-6 of the ladder in docs/OPTIMAL_MODEL.html
+(conditional logit, or with --model lgbm LightGBM from Betfair's log-odds) from the published store only (feat.*,
+canon.*: docs/STORE.md), both schemes for every step:
   panel        leave one year out over 2017-2019 (test y, trained on the other two)
   walkforward  2018 <- 2017, 2019 <- 2017-2018
 and writes the reference files to outputs/benchmark/: races.parquet (per race), folds.parquet (per fold and column),
 years.csv (per year and overall), columns.csv (the columns of each step, in order) and manifest.json (store contract,
-DBLab build, the reconciliation with the scores the ladder was drawn from).
-  python tools/benchmark/benchmark.py [--steps 0 2 3] [--schemes panel walkforward] [--columns-only]
+DBLab build, the reconciliation with the scores the ladder was drawn from). LightGBM writes to outputs/benchmark/lgbm/:
+the same files (folds.parquet per fold and column: gain importance), plus fold_<scheme>_<step>_<year>.txt (the model,
+save_model) and the validation race ids in validation.parquet.
+  python tools/benchmark/benchmark.py [--model clogit|lgbm] [--steps 0 2 3] [--schemes panel walkforward]
+         [--years 2018] [--threads 4] [--deterministic] [--out DIR] [--columns-only]
 """
 import argparse
 import csv
@@ -20,6 +24,10 @@ import duckdb
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+LGB = dict(learning_rate=0.05, num_leaves=15, min_data_in_leaf=2000, bagging_fraction=0.8, bagging_freq=1,
+           lambda_l2=10.0, max_bin=63, feature_fraction=0.5, verbose=-1, seed=0)   # as the ladder's tools ran
+MAX_ROUNDS, STOP, VALID_SHARE = 4000, 100, 0.15
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -57,8 +65,12 @@ STEPS = {
     4: ("+ E10", ["BF", "CORE", "CMT", "E9", "E10"], ("refine", "BF+CORE+CMT+BS+ET"), None),
     5: ("+ E11 + E12", ["BF", "CORE", "CMT", "E9", "E10", "E11", "E12"], ("formsrc", "BF+CORE+CMT+BS+BEP+BR+TF"), None),
     6: ("+ E13 (the core set)", ["BF", "CORE", "CMT", "E9", "E10", "E11", "E12", "E13"],
-        ("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF+CT"), "nn/scores_gru/wf__BF+CORE+CMT+BS+BEP+BR+TF+CT__clogit__{y}.npy"),
+        ("chgsrc", "BF+CORE+CMT+BS+BEP+BR+TF+CT"), "nn/scores_gru/wf__BF+CORE+CMT+BS+BEP+BR+TF+CT__{model}__{y}.npy"),
 }
+# LightGBM's columns are sampled by position (feature_fraction), so its order follows the tool each step was scored
+# with: step 5's (tools/bayes_form) put E11's rate columns (ae, sd, p, exp per event) before its field share / rank.
+E11_GROUPED = ([c for c in e11.FEATURES if not c.endswith(("__share", "__rank"))]
+               + [c for c in e11.FEATURES if c.endswith(("__share", "__rank"))])
 
 
 def column_sets(con):
@@ -78,9 +90,11 @@ def column_sets(con):
     return S
 
 
-def step_columns(S, step):
+def step_columns(S, step, model="clogit"):
     """(name, table, part) in fit order: bf and the core/comment columns in catalog order (tbl, name), then the
-    E-family columns in the order added, each column once."""
+    E-family columns in the order added, each column once (LightGBM step 5: E11 grouped, E11_GROUPED)."""
+    if model == "lgbm" and step == 5:
+        S = {**S, "E11": [(c, "bayes_rates") for c in E11_GROUPED]}
     parts = STEPS[step][1]
     first = [p for p in parts if p in ("BF", "CORE", "CMT")]
     a = {n: (t, p) for p in first for n, t in S[p]}
@@ -166,15 +180,68 @@ def fit(P, cols, train_years, test_year):
             "train_races": len(starts(P["race"][tr]))}
 
 
-def reference(step, scheme, y):
+def probs(eta, st):
+    sizes = np.diff(np.append(st, len(eta)))
+    e = np.exp(eta - np.repeat(np.maximum.reduceat(eta, st), sizes))
+    return e / np.repeat(np.add.reduceat(e, st), sizes)
+
+
+def fit_lgbm(P, cols, train_years, test_year, threads, deterministic=False):
+    """LightGBM from Betfair's log-odds (docs/BENCHMARK.md section 9): init_score = b x bf (b a 1-D conditional logit
+    on raw bf over the training rows), a softmax within race as the objective, early stopping on 15% of the training
+    races, the test year scored at the best iteration."""
+    import lightgbm as lgb
+    j = [P["col"][n] for n, _, _ in cols]
+    tr, te = np.isin(P["year"], train_years), P["year"] == test_year
+    Xtr, Xte = P["X"][tr][:, j].astype(np.float64), P["X"][te][:, j].astype(np.float64)
+    wtr, rtr = P["won"][tr], P["race"][tr]
+    btr = np.nan_to_num(P["X"][tr][:, P["col"]["bf"]].astype(np.float64), nan=-5.0)
+    bte = np.nan_to_num(P["X"][te][:, P["col"]["bf"]].astype(np.float64), nan=-5.0)
+    b, _ = report.clogit(btr[:, None], wtr, starts(rtr))
+    init_tr, init_te = b[0] * btr, b[0] * bte
+    rng = np.random.default_rng(0)
+    races = np.unique(rtr)
+    va_races = np.sort(rng.choice(races, int(VALID_SHARE * len(races)), replace=False))
+    va = np.isin(rtr, va_races)
+    fit_ = ~va
+    st_a, st_v = starts(rtr[fit_]), starts(rtr[va])
+
+    def obj(preds, data):
+        p = probs(preds.astype(np.float64), st_a)
+        return p - data.get_label(), np.maximum(p * (1 - p), 1e-6)
+
+    def feval(preds, data):
+        return "race_ll", -race_ll(preds.astype(np.float64), data.get_label(), st_v).mean(), False
+
+    dtr = lgb.Dataset(Xtr[fit_], label=wtr[fit_], init_score=init_tr[fit_], params={"max_bin": 63, "verbose": -1})
+    dva = lgb.Dataset(Xtr[va], label=wtr[va], init_score=init_tr[va], reference=dtr)
+    prm = dict(LGB, objective=obj, num_threads=threads, metric="None")
+    if deterministic:
+        prm.update(deterministic=True, force_row_wise=True)
+    bst = lgb.train(prm, dtr, num_boost_round=MAX_ROUNDS, valid_sets=[dva], feval=feval,
+                    callbacks=[lgb.early_stopping(STOP, verbose=False)])
+    eta = init_te + bst.predict(Xte, raw_score=True, num_iteration=bst.best_iteration)
+    st = starts(P["race"][te])
+    n = np.diff(np.append(st, te.sum()))
+    win = P["runner"][te][P["won"][te] == 1]
+    return {"race_id": P["race"][te][st], "n_runners": n, "winner_runner_id": win, "ll": race_ll(eta, P["won"][te], st),
+            # the returned booster keeps the trees up to the best iteration (they are the saved model); training ran
+            # STOP rounds past it, or to MAX_ROUNDS when it never stopped (best_iteration 0: every tree is used)
+            "bf_coef": float(b[0]), "best_iteration": int(bst.best_iteration),
+            "rounds": int(min(bst.best_iteration + STOP, MAX_ROUNDS)) if bst.best_iteration else MAX_ROUNDS,
+            "gain": bst.feature_importance("gain", iteration=bst.best_iteration), "model": bst,
+            "valid_races": va_races, "train_races": len(races), "fit_races": len(races) - len(va_races)}
+
+
+def reference(step, scheme, y, model="clogit"):
     """The saved per-race gains the ladder was drawn from, or None."""
     src, cell = STEPS[step][2]
     if scheme == "panel":
         sys.path.insert(0, str(ROOT / "tools" / "report"))
         import impact_report as I
-        p = I.path(src, cell, "clogit", y)
+        p = I.path(src, cell, model, y)
     else:
-        p = REP / STEPS[step][3].format(y=y) if STEPS[step][3] else None
+        p = REP / STEPS[step][3].format(model=model, y=y) if STEPS[step][3] else None
     return np.load(p) if p is not None and p.exists() else None
 
 
@@ -183,7 +250,13 @@ def main():
     ap.add_argument("--steps", nargs="+", type=int, default=list(STEPS))
     ap.add_argument("--schemes", nargs="+", default=list(SCHEMES))
     ap.add_argument("--columns-only", action="store_true", help="write columns.csv only (no fits)")
+    ap.add_argument("--model", choices=("clogit", "lgbm"), default="clogit")
+    ap.add_argument("--years", nargs="+", type=int, help="test years (default: every year of each scheme)")
+    ap.add_argument("--threads", type=int, default=4, help="LightGBM num_threads (the ladder ran with 4)")
+    ap.add_argument("--deterministic", action="store_true", help="LightGBM deterministic + force_row_wise")
+    ap.add_argument("--out", help="output folder (default outputs/benchmark, or its lgbm/ for LightGBM)")
     a = ap.parse_args()
+    out_dir = Path(a.out) if a.out else (OUT / "lgbm" if a.model == "lgbm" else OUT)
     t0 = time.time()
     con = duckdb.connect(str(ROOT / "outputs" / "varlab.duckdb"), read_only=True)
     contract = dict(zip([d[0] for d in con.execute("SELECT * FROM feat.contract").description],
@@ -194,52 +267,73 @@ def main():
     print(f"panel: {len(P['race']):,} rows, {len(starts(P['race'])):,} races, {len(P['col'])} columns "
           f"({time.time() - t0:.0f} s); E9-E13 NULLs filled: {sum(P['filled'].values()):,} values "
           f"in {len(P['filled'])} columns", flush=True)
-    OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / "columns.csv", "w", newline="", encoding="utf-8") as f:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with open(out_dir / "columns.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["step", "order", "column", "table", "part", "null_fill", "nulls_filled"])
         for s in STEPS:
-            for i, (n, t, p) in enumerate(step_columns(S, s), 1):
+            for i, (n, t, p) in enumerate(step_columns(S, s, a.model), 1):
                 fv = P["fill"].get(n)
                 w.writerow([s, i, n, t if t.startswith("canon.") else f"feat.{t}", p,
                             "" if fv is None else repr(float(fv)), P["filled"].get(n, 0)])
     if a.columns_only:
         return
-    races, folds, years, recon = [], [], [], []
+    races, folds, years, recon, valid = [], [], [], [], []
     for scheme in a.schemes:
         for s in a.steps:
-            cols = step_columns(S, s)
+            cols = step_columns(S, s, a.model)
             for y, train in SCHEMES[scheme].items():
+                if a.years and y not in a.years:
+                    continue
                 t1 = time.time()
-                r = fit(P, cols, train, y)
+                if a.model == "lgbm":
+                    r = fit_lgbm(P, cols, train, y, a.threads, a.deterministic)
+                    r["model"].save_model(str(out_dir / f"fold_{scheme}_{s}_{y}.txt"))
+                    valid.append(pa.table({"scheme": [scheme] * len(r["valid_races"]),
+                                           "step": np.full(len(r["valid_races"]), s, np.int8),
+                                           "test_year": np.full(len(r["valid_races"]), y, np.int16),
+                                           "race_id": r["valid_races"]}))
+                else:
+                    r = fit(P, cols, train, y)
                 gain = r["ll"] + np.log(r["n_runners"])
-                races.append(pa.table({"scheme": [scheme] * len(gain), "step": np.full(len(gain), s, np.int8),
+                races.append(pa.table({"model": [a.model] * len(gain), "scheme": [scheme] * len(gain),
+                                       "step": np.full(len(gain), s, np.int8),
                                        "test_year": np.full(len(gain), y, np.int16), "race_id": r["race_id"],
                                        "n_runners": r["n_runners"].astype(np.int16),
                                        "winner_runner_id": r["winner_runner_id"], "ll": r["ll"], "gain": gain}))
-                folds.append(pa.table({"scheme": [scheme] * len(cols), "step": np.full(len(cols), s, np.int8),
-                                       "test_year": np.full(len(cols), y, np.int16),
-                                       "train_years": ["-".join(map(str, train))] * len(cols),
-                                       "order": np.arange(1, len(cols) + 1, dtype=np.int16),
-                                       "column": [n for n, _, _ in cols], "coef": r["b"], "mean": r["mu"],
-                                       "sd": r["sd"], "kept": r["keep"],
-                                       "iterations": np.full(len(cols), r["iterations"], np.int16),
-                                       "train_races": np.full(len(cols), r["train_races"], np.int32)}))
+                k = len(cols)
+                base = {"scheme": [scheme] * k, "step": np.full(k, s, np.int8), "test_year": np.full(k, y, np.int16),
+                        "train_years": ["-".join(map(str, train))] * k, "order": np.arange(1, k + 1, dtype=np.int16),
+                        "column": [n for n, _, _ in cols], "train_races": np.full(k, r["train_races"], np.int32)}
+                if a.model == "lgbm":
+                    folds.append(pa.table({**base, "gain_importance": r["gain"],
+                                           "bf_coef": np.full(k, r["bf_coef"]),
+                                           "best_iteration": np.full(k, r["best_iteration"], np.int16),
+                                           "rounds": np.full(k, r["rounds"], np.int16),
+                                           "fit_races": np.full(k, r["fit_races"], np.int32),
+                                           "valid_races": np.full(k, len(r["valid_races"]), np.int32)}))
+                else:
+                    folds.append(pa.table({**base, "coef": r["b"], "mean": r["mu"], "sd": r["sd"], "kept": r["keep"],
+                                           "iterations": np.full(k, r["iterations"], np.int16)}))
                 years.append((scheme, s, y, len(gain), gain.mean()))
-                ref = reference(s, scheme, y)
+                ref = reference(s, scheme, y, a.model)
                 if ref is not None:
                     d = np.abs(gain - ref) if len(ref) == len(gain) else None
                     recon.append({"scheme": scheme, "step": s, "test_year": y, "races": len(gain),
                                   "ref_races": len(ref), "score": gain.mean(), "ref_score": float(ref.mean()),
                                   "max_abs_diff": None if d is None else float(d.max()),
                                   "races_diff_gt_1e-6": None if d is None else int((d > 1e-6).sum())})
+                its = (f"best {r['best_iteration']} of {r['rounds']} rounds" if a.model == "lgbm"
+                       else f"{r['iterations']} iterations")
                 print(f"{scheme} step {s} {y}: {gain.mean():.6f} over {len(gain):,} races, {len(cols)} columns, "
-                      f"{r['iterations']} iterations" + (f"; saved {ref.mean():.6f}, max |diff| "
+                      f"{its}" + (f"; saved {ref.mean():.6f}, max |diff| "
                       f"{recon[-1]['max_abs_diff']:.2e}" if ref is not None and len(ref) == len(gain) else "")
                       + f" ({time.time() - t1:.0f} s)", flush=True)
-    pq.write_table(pa.concat_tables(races), OUT / "races.parquet")
-    pq.write_table(pa.concat_tables(folds), OUT / "folds.parquet")
-    with open(OUT / "years.csv", "w", newline="", encoding="utf-8") as f:
+    pq.write_table(pa.concat_tables(races), out_dir / "races.parquet")
+    pq.write_table(pa.concat_tables(folds), out_dir / "folds.parquet")
+    if valid:
+        pq.write_table(pa.concat_tables(valid), out_dir / "validation.parquet")
+    with open(out_dir / "years.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["scheme", "step", "test_year", "races", "score"])
         for row in years:
@@ -247,15 +341,22 @@ def main():
         for scheme in a.schemes:                   # overall: the mean over all test races (not of the year means)
             for s in a.steps:
                 rs = [x for x in years if x[0] == scheme and x[1] == s]
+                if not rs:
+                    continue
                 n = sum(x[3] for x in rs)
                 w.writerow([scheme, s, "all", n, f"{sum(x[3] * x[4] for x in rs) / n:.6f}"])
     man = {"made_at": dt.datetime.now().isoformat(timespec="seconds"), "script": "tools/benchmark/benchmark.py",
            "spec": "docs/BENCHMARK.md", "feat_contract": {k: str(v) for k, v in contract.items()},
            "rows": int(len(P["race"])), "races": int(len(starts(P["race"]))),
            "races_per_year": {int(y): int(len(starts(P["race"][P["year"] == y]))) for y in YEARS},
-           "e9_e13_nulls_filled": P["filled"], "reconciliation": recon}
-    (OUT / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8", newline="")
-    print(f"written to {OUT} ({time.time() - t0:.0f} s)")
+           "e9_e13_nulls_filled": P["filled"], "reconciliation": recon, "model": a.model}
+    if a.model == "lgbm":
+        import lightgbm
+        man["lightgbm"] = {"version": lightgbm.__version__, "num_threads": a.threads,
+                           "deterministic": a.deterministic, "params": LGB, "max_rounds": MAX_ROUNDS,
+                           "early_stopping": STOP, "valid_share": VALID_SHARE, "numpy": np.__version__}
+    (out_dir / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8", newline="")
+    print(f"written to {out_dir} ({time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":

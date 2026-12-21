@@ -1,5 +1,7 @@
 # Status
 
+- 2026-12-21: LightGBM added to the benchmark (ModelLab's second request): `--model lgbm`, `outputs/benchmark/lgbm/`, BENCHMARK.md section 9; 30 fits in 25 min serial. Reproduces the ladder race by race except step 4 (E10 prototype: the ladder's step-4 LightGBM score is 0.0005 high, E10's gain +0.0015 not +0.0020). Deterministic across threads and `deterministic`. Open: correct the step-4 source in OPTIMAL_MODEL / E9_E13_VARIABLES (the human).
+
 - 2026-12-21: Track geometry (open question 6): the hare is read from DBLab's `model.track_hare` (G3) instead of a `hare` column `model.track_geometry` no longer has; tests/test_geometry.py. Verified read-only against DBLab build 45 (laps unchanged; hare now set for 739,864 more races, 8,261 of them inside at Valley). geo.* not rebuilt: it would change the two `rnr_hare__*` core features and the benchmark; pending the next full rebuild.
 
 - 2026-12-21: Age refinement (open question 7, tools/age --refine, scores in outputs/reports/age/scores_refine) done and closed. Five more columns (months past 36, (months - 36)^2 / 100, ln(1 + days since the last run), age x layoff, age x distance) over the full set + E13: AGE2 vs AGE +0.0000 clogit (1/3), +0.0000 LightGBM (-0.0005 to +0.0005); AGE + layoff alone +0.0000 / +0.0001. Age over the full set: clogit +0.0005 (+0.0003 to +0.0007, 3/3), LightGBM +0.0003 to +0.0005 with the interval touching zero. Age stays out of src (clogit only; ModelLab's). `--serial` added: the pool run hung with idle workers (cause unknown); serial with 16 threads takes 15 min.
