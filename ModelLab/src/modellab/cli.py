@@ -33,7 +33,19 @@ def main(argv=None) -> int:
     b = sub.add_parser("bench-varlab", help="replicate VarLab's pre-complex benchmark (load opens the VarLab store)")
     b.add_argument("what", choices=["load", "run", "compare", "all"])
     b.add_argument("--allow-drift", action="store_true", help="load even if the store changed since the reference")
+    lg = sub.add_parser("bench-legacy", help="VarLabLegacy over the benchmark (load opens the VarLabLegacy store)")
+    lg.add_argument("what", choices=["load", "run", "report", "all", "followup", "followup-report"])
+    lg.add_argument("--sets", nargs="*", help="blocks to fit (default: ALL and every family)")
     args = ap.parse_args(argv)
+    if args.cmd == "bench-legacy":
+        import json
+        from .bench import legacy as bl
+        fn = {"load": bl.load, "run": lambda: bl.run(args.sets), "report": bl.report, "followup": bl.followup,
+              "followup-report": bl.followup_report}
+        for s in (["load", "run", "report"] if args.what == "all" else [args.what]):
+            r = fn[s]()
+            print(s, json.dumps({k: v for k, v in r.items() if k != "provenance"}, default=str)[:3000])
+        return 0
     if args.cmd == "check":
         return check(args.stores or list(STORES))
     if args.cmd == "bench-varlab":

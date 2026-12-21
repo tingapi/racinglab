@@ -1,5 +1,25 @@
 # Status
 
+**2026-12-21: VarLabLegacy assessment, clogit (awaiting the human's review).** `src/modellab/bench/legacy.py`,
+`modellab bench-legacy load|run|report|followup|followup-report`; reports `reports/legacy_assessment.md` and
+`reports/legacy_followup.md`; caches in `outputs/legacy_assessment` and `outputs/legacy_followup` (including all
+1,671 VarLab catalog features for the benchmark rows, loaded while VarLab was idle). Same races, folds and fit as the
+replication; baselines steps 2 and 6 (step 6 decides porting).
+- All 818 legacy variables together lose (over step 6: panel -0.0004, walk-forward -0.0060): overfitting with the
+  light ridge. Consistent family gains: matchup ratings and run ratings; together (12 columns) over step 6 panel
+  +0.0009, walk-forward +0.0007, every year.
+- Top-k chosen inside each fold by training-year single gain: over step 6, top 25 of all +0.0015 panel / +0.0011
+  walk-forward, top 50 +0.0022 / +0.0015, every year. 15 of the top 25 are picked in at least 3 of 4 folds.
+- Overlap with VarLab: within-race R^2 of each candidate on step 6 and on the whole catalog. Little explained
+  (catalog R^2 under 0.25): market-surprise history (`*_winner_minus_..._prob_norm`), position change
+  (`*_countpositionchange`), some floorspeed history. Mostly explained: head-to-head floorspeed (0.96 vs `h2h__speed_par_diff`), sire-level
+  metres behind (0.89). The 7-day matchup ratings are only partly explained (0.67-0.74).
+- Next: the human's review; a porting list for VarLab; LightGBM test once VarLab answers the LightGBM request.
+
+**2026-12-21: LightGBM request to VarLab** (`docs/requests/VARLAB_benchmark_lgbm.md`, open, not yet passed on):
+LightGBM added to the benchmark (steps 0 and 2-6, panel and walk-forward), with its spec and reference outputs, so
+ModelLab's LightGBM can be matched before the legacy test uses it.
+
 **2026-12-21: part B, the clogit replication of VarLab's pre-complex benchmark: MATCH (awaiting the human's review).**
 - Written from `VarLab/docs/BENCHMARK.md` and the published store only (VarLab's script not read):
   `src/modellab/clogit.py` (Newton, ridge, step halving, no-variation drop), `scoring.py`, `folds.py`

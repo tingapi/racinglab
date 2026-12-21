@@ -22,7 +22,8 @@ too.
   VarLabLegacy build); tests use dummy stores only.
 - **Requests** to other components go in `docs/requests/<TO>_<topic>.md` with a status line.
 - Time splits are walk-forward only: no fold ever trains on dates at or after its test fold. One exception: the
-  VarLab replication benchmark may also use leave-one-year-out (`docs/DECISIONS.md`, 2026-12-19).
+  VarLab replication benchmark, and assessing features against it, may also use leave-one-year-out over 2017-2019,
+  reported with walk-forward (`docs/DECISIONS.md`, 2026-12-19 and 2026-12-21). 2020 onward stays untouched.
 - SP-only backtests are labelled as not executable.
 - Reports go to `ModelLab/reports/`; derived data to `ModelLab/outputs/` (not in git).
 - Record decisions in `docs/DECISIONS.md` and state in `docs/STATUS.md`.

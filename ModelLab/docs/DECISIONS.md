@@ -15,3 +15,17 @@ One dated line per decision, newest last.
   and benchmark spec. No real store is opened while another component may be writing to it; tests use dummy stores.
 - 2026-12-19: Requests to other components are written in ModelLab's own folder, `docs/requests/<TO>_<topic>.md`,
   with a status line; the other component answers in its own `docs/DECISIONS.md`.
+- 2026-12-21: ModelLab's clogit replication of VarLab's benchmark passed (race by race, max difference 8.6e-11); step 2
+  (Betfair + core 80 + comments) is the baseline for assessing other features (the human).
+- 2026-12-21: VarLabLegacy assessment (the human): do the 818 legacy variables add value over step 2 and over step 6
+  (the full non-complex VarLab set)? Step 6 decides what is ported to VarLab. Clogit first; LightGBM once ModelLab's
+  LightGBM matches VarLab's (request `docs/requests/VARLAB_benchmark_lgbm.md`).
+- 2026-12-21: The leave-one-year-out exception is extended to assessing features against VarLab's benchmark (the
+  human): reported as panel (2017-2019) and walk-forward (2018-2019) together. 2020 onward stays untouched, kept
+  for ModelLab's final models.
+- 2026-12-21: Porting legacy value to VarLab: plan A is to reverse-engineer each legacy variable from its name, the
+  human's definitions and the data; the legacy code is supplied only if that fails (the human). Definitions given:
+  `nap` = normalised away position (like `nfp`, but at the first crossing of the finish line); `nrap` = normalised
+  rank of runner age within the race, -0.5 to +0.5 from one age extreme to the other; `countpositionchange` =
+  probably how much the order changed between the first timing check and the finish (0 when every runner holds its
+  position), to be confirmed.
