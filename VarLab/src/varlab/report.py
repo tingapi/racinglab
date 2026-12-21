@@ -82,10 +82,11 @@ def _ll(X, b, won, starts, sizes):
             - np.log(np.add.reduceat(np.exp(eta - np.repeat(mx, sizes)), starts))).sum()
 
 
-def clogit(X, won, starts, iters=50, ridge=1e-6):
+def clogit(X, won, starts, iters=50, ridge=1e-6, info=None):
     """Conditional logit with several features (columns of X, standardised by the caller). Returns (b, LL gain per
     race vs uniform). Newton's method with step halving; a tiny ridge (ridge x races) keeps nearly collinear
-    columns solvable; columns with no within-race variation are dropped (their b is 0)."""
+    columns solvable; columns with no within-race variation are dropped (their b is 0). info (a dict), if given,
+    gets the Newton iterations used and the columns kept."""
     n, k = X.shape
     sizes = np.diff(np.append(starts, n))
     race = np.repeat(np.arange(len(starts)), sizes)
@@ -97,7 +98,8 @@ def clogit(X, won, starts, iters=50, ridge=1e-6):
     lam = ridge * len(starts)
     b = np.zeros(Xk.shape[1])
     ll = _ll(Xk, b, won, starts, sizes)
-    for _ in range(iters):
+    it = 0
+    for it in range(1, iters + 1):
         eta = Xk @ b
         e = np.exp(eta - np.repeat(np.maximum.reduceat(eta, starts), sizes))
         p = e / np.repeat(np.add.reduceat(e, starts), sizes)
@@ -116,6 +118,8 @@ def clogit(X, won, starts, iters=50, ridge=1e-6):
         b, ll = nb, nll
         if np.abs(t * step).max() < 1e-7:
             break
+    if info is not None:
+        info.update(iterations=it, keep=keep)
     full = np.zeros(k)
     full[keep] = b
     return full, (ll + np.log(sizes).sum()) / len(starts)

@@ -113,12 +113,14 @@ class Adapter:
     capabilities: group -> note, for every group the source supplies besides core.
     build_id:     fn(con) -> the source build id.
     check:        fn(con) -> None, raises if the source contract fails (run before building).
+    contract_version: fn(con) -> the source's contract version (a string), or None.
     """
     name: str
     sql: str
     capabilities: dict
     build_id: object
     check: object = None
+    contract_version: object = None
 
 
 def build(con, adapter, table="canon.event", before_ts=None, check=True, log=print):
@@ -159,8 +161,10 @@ def build(con, adapter, table="canon.event", before_ts=None, check=True, log=pri
     n = con.execute(f"SELECT count(*), count(DISTINCT race_id) FROM {table}").fetchone()
     con.execute(f"""CREATE OR REPLACE TABLE {schema}.contract AS
                     SELECT ?::VARCHAR AS canonical_version, ?::VARCHAR AS source, ?::BIGINT AS src_build_id,
-                           now()::TIMESTAMP AS built_at, ?::BIGINT AS entries, ?::BIGINT AS races""",
-                [VERSION, adapter.name, build_id, n[0], n[1]])
+                           now()::TIMESTAMP AS built_at, ?::BIGINT AS entries, ?::BIGINT AS races,
+                           ?::VARCHAR AS src_contract_version""",
+                [VERSION, adapter.name, build_id, n[0], n[1],
+                 None if adapter.contract_version is None else str(adapter.contract_version(con))])
     log(f"{table}: {n[0]:,} entries, {n[1]:,} races from {adapter.name} (canonical {VERSION})"
         + (f" (before {before_ts})" if before_ts else ""))
     return n[0]

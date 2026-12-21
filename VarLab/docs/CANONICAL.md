@@ -10,7 +10,7 @@ greyhounds, Australian trots …) needs only a new adapter, never feature change
 |---|---|
 | `canon.event` | one row per entry (runner in a race), canonical columns in the order below, then source extras `x_*` |
 | `canon.capabilities` | per capability group: `supplied` by the source, and a note |
-| `canon.contract` | `canonical_version`, `source`, `src_build_id`, `built_at`, `entries`, `races` |
+| `canon.contract` | `canonical_version`, `source`, `src_build_id`, `built_at`, `entries`, `races`, `src_contract_version` (the source's contract version, e.g. DBLab 2.1) |
 | `canon.market_<point>` | dblab_gbgb only: each runner's exchange prices at one decision lead (`varlab.market`) |
 
 Build: `python -m varlab.cli build-canon` (checks DBLab's contract first). Key: `(source, race_id, runner_id)`, one

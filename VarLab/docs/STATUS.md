@@ -1,5 +1,7 @@
 # Status
 
+- 2026-12-21: ModelLab's benchmark request answered. `feat.contract` (store 0.1) is in the store and rewritten by every feature build; `docs/STORE.md` says what is published; `docs/BENCHMARK.md` is the spec of the pre-complex benchmark (steps 0 and 2-6, conditional logit, panel and walk-forward); `tools/benchmark/benchmark.py` rebuilds it from `feat.*` / `canon.*` only into `outputs/benchmark/` (about 17 min). It reproduces the saved ladder scores race by race (step 4 to 4e-8 a year: the ladder used the E10 prototype). Next: ModelLab replicates it.
+
 **2026-12-20: docs/E9_E13_VARIABLES.html (tools/report/variables_report.py + template): E9-E13 explained for a human reader.** Each family's idea, its fitted settings in plain units (from the modules' PARAMS), its columns (from FEATURES), its ladder gain, the variants tried; one dog's E9 rating over its career (runner 277574, back after 140 days off) and the race card of its return with all five. Section 7, the Kalman question: E9, E10 and E12 already are Kalman filters and the usual variants failed; a trend, an age / layoff-dependent drift or a per-band state are unlikely to pay on top of REC, SEG and the GRU; no new Kalman model (age / layoff drift, if anything, inside the age refinement, open question 7). Linked from OPTIMAL_MODEL section 3.
 
 **2026-12-19: The optimal report's open points (tools/nn/overnight.sh, nodog.sh, tools/refit; summary in outputs/reports/nn/overnight/summary.md).**

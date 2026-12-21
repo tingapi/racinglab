@@ -1,0 +1,174 @@
+# The pre-complex benchmark (conditional logit, steps 0 and 2-6)
+
+The spec of the scores VarLab used for its feature decisions: steps 0 and 2-6 of the ladder in
+`docs/OPTIMAL_MODEL.html`, conditional logit. It is written for ModelLab's replication (request
+`ModelLab/docs/requests/VARLAB_benchmark.md`), and is meant to be complete without VarLab's code.
+
+- **Code:** `tools/benchmark/benchmark.py`. It reads the published store only (`feat.*`, `canon.*`: `docs/STORE.md`).
+- **Reference files:** `outputs/benchmark/` (section 8).
+- **Built from:** store 0.1 (`feat.contract`), DBLab contract 2.1, build 33, on 2026-12-21.
+
+## 1. Races and rows
+
+**A race is in the set** when all of these hold in `canon.event`:
+
+- `race_date` is from 2017-01-01 to 2019-12-31;
+- `race_kind = 'race'` (no trials) and `race_status = 'resulted'`;
+- exactly one entry has `entry_status = 'ran'` and `finish_pos = 1`. So dead-heat races are excluded, and none are
+  left;
+- at least 2 entries have `entry_status` in (`ran`, `dnf`, `disqualified`);
+- every such entry has an `sp_decimal`, and a `canon.market_m060` row with both `bf_win_back0` and `bf_win_lay0`
+  not NULL.
+
+That gives **112,002 races**: 28,320 in 2017, 41,587 in 2018 and 42,095 in 2019.
+
+**The rows** are the race's entries with `entry_status` in (`ran`, `dnf`, `disqualified`): 664,363 in all,
+ordered by `race_id`, then `runner_id`.
+
+- Non-runners and void entries are neither rows nor part of the conditions.
+- `n_runners` is the number of rows in the race.
+
+**Target:** `won = 1` for the entry with `entry_status = 'ran'` and `finish_pos = 1`, else 0. There is exactly one
+per race.
+
+## 2. The Betfair column
+
+`bf = ln(2 / (bf_win_back0 + bf_win_lay0))` from `canon.market_m060`, the joined row for the same
+`(race_id, runner_id)`. This is the log of the implied probability at the back/lay mid price, 60 s before the off.
+
+- It is not normalised within the race: a constant per race cancels in a conditional logit.
+- It is computed in double precision, then **stored as float32** (section 4).
+
+## 3. Columns per step
+
+`outputs/benchmark/columns.csv` holds one row per step and column, in fit order, with these fields:
+
+| Field | What |
+|---|---|
+| `step` | the ladder step |
+| `order` | the column's place in the fit |
+| `column` | the column name |
+| `table` | `canon.market_m060` or `feat.<tbl>` |
+| `part` | which part of the step the column belongs to (below) |
+| `null_fill` | E9-E13 only: the value used for NULLs (section 4) |
+| `nulls_filled` | E9-E13 only: how many values that fill replaced |
+
+| Step | Parts | Columns |
+|---|---|---|
+| 0 | BF | 1 |
+| 2 | BF + CORE + CMT | 260 |
+| 3 | + E9 (`feat.bayes_speed`, 13) | 273 |
+| 4 | + E10 (`feat.bayes_early`, 17) | 290 |
+| 5 | + E11 (`feat.bayes_rates`, 56) + E12 (`feat.bayes_trainer`, 7) | 353 |
+| 6 | + E13 (`feat.circumstance`, 27): the core set | 380 |
+
+- **CORE** is the 80 core features (`varlab.features.core_set`).
+- **CMT** is every `feat.catalog` feature whose `capabilities` contain `comments`, excluding the E9-E13 tables. E11 is
+  comment-dependent too, but it is its own step.
+- CORE and CMT overlap. Together they are 259 distinct columns, placed after `bf` in catalog order (`tbl`, then `name`).
+- The E-family columns follow in the order the steps add them.
+- Column order does not change the fit beyond rounding.
+
+## 4. Values, missing values and standardisation
+
+- **Precision.** Every value is float32: feature tables store REAL, and `bf` is cast to float32. The arithmetic below
+  is done in float64 on those values.
+- **E9-E13 NULLs.** Before anything else, each one is replaced by the column's mean over all rows of all three years,
+  computed in float32. That mean includes the test year: a small look-ahead kept so the numbers match the report. The
+  values used are `null_fill` in `columns.csv`. 99,171 values in 13 columns are filled:
+  - the 9 grade, distance and track change columns of E13, 10,906 each: about 1.6% of rows, runners with no earlier
+    race;
+  - `cc__wt_dev`, `cc__wt_step` and `cc__wt_slope`, 163 each;
+  - `cc__wt_sd`, 528.
+
+  E9-E12 have no NULLs in the set.
+- **Standardisation.** For each fold and column, take the mean and the population sd (ddof 0) over the **training
+  rows**, ignoring NULLs. An sd of 0 becomes 1. Then `z = (x - mean) / sd`.
+- **Remaining NULLs** (core and comment columns) are set to 0 *after* standardising, i.e. to the training mean.
+- `bf` is standardised like every other column, and its coefficient is fitted. There is no fixed offset and no
+  intercept (it would cancel).
+
+## 5. The fit
+
+A conditional logit: P(i wins race r) = exp(z_i · b) / Σ_{j in r} exp(z_j · b). It is fitted on the training rows by
+Newton's method:
+
+1. **Drop the columns with no within-race variation.** A column is dropped when
+   Σ_rows (z - race mean of z)² ≤ 1e-9 × (number of training rows). Its coefficient is 0.
+   - In the published folds this drops `shp__race_crowd` (steps 2-6) and eight E13 race-level columns (step 6):
+     `cc__dst_band`, `cc__grd_level`, `cc__grd_level_n`, `cc__track_level`, `cc__type_hp`, `cc__type_hurdle`,
+     `cc__type_it` and `cc__type_open`.
+   - `folds.parquet` column `kept` records each column's status.
+2. **Ridge.** λ = 1e-6 × (number of training races). The objective is LL(b) - ½ λ ‖b‖², where
+   LL(b) = Σ_races [z_winner · b - log Σ_j exp(z_j · b)].
+3. **Start** with b = 0.
+4. **Each iteration** (at most 50):
+   - p_j is the within-race softmax, and m_r = Σ_{j in r} p_j z_j;
+   - the gradient is g = Σ_races (z_winner - m_r) - λ b;
+   - the Hessian is H = -Σ_rows p_j (z_j - m_r)(z_j - m_r)ᵀ - λ I;
+   - the step is s = solve(H, g).
+5. **Step halving.** With t = 1, try b_new = b - t s. Accept it if objective(b_new) ≥ objective(b) - 1e-9;
+   otherwise halve t and try again, at most 30 times. After 30 halvings, take the last b_new.
+6. **Stop** when max |t s| < 1e-7. The folds take 5-6 iterations (`folds.parquet` column `iterations`).
+
+## 6. Score
+
+For each test race:
+
+- `ll = log P(winner)` under the fitted b;
+- `gain = ll + ln(n_runners)`, the gain over a uniform pick, in nats per race.
+
+**The score** of a year is the mean gain over its test races. The overall score is the **mean over all test races
+pooled**, not the mean of the year means.
+
+**Comparing two models** (as in the reports):
+
+- Take d = gain_new - gain_base per race, over all test races pooled.
+- The 95% interval is mean(d) ± 1.96 × sd(d, ddof 1) / √n.
+- "Better in k of 3 years" counts the years where the new model's year score is higher.
+
+## 7. Folds
+
+| Scheme | Test year | Trained on |
+|---|---|---|
+| panel | 2017 | 2018-2019 |
+| panel | 2018 | 2017, 2019 |
+| panel | 2019 | 2017-2018 |
+| walkforward | 2018 | 2017 |
+| walkforward | 2019 | 2017-2018 |
+
+Walk-forward 2019 is the same fit as the panel's 2019 fold. In every fold the standardisation (section 4) comes from
+that fold's training rows only.
+
+## 8. Results and reference files
+
+| Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.140304 | 0.144324 | 0.152133 | **0.146242** | 0.144333 | 0.152133 | **0.148257** |
+| 2 | 0.150850 | 0.154371 | 0.158684 | **0.155102** | 0.150614 | 0.158684 | **0.154673** |
+| 3 | 0.152625 | 0.156528 | 0.159308 | **0.156586** | 0.152715 | 0.159308 | **0.156032** |
+| 4 | 0.154186 | 0.158377 | 0.160200 | **0.158003** | 0.153925 | 0.160200 | **0.157082** |
+| 5 | 0.156362 | 0.159591 | 0.161023 | **0.159313** | 0.154545 | 0.161023 | **0.157804** |
+| 6 | 0.157204 | 0.160887 | 0.161168 | **0.160061** | 0.155846 | 0.161168 | **0.158523** |
+
+**Reconciliation with the scores the ladder was drawn from.** The script compares each race with the saved per-race
+gains and records the result in `manifest.json` under `reconciliation`.
+
+- **Steps 0, 2, 3, 5, 6 (panel) and step 6 (walk-forward):** identical, with every race within 3e-13.
+- **Step 4 (panel):** the year scores agree to 4e-8, and single races differ by up to 1.2e-3. The ladder's step-4
+  scores were made with the E10 prototype (`cmp.bayes_refine`, the heavy-tailed early rating before it was published).
+  This benchmark uses the published `feat.bayes_early`. The reference is this benchmark.
+- **The other walk-forward steps** were never scored before. These are their first numbers.
+
+**Files in `outputs/benchmark/`:**
+
+| File | What |
+|---|---|
+| `races.parquet` | one row per scheme, step, test year and race: `scheme`, `step`, `test_year`, `race_id`, `n_runners`, `winner_runner_id`, `ll`, `gain` |
+| `folds.parquet` | one row per fold and column: `scheme`, `step`, `test_year`, `train_years`, `order`, `column`, `coef` (on the standardised scale), `mean`, `sd` (the standardisation), `kept`, `iterations`, `train_races` |
+| `years.csv` | the scores above (`test_year = all` for the pooled score) |
+| `columns.csv` | section 3 |
+| `manifest.json` | `feat.contract`, row and race counts, the E9-E13 fills, the reconciliation |
+
+Rebuild everything with `python tools/benchmark/benchmark.py` (about 17 minutes); `--columns-only` writes
+`columns.csv` alone.

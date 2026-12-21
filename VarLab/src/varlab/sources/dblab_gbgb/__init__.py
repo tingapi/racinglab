@@ -30,5 +30,6 @@ ADAPTER = canonical.Adapter(
         "exchange": "Betfair / Betdaq snapshots via varlab.market (B5-B8)",
     },
     build_id=_build_id,
+    contract_version=lambda con: con.execute("SELECT contract_version FROM src.model.contract").fetchone()[0],
     check=lambda con: contract.check(con, log=lambda *a: None),
 )

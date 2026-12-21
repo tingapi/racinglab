@@ -1,5 +1,6 @@
 """Feature store: one table per feature group in schema `feat`, keyed (source, race_id, runner_id), REAL values
-(NULL = not available), plus feat.catalog (one row per feature) and feat.skipped (features a source can't supply).
+(NULL = not available), plus feat.catalog (one row per feature), feat.skipped (features a source can't supply) and
+feat.contract (one row, the published store contract: docs/STORE.md).
 """
 import datetime as dt
 
@@ -8,6 +9,8 @@ import pyarrow as pa
 
 SCHEMA = "feat"
 SELECTION = ("2017-01-01", "2019-12-31")   # docs/PILOT.md "Timeframe"
+STORE_VERSION = "0.1"    # docs/STORE.md: the major changes when the layout or a column's meaning changes
+DECISION_LEAD_S = 60     # the current race's exchange prices are those 60 s before the off (feat.mkt_m060)
 
 CATALOG_DDL = f"""
 CREATE TABLE IF NOT EXISTS {SCHEMA}.catalog (
@@ -77,3 +80,22 @@ def record(con, tbl, entries, skipped=(), source=None, events="canon.event"):
     if skipped:
         con.executemany(f"INSERT INTO {SCHEMA}.skipped VALUES (?, ?, ?, ?)",
                         [(n, tbl, ",".join(sorted(miss)), source) for n, miss in skipped])
+    write_contract(con, events)
+
+
+def write_contract(con, events="canon.event"):
+    """(Re)write feat.contract, the one-row store contract (docs/STORE.md), from canon.contract and feat.catalog."""
+    con.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+    con.execute(CATALOG_DDL)
+    schema = events.split(".")[0]
+    has_ver = con.execute("""SELECT count(*) FROM duckdb_columns() WHERE schema_name = ? AND table_name = 'contract'
+                             AND column_name = 'src_contract_version'""", [schema]).fetchone()[0]
+    ver = "src_contract_version" if has_ver else "NULL::VARCHAR"
+    con.execute(f"""CREATE OR REPLACE TABLE {SCHEMA}.contract AS
+        SELECT ?::VARCHAR AS store_version,
+               (SELECT min(race_date) FROM {events}) AS data_from, (SELECT max(race_date) FROM {events}) AS data_to,
+               (SELECT count(*) FROM {SCHEMA}.catalog)::BIGINT AS variables,
+               (SELECT count(DISTINCT tbl) FROM {SCHEMA}.catalog)::BIGINT AS tables,
+               {ver} AS dblab_contract_version, src_build_id::VARCHAR AS dblab_builds,
+               canonical_version, source, ?::INTEGER AS decision_lead_s, now()::TIMESTAMP AS built_at
+        FROM {schema}.contract""", [STORE_VERSION, DECISION_LEAD_S])

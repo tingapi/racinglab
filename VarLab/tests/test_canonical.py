@@ -82,6 +82,18 @@ def test_gbgb_canonical_columns_and_capabilities(synthetic):
     assert not {"conn.driver", "conn.jockey", "conn.breeder"} & have
     row = synthetic.execute("SELECT canonical_version, source, src_build_id, entries FROM canon.contract").fetchone()
     assert row == (canonical.VERSION, "dblab_gbgb", 7, 10)
+    assert synthetic.execute("SELECT src_contract_version FROM canon.contract").fetchone()[0] == "2.0"
+
+
+def test_feat_contract_follows_canon_and_catalog(synthetic):
+    from varlab import store
+    build_gbgb(synthetic)
+    store.TableWriter(synthetic, "t1").write(
+        synthetic.execute("SELECT source, race_id, runner_id FROM canon.event").fetchnumpy(), {"f1": [1.0] * 10})
+    store.record(synthetic, "t1", [{"name": "f1", "family": "x"}])
+    row = synthetic.execute("""SELECT store_version, variables, tables, dblab_contract_version, dblab_builds,
+                                      canonical_version, decision_lead_s, data_from <= data_to FROM feat.contract""").fetchall()
+    assert row == [(store.STORE_VERSION, 1, 1, "2.0", "7", canonical.VERSION, 60, True)]
 
 
 def test_trots_source_builds_through_the_same_path(trots):
