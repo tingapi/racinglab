@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The E9–E13 variables: what they capture</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --line: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --bar-track: #ececea;
+  --good: #008a17; --warn: #b77b00; --muted: #8a8a8a; --accent-bg: #eef4fc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --bar-track: #262626;
+    --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --line: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --bar-track: #262626;
+  --good: #0aac23; --warn: #d28e05; --muted: #8a8a8a; --accent-bg: #16202c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p, li { max-width: 78ch; }
+.lede { color: var(--text-secondary); margin: 0 0 22px; }
+.sub { color: var(--text-secondary); font-size: 12.5px; line-height: 1.35; }
+code { font: 12.5px ui-monospace, Consolas, monospace; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile .k { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-secondary); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; font-size: 13.5px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+th { font-size: 12px; color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.bar { width: 110px; height: 10px; background: var(--bar-track); border-radius: 4px; margin-top: 5px; }
+.bar span { display: block; height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 0; }
+.bar:hover span { filter: brightness(1.15); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 10px;
+  border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .03em; }
+.tag.strong { color: var(--good); } .tag.useful { color: var(--series-1); }
+.tag.minor { color: var(--warn); } .tag.weak { color: var(--muted); } .tag.benchmark { color: var(--text-secondary); }
+.note { background: var(--accent-bg); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.ladder td:first-child { white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .bar { width: 70px; } }
+.hbar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar .t { height: 12px; background: var(--bar-track); border-radius: 4px; }
+.hbar .t span { display: block; height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.hbar .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+footer { margin-top: 48px; color: var(--text-secondary); font-size: 12.5px; }
+</style>
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:6px 0 8px;font-size:13px;color:var(--text-secondary)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
+.scroll{overflow-x:auto}
+.scroll th{white-space:normal;min-width:64px;vertical-align:bottom}
+ul.tight li{margin:3px 0}
+table.cols-list td:first-child{white-space:nowrap}
+details{margin:8px 0 14px}
+details summary{cursor:pointer;color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+
+<h1>The E9–E13 variables: what they capture</h1>
+<p class="lede">Five families of features, 120 columns in all, that turn each dog's past runs into numbers a
+model can use: how fast it is (E9), how quickly it breaks (E10), how often it does particular things (E11), how its
+trainer's dogs are running (E12), and how today's race differs from its recent ones (E13). This page explains each in
+plain terms, shows them on a real dog and race, and answers one question: would another Kalman-filter model of dog
+speed add anything? <b>No: E9 and E10 already are Kalman filters</b> (section 7).</p>
+
+<h2>1. At a glance</h2>
+<table>
+<tr><th>Family</th><th>The question it answers</th><th>How</th><th class="num">Columns</th>
+<th class="num">Gain when added<br><span class="sub">conditional logit / LightGBM</span></th></tr>
+<tr><td><b>E9</b> speed rating</td><td>How fast is this dog now, and how sure are we?</td><td>A Kalman filter per dog
+on its speed figures</td><td class="num">13</td><td class="num">+0.0015 / +0.0018</td></tr>
+<tr><td><b>E10</b> early-pace rating</td><td>How quickly does it break, and will it clear its neighbours?</td><td>The
+same filter on the early figure, robust to missed breaks</td><td class="num">17</td>
+<td class="num">+0.0014 / +0.0020</td></tr>
+<tr><td><b>E11</b> event rates</td><td>How often does it win, break slowly, meet trouble, run wide… against what was
+expected?</td><td>Counts against expectation, shrunk to the average</td><td class="num">56</td>
+<td class="num" rowspan="2">+0.0013 / +0.0008<br><span class="sub">added together</span></td></tr>
+<tr><td><b>E12</b> trainer form</td><td>Are this trainer's dogs running above or below their ratings?</td><td>A
+Kalman filter per trainer on its dogs' surprises</td><td class="num">7</td></tr>
+<tr><td><b>E13</b> change of circumstance</td><td>Is today a step up in grade, a new distance, after a weight
+change?</td><td>Today's race against the dog's recent ones</td><td class="num">27</td>
+<td class="num">+0.0007 / +0.0024</td></tr>
+</table>
+<p class="sub">Gains are steps 3–6 of the recommended model's ladder (docs/OPTIMAL_MODEL.html): the extra log-score
+per race when the family is added to everything before it, on 112,002 races of 2017–2019 scored out of sample.
+Each step improved the score in all three test years. For scale: the full recommended model gains 0.0240 per race over Betfair alone, so +0.001 is about
+4% of that.</p>
+
+<div class="note"><b>Rules every family follows.</b> A feature for a race on day D uses only races and trials before D
+(nothing from the same day) and what is declared for the race: the track, distance, grade, traps and runners. Every
+family passes the project's as-at check: rebuilt from earlier days only, each value is identical. The settings of each
+family were fitted once on 2015–2016 and are fixed constants; the years they are judged on (2017–2019) were never
+used to fit them.</div>
+
+<h2>2. E9: the speed rating</h2>
+<h3>The idea</h3>
+<p>Each run gives a speed figure: how fast the dog ran against the par time for that track and distance, adjusted
+for how fast the track was running that day and for the time it lost to trouble (bumped, checked, baulked) according
+to the race comment. 100 is par, higher is faster. One figure is a noisy measurement of the dog's ability. E9 keeps a
+<b>running estimate</b> of that ability with its uncertainty:</p>
+<ul class="tight">
+<li>after each run, the estimate moves toward the new figure, more when the estimate is uncertain and less when the dog
+is erratic;</li>
+<li>between runs, ability is allowed to drift, so the uncertainty grows with time off;</li>
+<li>a new dog starts at the average with a wide uncertainty.</li>
+</ul>
+<p>This is a Kalman filter (a "local-level" model), the standard way to track a quantity that changes slowly and is
+seen only through noisy measurements.</p>
+
+<h3>How it works, in numbers</h3>
+<ul class="tight">
+<li><b>One run's noise:</b> about ±0.80 speed points (one s.d.) for a typical dog. Each dog's noise is
+learned from its own errors, so a consistent dog's runs count for more. A new dog starts at the average consistency,
+weighted as if 30 runs had been seen.</li>
+<li><b>Drift:</b> ability can wander about ±0.97 points over 100 days and ±1.85 over a year.
+So after a long break the rating is less certain and the next runs move it more.</li>
+<li><b>A new dog:</b> starts at 99.2 ± 1.73.</li>
+<li><b>Trials</b> count for less, with their noise ×3.1, and are adjusted for running in small trial fields.</li>
+<li><b>Runs that aren't clean</b>, such as falls, fail to finish or no usable time, carry no information and are
+skipped.</li>
+<li><b>Race probabilities:</b> each runner's next run is drawn from its rating and its predictive spread, and P(win),
+P(top 2) and P(top 3) follow. Clean-run spread alone is too confident, because a race is decided by pace and trouble
+too, so the spread is widened ×2.15, fitted on the 2015–2016 winners.</li>
+</ul>
+
+<h3>On a real dog</h3>
+<p>One dog's career (July 2017 to February 2019): 60 races and trials, 59 of them clean. The
+dots are its figures; the line is its E9 rating <b>before</b> each run, the value a model would have seen that
+morning; the band is ±1 s.d. of the rating.</p>
+<div class="legend"><span><i style="background:#257de0"></i>clean race run (its figure)</span><span><i style="background:transparent;border:2px solid #257de0"></i>clean trial</span><span><i style="background:transparent;border:2px solid var(--text-secondary)"></i>not clean: ignored by the filter</span><span><i style="background:#f47230"></i>E9 rating before the run, ± 1 s.d. band</span></div><svg viewBox="0 0 720 300" width="100%" style="max-width:720px;font:12px system-ui,sans-serif" role="img" aria-label="One dog's speed figures and its E9 rating before each run"><line x1="52" x2="704" y1="256.0" y2="256.0" stroke="var(--line)"/><text x="46" y="260.0" text-anchor="end" fill="var(--text-secondary)">95</text><line x1="52" x2="704" y1="218.0" y2="218.0" stroke="var(--line)"/><text x="46" y="222.0" text-anchor="end" fill="var(--text-secondary)">96</text><line x1="52" x2="704" y1="180.0" y2="180.0" stroke="var(--line)"/><text x="46" y="184.0" text-anchor="end" fill="var(--text-secondary)">97</text><line x1="52" x2="704" y1="142.0" y2="142.0" stroke="var(--line)"/><text x="46" y="146.0" text-anchor="end" fill="var(--text-secondary)">98</text><line x1="52" x2="704" y1="104.0" y2="104.0" stroke="var(--line)"/><text x="46" y="108.0" text-anchor="end" fill="var(--text-secondary)">99</text><line x1="52" x2="704" y1="66.0" y2="66.0" stroke="var(--line)"/><text x="46" y="70.0" text-anchor="end" fill="var(--text-secondary)">100</text><line x1="52" x2="704" y1="28.0" y2="28.0" stroke="var(--line)"/><text x="46" y="32.0" text-anchor="end" fill="var(--text-secondary)">101</text><text x="52.0" y="274" fill="var(--text-secondary)">2017</text><text x="340.4" y="274" fill="var(--text-secondary)">2018</text><text x="650.4" y="274" fill="var(--text-secondary)">2019</text><text x="378" y="294" text-anchor="middle" fill="var(--text-secondary)">date of the run</text><polygon points="83.9,157.1 91.1,141.3 100.4,135.8 116.9,126.5 122.0,126.2 136.5,122.9 152.9,112.5 159.1,100.1 165.3,87.2 172.5,92.0 177.7,89.2 196.2,77.6 366.2,129.7 372.3,140.1 384.7,127.6 390.9,126.2 434.1,115.5 456.8,168.0 468.1,138.7 474.3,130.6 481.5,125.0 488.7,126.5 497.0,121.1 502.1,113.5 509.3,112.8 520.7,101.2 525.8,108.9 534.0,109.0 541.3,115.1 546.4,129.2 550.5,131.7 554.6,131.3 559.8,137.6 568.0,145.6 577.3,138.5 584.5,126.8 596.9,136.9 605.1,136.7 611.3,139.8 624.7,136.6 631.9,137.4 650.4,134.5 657.6,105.5 667.9,96.9 675.2,107.4 683.4,101.2 689.6,97.2 698.8,92.1 704.0,96.4 704.0,130.3 698.8,128.4 689.6,131.9 683.4,137.6 675.2,144.0 667.9,135.5 657.6,143.7 650.4,177.7 631.9,174.3 624.7,176.1 611.3,175.2 605.1,174.2 596.9,175.7 584.5,162.3 577.3,174.5 568.0,179.7 559.8,169.0 554.6,162.4 550.5,163.7 546.4,163.0 541.3,150.6 534.0,145.0 525.8,144.1 520.7,139.3 509.3,147.9 502.1,148.1 497.0,157.8 488.7,162.8 481.5,162.1 474.3,168.9 468.1,181.4 456.8,214.0 434.1,168.7 390.9,163.9 384.7,169.6 372.3,182.7 366.2,184.2 196.2,120.6 177.7,124.0 172.5,128.7 165.3,124.2 159.1,139.6 152.9,157.5 136.5,165.4 122.0,165.3 116.9,171.4 100.4,177.3 91.1,185.2 83.9,209.9" fill="#f47230" fill-opacity="0.18" stroke="none"/><polyline points="83.9,183.5 91.1,163.3 100.4,156.5 116.9,149.0 122.0,145.7 136.5,144.2 152.9,135.0 159.1,119.8 165.3,105.7 172.5,110.4 177.7,106.6 196.2,99.1 366.2,156.9 372.3,161.4 384.7,148.6 390.9,145.1 434.1,142.1 456.8,191.0 468.1,160.0 474.3,149.8 481.5,143.6 488.7,144.7 497.0,139.5 502.1,130.8 509.3,130.4 520.7,120.2 525.8,126.5 534.0,127.0 541.3,132.8 546.4,146.1 550.5,147.7 554.6,146.8 559.8,153.3 568.0,162.6 577.3,156.5 584.5,144.6 596.9,156.3 605.1,155.5 611.3,157.5 624.7,156.4 631.9,155.9 650.4,156.1 657.6,124.6 667.9,116.2 675.2,125.7 683.4,119.4 689.6,114.6 698.8,110.3 704.0,113.4" fill="none" stroke="#f47230" stroke-width="2"/><line x1="340.4" x2="340.4" y1="28" y2="256" stroke="var(--text-secondary)" stroke-dasharray="4 4"/><text x="346.4" y="40" fill="var(--text-secondary)">back after 140 days off: the band widens</text><g><title>02 Jun 2017, trial: figure 95.92</title><circle cx="52.0" cy="221.1" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>09 Jun 2017, trial: figure 97.14</title><circle cx="59.2" cy="174.6" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>14 Jun 2017, trial: figure 97.49</title><circle cx="64.4" cy="161.4" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>21 Jun 2017, trial: figure 97.08</title><circle cx="71.6" cy="177.1" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>28 Jun 2017, trial: figure 96.97</title><circle cx="78.8" cy="181.3" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>03 Jul 2017, race: figure 98.10; rating before it 96.91 ± 0.69; finished 4</title><circle cx="83.9" cy="138.2" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>10 Jul 2017, race: figure 97.94; rating before it 97.44 ± 0.58; finished 6</title><circle cx="91.1" cy="144.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>19 Jul 2017, race: figure 98.21; rating before it 97.62 ± 0.55; finished 5</title><circle cx="100.4" cy="134.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>04 Aug 2017, race: figure 98.04; rating before it 97.82 ± 0.59; finished 1</title><circle cx="116.9" cy="140.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>09 Aug 2017, race: figure 98.03; rating before it 97.90 ± 0.52; finished 6</title><circle cx="122.0" cy="140.8" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>23 Aug 2017, race: figure 98.61; rating before it 97.94 ± 0.56; finished 3</title><circle cx="136.5" cy="118.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>08 Sep 2017, race: figure 99.21; rating before it 98.18 ± 0.59; finished 2</title><circle cx="152.9" cy="96.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>14 Sep 2017, race: figure 99.71; rating before it 98.58 ± 0.52; finished 2</title><circle cx="159.1" cy="76.9" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>20 Sep 2017, race: figure 98.54; rating before it 98.96 ± 0.49; finished 3</title><circle cx="165.3" cy="121.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>27 Sep 2017, race: figure 99.17; rating before it 98.83 ± 0.48; finished 5</title><circle cx="172.5" cy="97.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>02 Oct 2017, race: figure 99.64; rating before it 98.93 ± 0.46; finished 1</title><circle cx="177.7" cy="79.8" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>20 Oct 2017, race: figure 99.04; rating before it 99.13 ± 0.57; finished 6</title><circle cx="196.2" cy="102.4" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>09 Mar 2018, trial: figure 97.27</title><circle cx="340.4" cy="169.9" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>23 Mar 2018, trial: figure 97.64</title><circle cx="354.8" cy="155.6" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>28 Mar 2018, trial: figure 97.62</title><circle cx="360.0" cy="156.4" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>03 Apr 2018, race: figure 97.37; rating before it 97.61 ± 0.72; finished 5</title><circle cx="366.2" cy="165.8" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>09 Apr 2018, race: figure 98.37; rating before it 97.49 ± 0.56; finished 5</title><circle cx="372.3" cy="128.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>21 Apr 2018, race: figure 98.07; rating before it 97.83 ± 0.55; finished 4</title><circle cx="384.7" cy="139.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>27 Apr 2018, race: figure 98.23; rating before it 97.92 ± 0.50; finished 5</title><circle cx="390.9" cy="133.4" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>18 May 2018, trial: figure 98.25</title><circle cx="412.5" cy="132.6" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>08 Jun 2018, race: figure 95.95; rating before it 98.00 ± 0.70; finished 6</title><circle cx="434.1" cy="219.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>25 Jun 2018, trial: figure 96.13</title><circle cx="451.6" cy="213.2" r="4" fill="var(--surface, #fff)" stroke="#257de0" stroke-width="2"/></g><g><title>30 Jun 2018, race: figure 98.64; rating before it 96.71 ± 0.61; finished 2</title><circle cx="456.8" cy="117.6" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>11 Jul 2018, race: figure 98.25; rating before it 97.53 ± 0.56; finished 4</title><circle cx="468.1" cy="132.6" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>17 Jul 2018, race: figure 98.30; rating before it 97.80 ± 0.50; finished 3</title><circle cx="474.3" cy="130.6" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>24 Jul 2018, race: figure 97.87; rating before it 97.96 ± 0.49; finished 3</title><circle cx="481.5" cy="147.1" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>31 Jul 2018, race: figure 98.37; rating before it 97.93 ± 0.48; finished 3</title><circle cx="488.7" cy="127.9" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>08 Aug 2018, race: figure 98.79; rating before it 98.07 ± 0.48; finished 1</title><circle cx="497.0" cy="112.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>13 Aug 2018, race: figure 98.34; rating before it 98.29 ± 0.45; finished 2</title><circle cx="502.1" cy="129.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>20 Aug 2018, race: figure 99.19; rating before it 98.31 ± 0.46; finished 2</title><circle cx="509.3" cy="96.6" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>31 Aug 2018, race: figure 98.08; rating before it 98.57 ± 0.50; finished 5</title><circle cx="520.7" cy="139.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>05 Sep 2018, race: figure 98.37; rating before it 98.41 ± 0.46; finished 4</title><circle cx="525.8" cy="128.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>13 Sep 2018, race: figure 97.91; rating before it 98.40 ± 0.47; finished 4</title><circle cx="534.0" cy="145.5" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>20 Sep 2018, race: figure 97.13; rating before it 98.24 ± 0.47; finished 5</title><circle cx="541.3" cy="175.1" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>25 Sep 2018, race: figure 97.74; rating before it 97.89 ± 0.44; finished 6</title><circle cx="546.4" cy="151.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>29 Sep 2018, race: figure 97.94; rating before it 97.85 ± 0.42; finished 3</title><circle cx="550.5" cy="144.4" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>03 Oct 2018, race: figure 97.22; rating before it 97.87 ± 0.41; finished 5</title><circle cx="554.6" cy="171.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>08 Oct 2018, race: figure 96.78; rating before it 97.70 ± 0.41; finished 6</title><circle cx="559.8" cy="188.4" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>16 Oct 2018, race: figure 98.00; rating before it 97.46 ± 0.45; finished 5</title><circle cx="568.0" cy="142.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>25 Oct 2018, race: figure 98.59; rating before it 97.62 ± 0.47; finished 2</title><circle cx="577.3" cy="119.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>01 Nov 2018, race: figure 96.96; rating before it 97.93 ± 0.47; finished 4</title><circle cx="584.5" cy="181.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>13 Nov 2018, race: figure 97.69; rating before it 97.62 ± 0.51; finished 3</title><circle cx="596.9" cy="153.9" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>21 Nov 2018, race: figure 97.49; rating before it 97.65 ± 0.49; finished 2</title><circle cx="605.1" cy="161.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>27 Nov 2018, race: figure 97.68; rating before it 97.59 ± 0.47; finished 4</title><circle cx="611.3" cy="154.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>10 Dec 2018, race: figure 97.66; rating before it 97.62 ± 0.52; finished 4</title><circle cx="624.7" cy="155.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>17 Dec 2018, race: figure 97.61; rating before it 97.64 ± 0.48; finished 3</title><circle cx="631.9" cy="156.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>04 Jan 2019, race: figure 99.60; rating before it 97.63 ± 0.57; finished 2</title><circle cx="650.4" cy="81.3" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>11 Jan 2019, race: figure 99.09; rating before it 98.46 ± 0.50; finished 1</title><circle cx="657.6" cy="100.7" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>21 Jan 2019, race: figure 97.98; rating before it 98.68 ± 0.51; finished 6</title><circle cx="667.9" cy="142.9" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>28 Jan 2019, race: figure 98.93; rating before it 98.43 ± 0.48; finished 2</title><circle cx="675.2" cy="106.8" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>05 Feb 2019, race: figure 98.98; rating before it 98.59 ± 0.48; finished 2</title><circle cx="683.4" cy="104.8" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>11 Feb 2019, race: figure 99.08; rating before it 98.72 ± 0.46; finished 3</title><circle cx="689.6" cy="101.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>20 Feb 2019, race: figure 98.59; rating before it 98.83 ± 0.48; finished 2</title><circle cx="698.8" cy="119.5" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g><g><title>25 Feb 2019, race: figure 99.37; rating before it 98.75 ± 0.45; finished 1</title><circle cx="704.0" cy="89.9" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/></g></svg>
+<p class="sub">At its first race the rating had come from 5 trials and runs, with an s.d. of
+0.69. Just before its break the s.d. was 0.57. After 140 days off it came back in a trial
+on 09 March 2018, and by its first race back on 03 April 2018 the s.d. had widened to 0.72. It ended its
+career at 0.45. The line never jumps to the last figure: one run is weak evidence against dozens.
+Hover over a dot for its date, figure and result.</p>
+
+<h3>Its columns</h3>
+<details><summary>13 columns (<code>bys__*</code>, feat.bayes_speed)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>bys__mu</code></td><td>expected trouble-corrected speed_par (speed_par_net): the filter&#x27;s mean before the race day</td></tr><tr><td><code>bys__sd_post</code></td><td>posterior s.d. of the dog&#x27;s ability (how sure the rating is)</td></tr><tr><td><code>bys__sd_noise</code></td><td>the dog&#x27;s run-to-run noise s.d. in a race (its consistency), learned from its residuals</td></tr><tr><td><code>bys__sd_pred</code></td><td>predictive s.d. of the next race run: sqrt(sd_post^2 + sd_noise^2)</td></tr><tr><td><code>bys__n_runs</code></td><td>clean runs (races and trials) behind the rating</td></tr><tr><td><code>bys__p_win</code></td><td>P(fastest of the declared field), independent normal runs</td></tr><tr><td><code>bys__log_p_win</code></td><td>log of bys__p_win</td></tr><tr><td><code>bys__p_top2</code></td><td>P(in the first two), as above</td></tr><tr><td><code>bys__p_top3</code></td><td>P(in the first three), as above</td></tr><tr><td><code>bys__p_beat_mean</code></td><td>mean over rivals of P(faster than the rival)</td></tr><tr><td><code>bys__p_beat_min</code></td><td>lowest P(faster than a rival): against the strongest</td></tr><tr><td><code>bys__mu_rank</code></td><td>rank of bys__mu in the field, 1 = highest</td></tr><tr><td><code>bys__mu_gap</code></td><td>bys__mu minus the best rival&#x27;s</td></tr></table></details>
+<p><b>What it adds:</b> +0.0015 in the conditional logit and +0.0018 in LightGBM on top of Betfair, the core
+features and the rebuilt speed figure. That is the largest of the five steps in the conditional logit.
+<b>Tried and dropped:</b>
+<ul class="tight">
+<li>one noise level for every dog (worse);</li>
+<li>the raw figure with trouble inflating the noise (in between: the trouble-corrected figure was kept);</li>
+<li>informed starting values for new dogs from age, sex, sire and trainer (no gain: only 0.6% of runners have fewer
+than 3 clean runs, and trials replace the starting value quickly);</li>
+<li>heavy-tailed runs (better alone, no gain next to the market);</li>
+<li>a log-scale figure (no gain).</li>
+</ul></p>
+
+<h2>3. E10: the early-pace rating</h2>
+<h3>The idea</h3>
+<p>The same running estimate, but of how fast the dog gets to the first timing point. The early figure is 100 × par ÷
+the dog's time to the first timing point, so higher is quicker away. Greyhound races are often decided at the first
+bend, so E10 turns the ratings into features about the start:</p>
+<ul class="tight">
+<li>the chance to lead at the first timing point;</li>
+<li>the chance to be quicker away than the dog on each side, and than both.</li>
+</ul>
+
+<h3>What is different from E9</h3>
+<ul class="tight">
+<li><b>Robust to a missed break.</b> A dog that misses the start runs a figure far below its usual. A normal filter
+would cut its rating sharply. E10 treats runs as heavy-tailed (Student-t, 10 degrees of freedom), so a
+shock run moves the rating much less. Against normal runs this improved the fit a lot: the early leader is predicted
+0.381 vs 0.343 nats better than chance.</li>
+<li><b>A trap allowance.</b> Some traps break faster at some tracks and distances. Each run's figure is corrected by
+its trap's average over the 365 days before, shrunk toward zero until it has about 50 runs behind it, and
+today's trap allowance is added back for the prediction.</li>
+<li>Trials are shifted by 0.31 to a race basis, and their noise is larger.</li>
+<li>Run noise is about ±1.24 early points. The start is noisier than the whole run.</li>
+</ul>
+
+<h3>Its columns</h3>
+<details><summary>17 columns (<code>bep__*</code>, feat.bayes_early)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>bep__mu</code></td><td>expected early figure (early_speed_par, trap allowance added for today&#x27;s trap) before the race day</td></tr><tr><td><code>bep__sd_post</code></td><td>posterior s.d. of the dog&#x27;s early ability</td></tr><tr><td><code>bep__sd_noise</code></td><td>the dog&#x27;s run-to-run noise scale of its early figure in a race (t runs)</td></tr><tr><td><code>bep__sd_pred</code></td><td>predictive scale of the next early figure: sqrt(sd_post^2 + sd_noise^2)</td></tr><tr><td><code>bep__n_runs</code></td><td>clean runs with an early time (races and trials) behind the rating</td></tr><tr><td><code>bep__p_lead</code></td><td>P(first at the first timing point) in the declared field</td></tr><tr><td><code>bep__log_p_lead</code></td><td>log of bep__p_lead</td></tr><tr><td><code>bep__p_top2</code></td><td>P(in the first two at the first timing point)</td></tr><tr><td><code>bep__p_beat_mean</code></td><td>mean P(faster away) against each rival</td></tr><tr><td><code>bep__p_beat_min</code></td><td>lowest P(faster away) against any rival</td></tr><tr><td><code>bep__mu_rank</code></td><td>rank of bep__mu in the field (1 = fastest away)</td></tr><tr><td><code>bep__mu_gap</code></td><td>bep__mu less the best rival&#x27;s</td></tr><tr><td><code>bep__p_beat_in</code></td><td>P(faster away than the nearest declared trap inside); 1 if none</td></tr><tr><td><code>bep__p_beat_out</code></td><td>P(faster away than the nearest declared trap outside); 1 if none</td></tr><tr><td><code>bep__p_clear</code></td><td>P(faster away than both trap neighbours)</td></tr><tr><td><code>bep__gap_in</code></td><td>bep__mu less the inside neighbour&#x27;s; 0 if none</td></tr><tr><td><code>bep__gap_out</code></td><td>bep__mu less the outside neighbour&#x27;s; 0 if none</td></tr></table></details>
+<p><b>What it adds:</b> +0.0014 / +0.0020 on top of E9: the early pace is not just the overall speed.
+<b>Tried and dropped:</b>
+<ul class="tight">
+<li>a joint model of pace and finish with first-bend crowding (+0.0001 / +0.0002, interval spans zero);</li>
+<li>race-shape features: the dog's running line against the draw, crowding, early-pace gaps (no gain beyond E10).</li>
+</ul></p>
+
+<h2>4. E11: event rates</h2>
+<h3>The idea</h3>
+<p>How often a dog has done something, against how often a dog in its spots would have been expected to. It covers
+12 events: won, finished in the first three, led early, and nine read from race comments (broke slowly or
+quickly, any, early or severe trouble, ran on the rails or wide, finished strongly or weakly).</p>
+<ul class="tight">
+<li><b>Expected</b> means 1 ÷ runners for a win and 3 ÷ runners for the first three. For the other events it is that
+track, distance and trap's own rate over the past year. Rails-running from trap 1 is common, so there it is less of a signal than from trap 6.</li>
+<li>Each dog's record is <b>shrunk toward the average</b> by how much evidence it has, and older races count less
+(each event has its own half-life). For example, top three halves its weight after 154 days, any trouble
+after 283, and rails-running after 98.</li>
+</ul>
+
+<h3>Shrinkage, in one table</h3>
+<p>The rate against expectation is (a + done) ÷ (a + expected). The fitted a says how much evidence an event needs
+before the dog's own record outweighs the average.</p>
+<table><tr><th>Record (done / expected)</th><th class="num">Raw rate</th><th class="num">Slow break (a = 1.19)</th><th class="num">Win (a = 27.9)</th></tr><tr><td>2 from 1 expected</td><td class="num">2.00</td><td class="num">1.46</td><td class="num">1.03</td></tr><tr><td>6 from 3 expected</td><td class="num">2.00</td><td class="num">1.72</td><td class="num">1.10</td></tr><tr><td>20 from 10 expected</td><td class="num">2.00</td><td class="num">1.89</td><td class="num">1.26</td></tr></table>
+<p class="sub">A slow break is a habit: two from one expected already says a lot. The win rate is the opposite:
+against a naive 1 ÷ runners it is weak evidence once E9 is known. The dog's own record only counts as much as the
+average after about 28 expected wins, which is around 170 six-runner races.</p>
+
+<h3>Its columns</h3>
+<details><summary>56 columns (<code>br__*</code>, feat.bayes_rates)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>br__win__ae</code></td><td>times the dog won against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__win__sd</code></td><td>s.d. of br__win__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__win__p</code></td><td>chance the dog won today: today&#x27;s expected rate x br__win__ae (at most 0.995)</td></tr><tr><td><code>br__win__exp</code></td><td>expected count E behind br__win__ae (decayed): the evidence</td></tr><tr><td><code>br__win__share</code></td><td>br__win__p / the declared field&#x27;s sum of it</td></tr><tr><td><code>br__win__rank</code></td><td>rank of br__win__p in the declared field (1 = highest)</td></tr><tr><td><code>br__top3__ae</code></td><td>times the dog finished in the first three against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__top3__sd</code></td><td>s.d. of br__top3__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__top3__p</code></td><td>chance the dog finished in the first three today: today&#x27;s expected rate x br__top3__ae (at most 0.995)</td></tr><tr><td><code>br__top3__exp</code></td><td>expected count E behind br__top3__ae (decayed): the evidence</td></tr><tr><td><code>br__top3__share</code></td><td>br__top3__p / the declared field&#x27;s sum of it</td></tr><tr><td><code>br__top3__rank</code></td><td>rank of br__top3__p in the declared field (1 = highest)</td></tr><tr><td><code>br__led_early__ae</code></td><td>times the dog led at the first timing point against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__led_early__sd</code></td><td>s.d. of br__led_early__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__led_early__p</code></td><td>chance the dog led at the first timing point today: today&#x27;s expected rate x br__led_early__ae (at most 0.995)</td></tr><tr><td><code>br__led_early__exp</code></td><td>expected count E behind br__led_early__ae (decayed): the evidence</td></tr><tr><td><code>br__led_early__share</code></td><td>br__led_early__p / the declared field&#x27;s sum of it</td></tr><tr><td><code>br__led_early__rank</code></td><td>rank of br__led_early__p in the declared field (1 = highest)</td></tr><tr><td><code>br__break_slow__ae</code></td><td>times the dog broke slowly (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__break_slow__sd</code></td><td>s.d. of br__break_slow__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__break_slow__p</code></td><td>chance the dog broke slowly (comment) today: today&#x27;s expected rate x br__break_slow__ae (at most 0.995)</td></tr><tr><td><code>br__break_slow__exp</code></td><td>expected count E behind br__break_slow__ae (decayed): the evidence</td></tr><tr><td><code>br__break_slow__share</code></td><td>br__break_slow__p / the declared field&#x27;s sum of it</td></tr><tr><td><code>br__break_slow__rank</code></td><td>rank of br__break_slow__p in the declared field (1 = highest)</td></tr><tr><td><code>br__break_quick__ae</code></td><td>times the dog broke quickly (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__break_quick__sd</code></td><td>s.d. of br__break_quick__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__break_quick__p</code></td><td>chance the dog broke quickly (comment) today: today&#x27;s expected rate x br__break_quick__ae (at most 0.995)</td></tr><tr><td><code>br__break_quick__exp</code></td><td>expected count E behind br__break_quick__ae (decayed): the evidence</td></tr><tr><td><code>br__tr_any__ae</code></td><td>times the dog met any trouble (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__tr_any__sd</code></td><td>s.d. of br__tr_any__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__tr_any__p</code></td><td>chance the dog met any trouble (comment) today: today&#x27;s expected rate x br__tr_any__ae (at most 0.995)</td></tr><tr><td><code>br__tr_any__exp</code></td><td>expected count E behind br__tr_any__ae (decayed): the evidence</td></tr><tr><td><code>br__tr_early__ae</code></td><td>times the dog met early trouble (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__tr_early__sd</code></td><td>s.d. of br__tr_early__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__tr_early__p</code></td><td>chance the dog met early trouble (comment) today: today&#x27;s expected rate x br__tr_early__ae (at most 0.995)</td></tr><tr><td><code>br__tr_early__exp</code></td><td>expected count E behind br__tr_early__ae (decayed): the evidence</td></tr><tr><td><code>br__tr_severe__ae</code></td><td>times the dog met severe trouble (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__tr_severe__sd</code></td><td>s.d. of br__tr_severe__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__tr_severe__p</code></td><td>chance the dog met severe trouble (comment) today: today&#x27;s expected rate x br__tr_severe__ae (at most 0.995)</td></tr><tr><td><code>br__tr_severe__exp</code></td><td>expected count E behind br__tr_severe__ae (decayed): the evidence</td></tr><tr><td><code>br__line_rails__ae</code></td><td>times the dog ran on the rails (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__line_rails__sd</code></td><td>s.d. of br__line_rails__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__line_rails__p</code></td><td>chance the dog ran on the rails (comment) today: today&#x27;s expected rate x br__line_rails__ae (at most 0.995)</td></tr><tr><td><code>br__line_rails__exp</code></td><td>expected count E behind br__line_rails__ae (decayed): the evidence</td></tr><tr><td><code>br__line_wide__ae</code></td><td>times the dog ran wide (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__line_wide__sd</code></td><td>s.d. of br__line_wide__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__line_wide__p</code></td><td>chance the dog ran wide (comment) today: today&#x27;s expected rate x br__line_wide__ae (at most 0.995)</td></tr><tr><td><code>br__line_wide__exp</code></td><td>expected count E behind br__line_wide__ae (decayed): the evidence</td></tr><tr><td><code>br__fin_strong__ae</code></td><td>times the dog finished strongly (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__fin_strong__sd</code></td><td>s.d. of br__fin_strong__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__fin_strong__p</code></td><td>chance the dog finished strongly (comment) today: today&#x27;s expected rate x br__fin_strong__ae (at most 0.995)</td></tr><tr><td><code>br__fin_strong__exp</code></td><td>expected count E behind br__fin_strong__ae (decayed): the evidence</td></tr><tr><td><code>br__fin_weak__ae</code></td><td>times the dog finished weakly (comment) against expected, Gamma-Poisson shrunk ((a + A) / (a + E), decayed)</td></tr><tr><td><code>br__fin_weak__sd</code></td><td>s.d. of br__fin_weak__ae (sqrt(a + A) / (a + E)): how sure the rate is</td></tr><tr><td><code>br__fin_weak__p</code></td><td>chance the dog finished weakly (comment) today: today&#x27;s expected rate x br__fin_weak__ae (at most 0.995)</td></tr><tr><td><code>br__fin_weak__exp</code></td><td>expected count E behind br__fin_weak__ae (decayed): the evidence</td></tr></table></details>
+
+<h2>5. E12: trainer form</h2>
+<h3>The idea</h3>
+<p>Whether a trainer's dogs are running better or worse than their own E9 ratings said they would. Each of the
+trainer's runs gives a surprise: the figure minus the rating, divided by the rating's spread. A Kalman filter per
+trainer tracks the trainer's average surprise. It also counts the trainer's wins against the E9 win chances of its
+runners, shrunk as in E11.</p>
+<ul class="tight">
+<li><b>A slow kennel effect, not a hot streak.</b> The fitted drift lets trainer form move only about ±0.086
+surprise units a year. A new trainer starts at 0 ± 0.19. The data favoured a stable kennel quality over a
+fast-moving "in form" signal.</li>
+<li>The win count uses a half-life of about 12 years, which is effectively the trainer's whole record, and
+needs about 60 expected wins before it counts.</li>
+<li><b>Caveat:</b> before June 2019 the trainer is the race-day trainer for about 90% of entries; the rest carry the
+trainer as at May 2019 (DBLab note S6). The network's trainer embedding was tested without it and lost nothing, so
+this does not matter in practice.</li>
+</ul>
+<h3>Its columns</h3>
+<details><summary>7 columns (<code>btf__*</code>, feat.bayes_trainer)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>btf__form</code></td><td>trainer form: filtered mean of the trainer&#x27;s runners&#x27; surprises against their E9 ratings (before the race day; 0 = as rated)</td></tr><tr><td><code>btf__form_sd</code></td><td>posterior s.d. of btf__form (how sure the trainer&#x27;s form is)</td></tr><tr><td><code>btf__runs</code></td><td>surprises behind btf__form</td></tr><tr><td><code>btf__form_rel</code></td><td>btf__form less the declared field&#x27;s mean of it</td></tr><tr><td><code>btf__ae_win</code></td><td>trainer&#x27;s wins against E9 p_win, Gamma-Poisson shrunk ((a + wins) / (a + sum p_win), decayed)</td></tr><tr><td><code>btf__ae_win_sd</code></td><td>s.d. of btf__ae_win</td></tr><tr><td><code>btf__exp_win</code></td><td>sum of E9 p_win behind btf__ae_win (decayed): the evidence</td></tr></table></details>
+<p><b>E11 and E12 together add</b> +0.0013 / +0.0008 on top of E9 and E10.</p>
+
+<h2>6. E13: change of circumstance</h2>
+<h3>The idea</h3>
+<p>How today's race differs from the dog's recent ones. Moving up in grade, trying a new distance, or a weight swing
+all change what to expect from the same rating.</p>
+<ul class="tight">
+<li><b>Grade.</b> Every track × grade gets a level: the average E9 rating of the dogs it has been running (older races
+counting half after 365 days), shrunk toward a prior from the grade's letter and class number. From that come:
+<ul class="tight">
+<li>today's step from the last race and from the last three;</li>
+<li>rise and drop flags;</li>
+<li>the dog's rating against the grade;</li>
+<li>the track's overall level;</li>
+<li>moves to and from open races;</li>
+<li>the race type: open, handicap, hurdle, inter-track.</li>
+</ul></li>
+<li><b>Distance.</b> Today's distance against the last race and against the dog's usual one; the band (sprint,
+standard, stayer, marathon) and the step between bands; runs at the band, and whether it is the first; and the dog's
+speed figure at the band against its overall, shrunk by 3 runs.</li>
+<li><b>Weight.</b> From earlier races and trials only: the last weight against the dog's usual, the step, the trend over
+five weighings and the spread over ten. <b>Today's weight is never used</b>: it is taken at the race-day weigh-in and
+is treated as a result (decision of 16 December).</li>
+</ul>
+<h3>Its columns</h3>
+<details><summary>27 columns (<code>cc__*</code>, feat.circumstance)</summary><table class="cols-list"><tr><th>Column</th><th>What it is</th></tr><tr><td><code>cc__grd_level</code></td><td>level of today&#x27;s track x grade (decayed mean incoming E9 rating of its runners, shrunk to the track letter + class prior)</td></tr><tr><td><code>cc__grd_level_n</code></td><td>decayed races behind cc__grd_level (its evidence)</td></tr><tr><td><code>cc__grd_step</code></td><td>today&#x27;s grade level less the last race&#x27;s grade level (both as at today; + = a harder race)</td></tr><tr><td><code>cc__grd_step3</code></td><td>today&#x27;s grade level less the mean level of the last 3 races&#x27; grades</td></tr><tr><td><code>cc__grd_num_step</code></td><td>class-number step from the last race at the same track and letter (+ = up in class, e.g. A3 to A2), else 0</td></tr><tr><td><code>cc__grd_rise</code></td><td>1 if cc__grd_step &gt; 0.25 (about half a class up)</td></tr><tr><td><code>cc__grd_drop</code></td><td>1 if cc__grd_step &lt; -0.25</td></tr><tr><td><code>cc__rating_vs_grade</code></td><td>the dog&#x27;s incoming E9 rating (bys__mu) less today&#x27;s grade level</td></tr><tr><td><code>cc__track_level</code></td><td>the track&#x27;s level (its A grades, on the class-1 scale): how strong its racing is</td></tr><tr><td><code>cc__track_step</code></td><td>today&#x27;s track level less the last race&#x27;s</td></tr><tr><td><code>cc__to_open</code></td><td>1 if an open race (OR) after a graded one</td></tr><tr><td><code>cc__from_open</code></td><td>1 if a graded race after an open one</td></tr><tr><td><code>cc__type_open</code></td><td>1 if an open race (OR)</td></tr><tr><td><code>cc__type_hp</code></td><td>1 if a handicap (HP)</td></tr><tr><td><code>cc__type_hurdle</code></td><td>1 if a hurdle race (H, HD, HS)</td></tr><tr><td><code>cc__type_it</code></td><td>1 if an inter-track race (IT, IV)</td></tr><tr><td><code>cc__dst_ratio</code></td><td>today&#x27;s distance / the last race&#x27;s, less 1</td></tr><tr><td><code>cc__dst_band</code></td><td>distance band: 0 sprint, 1 standard, 2 stayer, 3 marathon (the track x distance&#x27;s usual letter)</td></tr><tr><td><code>cc__dst_band_step</code></td><td>band less the last race&#x27;s band</td></tr><tr><td><code>cc__dst_vs_usual</code></td><td>today&#x27;s distance / the dog&#x27;s usual (decayed mean of its races), less 1</td></tr><tr><td><code>cc__n_at_band</code></td><td>earlier races at today&#x27;s band</td></tr><tr><td><code>cc__first_band</code></td><td>1 if the first race at today&#x27;s band</td></tr><tr><td><code>cc__band_sp_gap</code></td><td>the dog&#x27;s mean speed figure (speed_par_net) at today&#x27;s band less its overall, shrunk (n / (n + 3))</td></tr><tr><td><code>cc__wt_dev</code></td><td>last weight (earlier races and trials) less the dog&#x27;s usual weight (decayed mean), kg</td></tr><tr><td><code>cc__wt_step</code></td><td>last weight less the one before, kg</td></tr><tr><td><code>cc__wt_slope</code></td><td>weight trend over the last 5 weighings, kg per run</td></tr><tr><td><code>cc__wt_sd</code></td><td>s.d. of the last 10 weights, kg</td></tr></table></details>
+<p><b>What it adds:</b> +0.0007 in the conditional logit but +0.0024 in LightGBM. That is the largest gain of
+the five in LightGBM, likely because the trees use it as context for the ratings: a step up in grade matters differently for
+a well-rated dog and for one rated below the grade. <b>Tried and dropped:</b> trap, trainer and track-type changes.</p>
+
+<h2>All five on one race card</h2>
+<p>The race the dog of section 2 came back in (03 April 2018, 480 m, grade A8). Every value is as a model would have seen it that
+morning; the result is shown only for reference. The example dog is the bold column.</p>
+<table><tr><th></th><th class="num" style="font-weight:600">Trap 1</th><th class="num">Trap 2</th><th class="num">Trap 3</th><th class="num">Trap 4</th><th class="num">Trap 5</th><th class="num">Trap 6</th></tr><tr><td>E9 rating</td><td class="num" style="font-weight:600">97.61</td><td class="num">98.42</td><td class="num">98.25</td><td class="num">98.89</td><td class="num">98.54</td><td class="num">97.69</td></tr><tr><td>±</td><td class="num" style="font-weight:600">1.01</td><td class="num">0.82</td><td class="num">0.92</td><td class="num">0.87</td><td class="num">1.00</td><td class="num">1.02</td></tr><tr><td>E9 P(win)</td><td class="num" style="font-weight:600">11%</td><td class="num">16%</td><td class="num">16%</td><td class="num">24%</td><td class="num">21%</td><td class="num">12%</td></tr><tr><td>E10 early</td><td class="num" style="font-weight:600">100.93</td><td class="num">100.00</td><td class="num">97.90</td><td class="num">98.52</td><td class="num">97.62</td><td class="num">99.80</td></tr><tr><td>E10 P(lead)</td><td class="num" style="font-weight:600">51%</td><td class="num">22%</td><td class="num">1%</td><td class="num">4%</td><td class="num">1%</td><td class="num">21%</td></tr><tr><td>E10 P(clear both neighbours)</td><td class="num" style="font-weight:600">66%</td><td class="num">32%</td><td class="num">9%</td><td class="num">50%</td><td class="num">9%</td><td class="num">84%</td></tr><tr><td>E11 wins vs expected</td><td class="num" style="font-weight:600">1.00</td><td class="num">0.96</td><td class="num">0.98</td><td class="num">0.87</td><td class="num">0.96</td><td class="num">0.94</td></tr><tr><td>E11 P(slow break)</td><td class="num" style="font-weight:600">11%</td><td class="num">8%</td><td class="num">36%</td><td class="num">28%</td><td class="num">44%</td><td class="num">11%</td></tr><tr><td>E11 trouble vs expected</td><td class="num" style="font-weight:600">1.02</td><td class="num">0.99</td><td class="num">1.02</td><td class="num">1.09</td><td class="num">1.01</td><td class="num">0.77</td></tr><tr><td>E12 trainer form</td><td class="num" style="font-weight:600">+0.179</td><td class="num">+0.138</td><td class="num">+0.171</td><td class="num">+0.074</td><td class="num">+0.097</td><td class="num">+0.179</td></tr><tr><td>E13 grade step</td><td class="num" style="font-weight:600">-0.52</td><td class="num">0.00</td><td class="num">-0.52</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">-0.57</td></tr><tr><td>E13 rating vs grade</td><td class="num" style="font-weight:600">-1.02</td><td class="num">-0.21</td><td class="num">-0.38</td><td class="num">+0.27</td><td class="num">-0.08</td><td class="num">-0.94</td></tr><tr><td>E13 distance vs usual</td><td class="num" style="font-weight:600">0%</td><td class="num">0%</td><td class="num">0%</td><td class="num">0%</td><td class="num">0%</td><td class="num">-16%</td></tr><tr><td>Days since the last run or trial (not a feature here)</td><td class="num" style="font-weight:600">6</td><td class="num">7</td><td class="num">8</td><td class="num">4</td><td class="num">4</td><td class="num">11</td></tr><tr><td>Result <span class="sub">(not a feature)</span></td><td class="num" style="font-weight:600">5</td><td class="num">6</td><td class="num">3</td><td class="num">2</td><td class="num">4</td><td class="num">1</td></tr></table>
+<p class="sub">"± " is E9's predictive spread of the next run, which is wider for a dog back from a break. Wins and
+trouble against expected: 1.00 = as expected. Trainer form: 0 = the trainer's dogs run to their ratings. Grade
+step: + = a stronger grade than the last race. Rating against grade: + = the dog is rated above the grade's average.
+The dog of section 2 had three trials after its break
+before this race.</p>
+
+<h2>7. Would another Kalman-filter model of dog speed help?</h2>
+<p><b>It already exists.</b> E9 is a Kalman filter on the speed figure, E10 on the early figure, and E12 on the
+trainer's surprises. Each learns its own settings from 2015–2016, keeps the uncertainty as well as the estimate, and
+lets ability drift with time off. The usual variants have also been tried, each on the same races and against the
+same features:</p>
+<table>
+<tr><th>Variant</th><th>Result</th></tr>
+<tr><td>A per-dog noise against one noise for every dog</td><td>per-dog is better (kept)</td></tr>
+<tr><td>Heavy-tailed runs (robust filter)</td><td>kept for the early figure (E10); for E9 better alone, no gain next to
+the market</td></tr>
+<tr><td>The trouble-corrected figure against noise inflated by trouble</td><td>the corrected figure is better
+(kept)</td></tr>
+<tr><td>Informed starting values for new dogs</td><td>no gain (±0.0001)</td></tr>
+<tr><td>A log-scale figure</td><td>no gain</td></tr>
+<tr><td>A joint two-dimensional filter of early pace and finish</td><td>+0.0001 / +0.0002, not significant</td></tr>
+</table>
+<p><b>What hasn't been tried, and why it is unlikely to pay.</b></p>
+<ul class="tight">
+<li><b>A trend</b> (ability plus a speed of change, for improving young dogs and declining old ones). On top of E9 the
+model already has REC, a learned weighting of the last 10 runs, and the GRU network, which reads the last 64 runs in
+order and learns its own weighting of them. Any trend left over is likely below the noise of a LightGBM refit
+(0.0003).</li>
+<li><b>Drift that depends on age or time off</b> (young dogs and dogs back from a break changing faster). This is the
+same question as the pending age refinement (age against the peak × days since the last run), so it would be tested
+there rather than as a new model.</li>
+<li><b>A separate rating per distance band or track.</b> SEG already measures the model's errors by distance band and
+field strength, and E13 gives the dog's figure at today's band. A cross-track par model (E16) gave no gain.</li>
+</ul>
+<div class="note"><b>Verdict:</b> no new Kalman model. E9 and E10 are the Kalman approach. If anything is tested, it
+is a drift that depends on age and time off, inside the age refinement.</div>
+
+<h2>Appendix: glossary</h2>
+<ul class="tight">
+<li><b>Speed figure (speed_par):</b> 100 × par time ÷ the dog's time. The par is per track and distance, from the
+365 days before. The day's allowance corrects for how fast the track ran. The trouble-corrected figure
+(speed_par_net) adds back the time lost to trouble read from the comment.</li>
+<li><b>Clean run:</b> a run with a usable time and no fall, fail-to-finish or similar. Only clean runs update a
+rating.</li>
+<li><b>Posterior and predictive s.d.:</b> how unsure the rating itself is, and how far the next run may land from it
+(the rating's uncertainty plus the dog's run-to-run noise).</li>
+<li><b>Shrinkage:</b> pulling a small sample toward the average in proportion to how little evidence it has.</li>
+<li><b>Half-life:</b> how long until an old race counts half as much as a race today.</li>
+<li><b>Conditional logit and LightGBM:</b> the two models every feature is judged in. The conditional logit is a
+linear model of each runner's share of the race. LightGBM is a gradient-boosted tree model started from Betfair's
+prices, so it learns only what the market misses.</li>
+<li><b>Gain per race:</b> the average extra log-probability given to the winner, paired race by race against the
+model without the feature, on 2017–2019 races scored out of sample. Higher is better.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>
