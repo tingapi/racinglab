@@ -10,10 +10,10 @@ It is rewritten by every feature-table build (`varlab.store.record`).
 
 | Column | Meaning |
 |---|---|
-| `store_version` | `0.1` |
-| `data_from`, `data_to` | the first and last race date in `canon.event` (2014-01-06 .. 2026-12-11 now) |
+| `store_version` | `0.2` (0.1 was built from DBLab build 33; 0.2 from build 45, 2026-12-21) |
+| `data_from`, `data_to` | the first and last race date in `canon.event` (2014-01-06 .. 2026-12-20 now) |
 | `variables`, `tables` | features in `feat.catalog` and the tables that hold them (1,671 in 38 now) |
-| `dblab_contract_version`, `dblab_builds` | the DBLab `model.contract` version and build `canon.event` was built from (2.1, 33) |
+| `dblab_contract_version`, `dblab_builds` | the DBLab `model.contract` version and build `canon.event` was built from (2.2, 45 now) |
 | `canonical_version`, `source` | the `canon.*` version (`docs/CANONICAL.md`, 0.1) and the source adapter (`dblab_gbgb`) |
 | `decision_lead_s` | 60: the current race's exchange prices are those 60 s before the off |
 | `built_at` | when the contract was last written |

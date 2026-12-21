@@ -7,7 +7,8 @@ written for ModelLab's replication (requests `ModelLab/docs/requests/VARLAB_benc
 
 - **Code:** `tools/benchmark/benchmark.py`. It reads the published store only (`feat.*`, `canon.*`: `docs/STORE.md`).
 - **Reference files:** `outputs/benchmark/` (section 8).
-- **Built from:** store 0.1 (`feat.contract`), DBLab contract 2.1, build 33, on 2026-12-21.
+- **Built from:** store 0.2 (`feat.contract`), DBLab contract 2.2, build 45, on 2026-12-21. (Store 0.1, build 33, gave
+  the first version of these files; section 8 says what changed.)
 
 ## 1. Races and rows
 
@@ -21,9 +22,9 @@ written for ModelLab's replication (requests `ModelLab/docs/requests/VARLAB_benc
 - every such entry has an `sp_decimal`, and a `canon.market_m060` row with both `bf_win_back0` and `bf_win_lay0`
   not NULL.
 
-That gives **112,002 races**: 28,320 in 2017, 41,587 in 2018 and 42,095 in 2019.
+That gives **112,264 races**: 28,342 in 2017, 41,694 in 2018 and 42,228 in 2019 (store 0.2; store 0.1 had 112,002).
 
-**The rows** are the race's entries with `entry_status` in (`ran`, `dnf`, `disqualified`): 664,363 in all,
+**The rows** are the race's entries with `entry_status` in (`ran`, `dnf`, `disqualified`): 665,926 in all,
 ordered by `race_id`, then `runner_id`.
 
 - Non-runners and void entries are neither rows nor part of the conditions.
@@ -76,7 +77,7 @@ per race.
   is done in float64 on those values.
 - **E9-E13 NULLs.** Before anything else, each one is replaced by the column's mean over all rows of all three years,
   computed in float32. That mean includes the test year: a small look-ahead kept so the numbers match the report. The
-  values used are `null_fill` in `columns.csv`. 99,171 values in 13 columns are filled:
+  values used are `null_fill` in `columns.csv`. 99,428 values in 13 columns are filled:
   - the 9 grade, distance and track change columns of E13, 10,906 each: about 1.6% of rows, runners with no earlier
     race;
   - `cc__wt_dev`, `cc__wt_step` and `cc__wt_slope`, 163 each;
@@ -145,14 +146,23 @@ that fold's training rows only.
 
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
-| 0 | 0.140304 | 0.144324 | 0.152133 | **0.146242** | 0.144333 | 0.152133 | **0.148257** |
-| 2 | 0.150850 | 0.154371 | 0.158684 | **0.155102** | 0.150614 | 0.158684 | **0.154673** |
-| 3 | 0.152625 | 0.156528 | 0.159308 | **0.156586** | 0.152715 | 0.159308 | **0.156032** |
-| 4 | 0.154186 | 0.158377 | 0.160200 | **0.158003** | 0.153925 | 0.160200 | **0.157082** |
-| 5 | 0.156362 | 0.159591 | 0.161023 | **0.159313** | 0.154545 | 0.161023 | **0.157804** |
-| 6 | 0.157204 | 0.160887 | 0.161168 | **0.160061** | 0.155846 | 0.161168 | **0.158523** |
+| 0 | 0.140331 | 0.144146 | 0.151973 | **0.146127** | 0.144156 | 0.151973 | **0.148089** |
+| 2 | 0.150816 | 0.154183 | 0.158497 | **0.154956** | 0.150498 | 0.158497 | **0.154523** |
+| 3 | 0.152613 | 0.156347 | 0.159087 | **0.156435** | 0.152605 | 0.159087 | **0.155867** |
+| 4 | 0.154147 | 0.158181 | 0.159999 | **0.157846** | 0.153805 | 0.159999 | **0.156922** |
+| 5 | 0.156324 | 0.159387 | 0.160788 | **0.159141** | 0.154407 | 0.160788 | **0.157618** |
+| 6 | 0.157171 | 0.160681 | 0.160905 | **0.159879** | 0.155717 | 0.160905 | **0.158328** |
 
-**Reconciliation with the scores the ladder was drawn from.** The script compares each race with the saved per-race
+**Store 0.2 against store 0.1.** Rebuilding the store from DBLab build 45 added 262 races to the set (build 45 has their
+prices or results) and kept every one of the 112,002 earlier races, with the same winners. On those common races
+the conditional logit's scores moved by at most 0.0001 a step and every step's gain over step 0 by at most 0.0001.
+The changed inputs are the hare side (`geo__hare_outside`, the `rnr_hare__*` features and their `trf_*` transforms),
+fitted lap lengths (up to 0.02 m, so `lap_speed` / `early_speed`) and a few races' market or result data. The
+store-0.1 reference files are kept in `outputs/benchmark_store01/`, the comparison in
+`outputs/reports/bench_store02_vs_store01.csv`.
+
+**Reconciliation with the scores the ladder was drawn from** (store 0.1; the store-0.2 run has no saved ladder to
+compare with, because its race set differs). The script compares each race with the saved per-race
 gains and records the result in `manifest.json` under `reconciliation`.
 
 - **Steps 0, 2, 3, 5, 6 (panel) and step 6 (walk-forward):** identical, with every race within 3e-13.
@@ -275,14 +285,19 @@ identical to the saved ladder score.
 
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
-| 0 | 0.140305 | 0.144332 | 0.152150 | **0.146252** | 0.144316 | 0.152150 | **0.148257** |
-| 2 | 0.149685 | 0.153394 | 0.157431 | **0.153974** | 0.150584 | 0.157431 | **0.154029** |
-| 3 | 0.151092 | 0.155772 | 0.158824 | **0.155736** | 0.153838 | 0.158824 | **0.156346** |
-| 4 | 0.153369 | 0.157520 | 0.159508 | **0.157218** | 0.154486 | 0.159508 | **0.157012** |
-| 5 | 0.154330 | 0.157532 | 0.160956 | **0.158009** | 0.155031 | 0.160956 | **0.158011** |
-| 6 | 0.157766 | 0.160082 | 0.162784 | **0.160512** | 0.157403 | 0.162784 | **0.160110** |
+| 0 | 0.140043 | 0.144118 | 0.151976 | **0.146045** | 0.143278 | 0.151976 | **0.147655** |
+| 2 | 0.149077 | 0.152696 | 0.158145 | **0.153832** | 0.150111 | 0.158145 | **0.154154** |
+| 3 | 0.151925 | 0.155644 | 0.159123 | **0.156014** | 0.153472 | 0.159123 | **0.156315** |
+| 4 | 0.153213 | 0.157511 | 0.160298 | **0.157475** | 0.154187 | 0.160298 | **0.157262** |
+| 5 | 0.153800 | 0.157898 | 0.160881 | **0.157986** | 0.154833 | 0.160881 | **0.157876** |
+| 6 | 0.157065 | 0.160349 | 0.162477 | **0.160321** | 0.157095 | 0.162477 | **0.159803** |
 
-**Reconciliation with the ladder's saved LightGBM scores** (`lgbm/manifest.json`, `reconciliation`):
+**Store 0.2 against store 0.1:** on the common races LightGBM's scores moved by -0.0005 to +0.0004 a step; the gains
+over step 0 moved by up to +0.0008. The validation races are drawn from the race list (section 9), and that list
+changed, so early stopping chose different trees. The match target for ModelLab is unchanged: these files, race by
+race, within 1e-6.
+
+**Reconciliation with the ladder's saved LightGBM scores** (store 0.1; `outputs/benchmark_store01/lgbm/manifest.json`):
 
 - **Steps 0, 2, 3, 5, 6 (panel) and step 6 (walk-forward):** identical, every race exactly equal.
 - **Step 4 (panel):** 0.157218 against the ladder's 0.1577. The ladder's step 4 used the E10 prototype
