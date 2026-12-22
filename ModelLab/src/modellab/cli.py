@@ -31,17 +31,30 @@ def main(argv=None) -> int:
     c = sub.add_parser("check", help="check the upstream stores' contracts (opens the real files)")
     c.add_argument("stores", nargs="*", help=f"any of {', '.join(STORES)} (default: all)")
     b = sub.add_parser("bench-varlab", help="replicate VarLab's pre-complex benchmark (load opens the VarLab store)")
-    b.add_argument("what", choices=["load", "run", "compare", "all"])
+    b.add_argument("what", choices=["load", "run", "compare", "all", "lgbm-run", "lgbm-compare"])
+    b.add_argument("--threads", type=int, help="LightGBM threads (default 4; the run is deterministic across threads)")
     b.add_argument("--allow-drift", action="store_true", help="load even if the store changed since the reference")
     lg = sub.add_parser("bench-legacy", help="VarLabLegacy over the benchmark (load opens the VarLabLegacy store)")
-    lg.add_argument("what", choices=["load", "run", "report", "all", "followup", "followup-report"])
+    lg.add_argument("what", choices=["load", "run", "report", "all", "followup", "followup-report", "lgbm-run",
+                                      "lgbm-report"])
+    lg.add_argument("--baselines", nargs="*", type=int, help="LightGBM baselines (default: 2 and 6)")
     lg.add_argument("--sets", nargs="*", help="blocks to fit (default: ALL and every family)")
+    pt = sub.add_parser("bench-porting", help="rank VarLabLegacy ideas for porting to VarLab (cached data only)")
+    pt.add_argument("what", choices=["themes", "r2", "fit", "report"])
     args = ap.parse_args(argv)
+    if args.cmd == "bench-porting":
+        import json
+        from .bench import porting as bp
+        r = {"themes": lambda: {"columns": len(bp.themes())}, "r2": bp.r2_catalog, "fit": bp.fit,
+             "report": bp.report}[args.what]()
+        print(args.what, json.dumps(r, default=str))
+        return 0
     if args.cmd == "bench-legacy":
         import json
         from .bench import legacy as bl
         fn = {"load": bl.load, "run": lambda: bl.run(args.sets), "report": bl.report, "followup": bl.followup,
-              "followup-report": bl.followup_report}
+              "followup-report": bl.followup_report, "lgbm-report": bl.lgbm_report,
+              "lgbm-run": lambda: bl.lgbm_run(args.sets, tuple(args.baselines or bl.BASELINES))}
         for s in (["load", "run", "report"] if args.what == "all" else [args.what]):
             r = fn[s]()
             print(s, json.dumps({k: v for k, v in r.items() if k != "provenance"}, default=str)[:3000])
@@ -51,6 +64,11 @@ def main(argv=None) -> int:
     if args.cmd == "bench-varlab":
         import json
         from .bench import varlab as bv
+        if args.what.startswith("lgbm"):
+            from .bench import varlab_lgbm as vg
+            r = vg.run(args.threads) if args.what == "lgbm-run" else vg.compare()
+            print(args.what, json.dumps(r, default=str))
+            return 0
         steps = ["load", "run", "compare"] if args.what == "all" else [args.what]
         for s in steps:
             r = bv.load(args.allow_drift) if s == "load" else bv.run() if s == "run" else bv.compare()

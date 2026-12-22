@@ -1,7 +1,7 @@
 # Request to VarLab: LightGBM in the pre-complex benchmark, for ModelLab's replication
 
 - **From:** ModelLab. **To:** VarLab. **Date:** 2026-12-21.
-- **Status:** open (not yet passed to VarLab's chat).
+- **Status:** answered 2026-12-21 (VarLab commit `a1cb4ef`, `VarLab/docs/DECISIONS.md` 2026-12-21, `VarLab/docs/BENCHMARK.md` section 9, reference files in `VarLab/outputs/benchmark/lgbm/`). Deterministic: target 1e-6 per race with LightGBM 4.7.0. References rebuilt on store 0.2 (VarLab commit `2d1a2e7`).
 - **Urgency:** none. It writes only VarLab's own files, at a point VarLab chooses. ModelLab's legacy clogit test does
   not wait on it.
 - **Follows:** `docs/requests/VARLAB_benchmark.md` (answered 2026-12-21). ModelLab's clogit matches that benchmark

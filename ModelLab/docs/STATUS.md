@@ -1,6 +1,21 @@
 # Status
 
-**2026-12-21: VarLabLegacy assessment, clogit (awaiting the human's review).** `src/modellab/bench/legacy.py`,
+**2026-12-22: store 0.2, LightGBM, legacy test with both models (awaiting the human's review).**
+- VarLab store 0.2 (DBLab build 45): benchmark 112,264 races, 665,926 rows. Clogit re-matched: every race within
+  5e-11 (`reports/varlab_benchmark.md`). Panel 0.146127 / 0.154956 / 0.156435 / 0.157846 / 0.159141 / 0.159879;
+  walk-forward 0.148089 / 0.154523 / 0.155867 / 0.156922 / 0.157618 / 0.158328.
+- LightGBM (`src/modellab/lgbm.py`, `bench/varlab_lgbm.py`, `modellab bench-varlab lgbm-run|lgbm-compare`; LightGBM
+  4.7.0 pinned): 35 of 36 folds identical to VarLab race by race (within 1e-11); one race (539097, step 5, 2019 fold)
+  differs by 2.2e-3, traced to a 2-ulp difference in the Betfair start coefficient flipping a tied missing-value
+  direction; with VarLab's coefficient it matches within 9e-16 (`reports/varlab_benchmark_lgbm.md`).
+- Legacy test rerun on 0.2 (clogit, `reports/legacy_assessment.md`, `reports/legacy_followup.md`) and with LightGBM
+  (`modellab bench-legacy lgbm-run|lgbm-report`, `reports/legacy_lgbm.md`). Over step 6, panel / walk-forward:
+  all 818 clogit -0.0004 / -0.0059, LightGBM +0.0018 / +0.0016 (3/3, 2/2; historic family +0.0019 / +0.0014);
+  matchup + run ratings clogit +0.0009 / +0.0007, LightGBM +0.0000 / -0.0004; in-fold top 50 clogit +0.0021 /
+  +0.0015, LightGBM +0.0013 / +0.0012. Legacy columns take 68% of the trees' gain when all are added.
+- Tests: 34 pass.
+
+**2026-12-21: VarLabLegacy assessment, clogit (store 0.1; superseded by the 0.2 rerun above).** `src/modellab/bench/legacy.py`,
 `modellab bench-legacy load|run|report|followup|followup-report`; reports `reports/legacy_assessment.md` and
 `reports/legacy_followup.md`; caches in `outputs/legacy_assessment` and `outputs/legacy_followup` (including all
 1,671 VarLab catalog features for the benchmark rows, loaded while VarLab was idle). Same races, folds and fit as the

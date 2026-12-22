@@ -513,3 +513,137 @@ def followup_report():
         L.append(f"| `{x['name']}` | {x.get('family', '')} | {g:+.5f} | {x.r2_step6:.2f} | {x.r2_catalog:.2f} | {near} |")
     (REPORTS / "legacy_followup.md").write_text("\n".join(L) + "\n", encoding="utf-8", newline="")
     return {"report": str(REPORTS / "legacy_followup.md")}
+
+
+# ---------------------------------------------------------------- LightGBM (2026-12-21)
+
+LGB = OUTPUTS / "legacy_lgbm"
+
+
+def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False):
+    """Baseline and baseline + legacy block with LightGBM as the benchmark's (bench/varlab_lgbm.py): the baseline's
+    columns in LightGBM's order, then the block's legacy columns raw (NULL = missing); the Betfair start and VarLab's
+    validation races per fold. Blocks: ALL, each family, COMBO, and the in-fold top 25 / 50 of all (the clogit
+    follow-up's picks for that baseline and fold). Results are appended to LGB/races.parquet (rerun blocks replace)."""
+    from .. import lgbm
+    from . import varlab_lgbm as vg
+    d, meta, names, X, _ = vg.filled_X()
+    lcols = vg.ref_columns()
+    L = np.load(DATA / "L.npy")
+    cat = pd.read_parquet(DATA / "catalog.parquet")
+    lnames = list(cat.name)
+    fam = {f: [lnames.index(c) for c in g.name] for f, g in cat.groupby("family", sort=True)}
+    picks = pd.read_parquet(FOLLOW / "picks.parquet") if (FOLLOW / "picks.parquet").exists() else None
+    race_id, year, won = d["race_id"], d["year"], d["won"]
+    bf = X[:, names.index(bv.BF)]
+    LGB.mkdir(parents=True, exist_ok=True)
+    old_r = pd.read_parquet(LGB / "races.parquet") if (LGB / "races.parquet").exists() else None
+    old_i = pd.read_parquet(LGB / "importance.parquet") if (LGB / "importance.parquet").exists() else None
+    rows, imp, timing = [], [], {}
+    for base in baselines:
+        bidx = [names.index(c) for c in lcols[lcols.step == base].sort_values("order").column]
+        for (scheme, ty), train in FITS.items():
+            tr, te = np.isin(year, train), year == ty
+            tri, tei = np.flatnonzero(tr), np.flatnonzero(te)
+            valid = np.isin(race_id[tr], vg.validation(scheme, ty))
+            st_te = clogit.starts_of(race_id[te])
+            n_te, _ = clogit.races(st_te, int(te.sum()))
+            rid = race_id[te][st_te]
+            blocks = {"BASE": [], "ALL": list(range(len(lnames))), **fam,
+                      "COMBO": [i for f in COMBO for i in fam[f]]}
+            if picks is not None:
+                for k in (25, 50):
+                    p = picks[(picks.baseline == base) & (picks.scheme == scheme) & (picks.test_year == ty)
+                              & (picks.block == f"top{k}_all")].sort_values("rank")
+                    blocks[f"top{k}_all"] = [lnames.index(c) for c in p.name]
+            if extra is not None:     # named blocks of legacy columns instead (e.g. the porting themes)
+                blocks = {"BASE": [], **{k: [lnames.index(c) for c in v] for k, v in extra.items()}}
+            if sets:
+                blocks = {k: v for k, v in blocks.items() if k in sets or k == "BASE"}
+            for bname, lidx in blocks.items():
+                if resume and old_r is not None and ((old_r.baseline == base) & (old_r.block == bname)
+                                                     & (old_r.scheme == scheme) & (old_r.test_year == ty)).any():
+                    continue
+                t0 = time.time()
+                Xtr = np.hstack([X[np.ix_(tri, bidx)], L[np.ix_(tri, lidx)]])      # only the block's columns
+                f = lgbm.fit(Xtr, won[tr], race_id[tr], bf[tr], valid, {"num_threads": threads})
+                del Xtr
+                Xte = np.hstack([X[np.ix_(tei, bidx)], L[np.ix_(tei, lidx)]])
+                ll = lgbm.race_ll(lgbm.predict(f, Xte, bf[te]), won[te], st_te)
+                rows.append(pd.DataFrame({"baseline": base, "block": bname, "scheme": scheme, "test_year": ty,
+                                          "race_id": rid, "ll": ll, "gain": scoring.gain(ll, n_te),
+                                          "legacy_cols": len(lidx), "best_iteration": f.best_iteration,
+                                          "rounds": f.rounds}))
+                g = f.booster.feature_importance("gain", iteration=f.best_iteration)
+                imp.append(pd.DataFrame({"baseline": base, "block": bname, "scheme": scheme, "test_year": ty,
+                                         "column": [names[i] for i in bidx] + [lnames[i] for i in lidx],
+                                         "legacy": [False] * len(bidx) + [True] * len(lidx), "gain_importance": g}))
+                timing[f"{base}:{scheme}:{ty}:{bname}"] = round(time.time() - t0, 1)
+                print(f"lgbm base {base} {scheme} {ty} {bname}: best {f.best_iteration}, "
+                      f"{scoring.gain(ll, n_te).mean():.6f}, {timing[f'{base}:{scheme}:{ty}:{bname}']} s", flush=True)
+                if not rows:
+                    continue
+                r, i = pd.concat(rows, ignore_index=True), pd.concat(imp, ignore_index=True)
+                k = ["baseline", "block", "scheme", "test_year"]
+                if old_r is not None:
+                    done = r[k].drop_duplicates()
+                    keep = old_r.merge(done, on=k, how="left", indicator=True)._merge == "left_only"
+                    r = pd.concat([old_r[keep.values], r], ignore_index=True)
+                    keep = old_i.merge(done, on=k, how="left", indicator=True)._merge == "left_only"
+                    i = pd.concat([old_i[keep.values], i], ignore_index=True)
+                r.to_parquet(LGB / "races.parquet", index=False)
+                i.to_parquet(LGB / "importance.parquet", index=False)
+    info = {"made_at": datetime.now().isoformat(timespec="seconds"), "fit_seconds": timing}
+    (LGB / f"run_{datetime.now():%Y%m%d_%H%M%S}.json").write_text(json.dumps(info, indent=1), encoding="utf-8",
+                                                                 newline="")
+    return {"fits": len(timing), "seconds": round(sum(timing.values()))}
+
+
+def lgbm_report():
+    r = pd.read_parquet(LGB / "races.parquet")
+    bt = block_table(r)
+    bt.to_csv(LGB / "blocks.csv", index=False)
+    imp = pd.read_parquet(LGB / "importance.parquet")
+    cat = pd.read_parquet(DATA / "catalog.parquet").set_index("name")
+    cr = pd.read_csv(OUT / "blocks.csv")
+    cf = pd.read_csv(FOLLOW / "blocks.csv") if (FOLLOW / "blocks.csv").exists() else cr.iloc[:0]
+    clog = pd.concat([cr, cf], ignore_index=True).drop_duplicates(["baseline", "scheme", "block"])
+    base_sc = r[r.block == "BASE"]
+    L = ["# Do VarLabLegacy's variables add value over VarLab's benchmark? (LightGBM)", "",
+         f"Made {datetime.now():%Y-%m-%d %H:%M} by `modellab bench-legacy lgbm-run|lgbm-report` "
+         "(src/modellab/bench/legacy.py). LightGBM as VarLab's benchmark (`reports/varlab_benchmark_lgbm.md`): Betfair "
+         "start, VarLab's validation races, early stopping; legacy columns raw, NULL = missing, after the baseline's "
+         "columns. Same races and folds as the clogit (`reports/legacy_assessment.md`), whose gains are repeated for "
+         "comparison. Gains are nats per race over the LightGBM baseline; the interval is 95%.", ""]
+    for base in sorted(r.baseline.unique(), reverse=True):
+        b = bt[bt.baseline == base]
+        bs = _expand(base_sc[base_sc.baseline == base])
+        L += [f"## Over step {base}", "",
+              f"Baseline: panel {bs[bs.scheme == 'panel'].gain.mean():.6f}, walk-forward "
+              f"{bs[bs.scheme == 'walkforward'].gain.mean():.6f}.", "",
+              "| Block | Columns | LightGBM panel (95%) | Years | LightGBM walk-forward (95%) | Years | Clogit panel | "
+              "Clogit walk-forward |", "|---|---|---|---|---|---|---|---|"]
+        order = ["ALL", "COMBO", "top25_all", "top50_all"]
+        for block in order + sorted(x for x in b.block.unique() if x not in order):
+            p, w = b[(b.block == block) & (b.scheme == "panel")], b[(b.block == block) & (b.scheme == "walkforward")]
+            if p.empty or w.empty:
+                continue
+            p, w = p.iloc[0], w.iloc[0]
+            c = clog[(clog.baseline == base) & (clog.block == block)].set_index("scheme")["diff"]
+            cp = f"{c['panel']:+.4f}" if "panel" in c else ""
+            cw = f"{c['walkforward']:+.4f}" if "walkforward" in c else ""
+            L.append(f"| {block} | {p.cols} | {p['diff']:+.4f} ({p.lo:+.4f} to {p.hi:+.4f}) | {p.better_years}/"
+                     f"{p.years} | {w['diff']:+.4f} ({w.lo:+.4f} to {w.hi:+.4f}) | {w.better_years}/{w.years} | "
+                     f"{cp} | {cw} |")
+        a = imp[(imp.baseline == base) & (imp.block == "ALL")]
+        if not a.empty:
+            tot = a.groupby(["scheme", "test_year"]).gain_importance.transform("sum")
+            a = a.assign(share=a.gain_importance / tot)
+            lg = a[a.legacy].groupby("column").share.mean().sort_values(ascending=False)
+            L += ["", f"With all 818 added, the legacy columns take {a[a.legacy].groupby(['scheme', 'test_year']).share.sum().mean():.1%} "
+                  "of the trees' gain (mean over the 4 fits). The 20 legacy columns with the largest share:", "",
+                  "| Column | Family | Share of gain |", "|---|---|---|"]
+            L += [f"| `{n}` | {cat.family.get(n, '')} | {s:.2%} |" for n, s in lg.head(20).items()]
+        L.append("")
+    (REPORTS / "legacy_lgbm.md").write_text("\n".join(L) + "\n", encoding="utf-8", newline="")
+    return {"report": str(REPORTS / "legacy_lgbm.md")}
