@@ -1,5 +1,23 @@
 # Status
 
+**2026-12-23: store 0.2 being built** (the human approved the plan): VarLab's data-quality screens and the Q4 fix,
+in one rebuild. Built into `outputs/varlablegacy_02.duckdb`; store 0.1 (`outputs/varlablegacy.duckdb`) stays
+untouched until 0.2 is checked, then the files are swapped (0.1 kept as `outputs/varlablegacy_store01.duckdb`).
+- Code (commit f5f00e0): `quality.py` forked from VarLab f471289; `build-canon` screens `canon.event` (as published
+  in `canon.event_raw`, flags in `qa.flag`) and builds `qa.market`; `dblab_input` blanks the legacy inputs each rule
+  hits (weight Q1/Q1b, distance Q2, birth month Q5, finish time Q3/Q3b/Q3c/Q7/Q3s/Q8f, sectional
+  Q3/Q3b/Q3c/Q7/Q8), drops Q6 races; the market serves only snapshots passing M1/M2 (also the legacy price inputs);
+  means with a decayed count below float32 tiny are NaN (`agg_engine`, head-to-head roll-up).
+- Canon (DBLab build 51, contract 2.2, data to 2026-12-22): 4,981,005 entries, 1,246,867 races. Flag counts equal
+  VarLab's published counts (`VarLab/docs/DATA_QUALITY.md`) for every rule: exactly for Q1 (runs that took part:
+  2,755 race / 2,965 trial), Q1b 1,069, Q3 161, Q3s 22, Q3b 812, Q5 (took part: 371 / 576), Q6 9, Q7 81, Q8 3,353,
+  Q8f 20, Q9 434, Q11 61, Q12 93, market M1 at m060 1,285; Q2 29,994 (+12) and Q3c 1,470 (+1) from one more day of
+  DBLab data.
+- Build: `build-legacy --last 2026-11`, from 2014-01, night 1 started 22:45 (log `outputs/build_legacy_02_night1.log`),
+  stops by 05:30, resumes after DBLab's 06:00 update.
+- To do after the build: as-at harness, the Q4 check (ModelLab's 15 rows NaN, no `nap` mean out of range), coverage
+  by year against 0.1, `publish` (store 0.2), `docs/STORE.md`, the root contracts index, swap the files.
+
 **2026-12-15: V5 (VarLabLegacy's part) done; gate V4 approved.** Store 0.1 published: `legacy.contract` written
 (`cli publish --dblab-builds 36,37`; data 2014-01-06..2026-11-30, 818 variables, 10 tables, 3,966,917 rows, lead
 60 s); consumer rules in `docs/STORE.md`; root contracts index and roadmap updated. Remaining: ModelLab's chat adds the

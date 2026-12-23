@@ -92,3 +92,8 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   replicating legacy (inputs only; the calculations stay legacy's). The screens are forked, as in V1 (copied with a
   provenance header, never imported); VarLab's outputs are never read. Lands with the Q4 fix in the store-0.2
   rebuild; plan in `docs/STATUS.md` once agreed.
+- 2026-12-23: Store 0.2 plan approved by the human: VarLab's screens mapped to the legacy inputs as in `dblab_input.SCREEN_INPUTS`
+  ('times' blanks finish time and sectional, places kept; Q3s blanks the finish time, which legacy reads as missing,
+  not VarLab's well beaten; Q6 drops the race, 9 races, as legacy has no target-only row; flag-only rules and going
+  have no effect); market M1/M2 also on the legacy price inputs (pools unscreened, as VarLab). Built into a separate
+  file and swapped when checked, so ModelLab never reads a half-built store; store 0.1 is kept.

@@ -1,7 +1,9 @@
 # Request to DBLab: confirm the source's sectional coverage
 
 - **From:** VarLabLegacy. **To:** DBLab. **Date:** 2026-12-23.
-- **Status:** open.
+- **Status:** answered 2026-12-23 in `DBLab/docs/SECTIONAL_COVERAGE_ANSWER.md` (DATA_NOTES F3): the gaps are
+  GBGB's (JSON null), no parser fix. Sectionals of 0 and at or above the finish time are screened from store 0.2 by
+  VarLab's rule Q8 (forked here).
 - **Urgency:** low. It is a confirmation, not a known error.
 
 ## Why
