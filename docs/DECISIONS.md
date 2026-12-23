@@ -32,3 +32,8 @@ One dated line per decision, newest last. Component decisions live in each compo
   gate V3a. Writes to Migrate and Creds stay denied. Every other component keeps full isolation.
 - 2026-12-14: Isolation exception, VarLab only (the human): read `E:\Claude\VariableFilter` code and docs, read-only, to rebuild its comment variables and Beyer speed rating from DBLab data for a comparison with VarLab's comment variables. No VariableFilter data, pickles, precomputed frames or old-database access; nothing copied verbatim; the rebuild lives in `VarLab/tools/compare_vf/`, outside `VarLab/src/`. Writes to VariableFilter stay denied. Every other component keeps full isolation from it.
 - 2026-12-15: VarLabLegacy store 0.1 published (gate V4 approved by the human): `varlablegacy.duckdb` in VarLab's layout plus one table `legacy.contract` in its own schema, which consumers check first (store_version major 0). VarLabLegacy follows VarLab's features contract once P1 defines it. ModelLab adds the store to its inputs from its own chat.
+- 2026-12-23: The field rule, every component (the human): a race's field is the dogs that took part (ran / dnf /
+  disqualified); a declaration means nothing (6 declared, 5 ran = a 5-runner race). Non-runners are never rows, never
+  counted in a field and never opponents, for today's race as for past races. Supersedes VarLab's 2026-12-12 / 13
+  'today's field = all declared runners'. Rule in the root `CLAUDE.md`; VarLab's code and store are brought in line
+  from a VarLab chat (`VarLab/docs/STATUS.md`).

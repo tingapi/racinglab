@@ -41,6 +41,8 @@ frame. If a task seems to need any of these, stop and ask the human.
 - **As-at rules (VarLab's, adopted):** a past race counts only from the next day (`race_date < D`); the current race:
   its runners (results blanked) and its exchange market only at or before the decision lead (default 60 s), never
   `off`. Exchange views are read only through `varlablegacy.market`; every family passes `varlablegacy.asat.check`.
+- **Field (hard rule, root `CLAUDE.md`):** a race's field is the dogs that took part (ran / dnf / disqualified);
+  declared non-runners are never rows, never in a field and never opponents (2026-12-23; Q3).
 - Output: `outputs/varlablegacy.duckdb` (not in git), VarLab's layout: `canon.*`, `feat.<table>` keyed
   `(source, race_id, runner_id)` with REAL values, `feat.catalog`, `feat.skipped`. Feature names are those the legacy
   grammar generates.

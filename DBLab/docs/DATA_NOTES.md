@@ -14,7 +14,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 2. **A dog is `model.run.dog_id`,** which is the main dogId (`core.run.dog_uid`). Never use `source_dog_id` (`core.run.dog_id`) or the dog's name as a dog key. See [D1](#d1-a-dog-can-have-more-than-one-dogid) and [D2](#d2-dog-names-change-and-are-reused).
 3. **Take pedigree from the dog, never from race day.** That covers sire, dam, sex, colour and birth month. `model.run.sire_id` and `dam_id` already come from `core.dog`. The race-day values are kept only for audit, as the `*_race_day` columns. See [D3](#d3-race-day-pedigree-can-be-missing-or-wrong).
 4. **Decide about trials on purpose.** About 45% of races are trials (`race_kind = 'trial'`). Use `model.run_race` for races only. See [R1](#r1-trials).
-5. **Use only the dogs that took part.** `status = 'ran'` is a finisher. `disqualified` and `dnf` took part but have no proper finish. `non_runner` and `no_race` did not run. See [R2](#r2-entry-status).
+5. **Use only the dogs that took part; they alone are the field.** `status = 'ran'` is a finisher. `disqualified` and `dnf` took part but have no proper finish. `non_runner` and `no_race` did not run. See [R2](#r2-entry-status).
 6. **Use prize money only where `prize_check` is `ok_declared` or `ok_ran`.** See [P1](#p1-prize-money).
 7. **Beaten distances are incremental.** Use `cum_btn_lengths` for the distance behind the winner. See [F1](#f1-beaten-distances).
 8. **Joins to Betfair use UTC.** GBGB times are UK local time. Use `model.race.off_datetime_utc` or `racetime_number_utc`, plus `dog_name_key`. See [T1](#t1-off-time-and-the-betfair-join).
@@ -134,7 +134,9 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - `disqualified` 49,363
   - `dnf` 8,768
   - `duplicate_entry` 2,749 (excluded from `model.run`)
-- **Rule:** use `status = 'ran'` for finishing positions and times. `n_declared` and `n_ran` on the race give field sizes.
+- **Rule:** use `status = 'ran'` for finishing positions and times. A race's field is the dogs that took part (`ran`,
+  `disqualified`, `dnf`); a declaration means nothing (6 declared, 5 ran = a 5-runner race; RacingLab rule
+  2026-12-23). `n_declared` counts declarations only and is never a field size.
 
 ### R3. The same dog listed twice in one race
 - **What:** the source sometimes lists a dog twice in one race.
@@ -540,4 +542,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
 | 2026-12-23 | F3: missing sectionals are the source's (JSON null; none under 300 m), not the parser's. Requested by VarLabLegacy. |
 | 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
+| 2026-12-23 | R2 and rule 5: a race's field is the dogs that took part; `n_declared` is never a field size (RacingLab rule, root CLAUDE.md). |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |

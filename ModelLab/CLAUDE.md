@@ -14,6 +14,8 @@ too.
 
 ## Rules
 
+- **Field (hard rule, root `CLAUDE.md`):** a race's field is the dogs that took part (ran / dnf / disqualified);
+  declared non-runners are never rows, never counted in a race's normalisation and never opponents (2026-12-23).
 - **Status:** part A only (2026-12-19): the Python project and the input layer (`src/modellab/inputs.py`: attach
   the stores read-only, check each contract first). No models until the human approves the next step; see
   `docs/STATUS.md`.

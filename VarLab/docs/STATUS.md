@@ -1,5 +1,21 @@
 # Status
 
+## 2026-12-23: field rule changed, code and store not yet in line (to do)
+
+- Rule (the human, every RacingLab project): a race's field is the dogs that took part (ran / dnf / disqualified),
+  today's race included. Declared non-runners are never rows, never in a field and never opponents. VarLab
+  currently does the opposite on purpose (field = every declared entry, DECISIONS 2026-12-12 / 13).
+- Scoring is already on runs that took part (`report.py`, `tools/*/compare.py`); what breaks the rule is today's field
+  inside the features and the non-runner rows in the store and in `cmp.*`.
+- Code that builds today's field from declared entries (found by search 2026-12-23; check each):
+  src `features/e4, e7 (FIELD_WHERE), e9 (target rows), e10, e11, e12, e13 (what is declared), e20`, the `ent__`
+  features; tools `nn/data.py` (race attention over declared entries), `place`, `place2`, `stack2` (PLX, SEG field
+  strength), `bayes_speed/kalman.py` (non-runners rated), `bayes_early`, `bayes_joint`, `entropy`, `shape2`,
+  `change`, `away`, `weight`, `age`, `compare_vf`. `docs/VARIABLE_NOTES.md` and `docs/DATA_QUALITY.md` (Q1, Q5 on every
+  declared entry) say the same and need rewriting.
+- Then: a full store rebuild, the cmp tools refitted (NN, PLW, SEG, REC, place2) and the impact and optimal-model
+  reports re-scored. To be agreed before it starts.
+
 ## 2026-12-23: sectional screens on every entry
 
 - Q8 (sectional <= 0 or >= the finish time) covers every entry; Q8f blanks finish times <= 0. The live store 0.4 was re-screened (canon.event: no sectional <= 0 or >= finish, no finish time <= 0 remain). 172 entries changed, all void or disqualified, so meas.run and features are unchanged. Tests: test_quality 26.

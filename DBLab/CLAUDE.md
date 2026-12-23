@@ -9,6 +9,8 @@ folder.
 
 - The `model.*` views and `model.contract`, read by VarLab (and later ModelLab for market data). This is DBLab's
   only interface; downstream components never read `raw`, `core` or `res` directly.
+- **Field (hard rule, root `CLAUDE.md`):** a race's field is the dogs that took part (ran / dnf / disqualified);
+  a declaration means nothing. Docs and views must never present `n_declared` as a field size (2026-12-23).
 - The rules those views enforce are in `docs/DATA_NOTES.md` (entries by ID: D3, S6 …). Keep it current.
 - The contract version is `MODEL_CONTRACT_VERSION` in `gbgb/config.py`; `tests/model_contract_columns.csv` pins its
   columns. Bump the minor version for additions and the major version for anything that breaks a reader, and record

@@ -33,6 +33,8 @@ frames or old database; nothing copied verbatim; never write there.
     nothing intra-day). The race itself: only its exchange market, and only snapshots at or before the decision
     lead (never `off`, never `race_bf`). Exchange views are read only through `varlab.market`; every variable
     passes `varlab.asat.check` at each lead it is built for.
+  - **Field (hard rule, root `CLAUDE.md`):** a race's field is the dogs that took part (ran / dnf / disqualified),
+    today's race included; declared non-runners are never rows, never in a field and never opponents (2026-12-23).
   - Check `model.contract` first (`contract_version` major must be supported).
   - Its data quirks and rules are in `E:\Claude\RacingLab\DBLab\docs\DATA_NOTES.md`; refer to entries by ID (D3, S6 …).
   - DBLab's daily update runs at 06:00 and holds the write lock while it runs: don't run VarLab builds then.

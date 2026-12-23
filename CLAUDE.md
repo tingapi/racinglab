@@ -43,6 +43,13 @@ scheduled task "GBGB daily update" runs from it.
 - The old path `E:\Claude\DBLab` no longer exists (P0 part D, 2026-12-11): use `E:\Claude\RacingLab\DBLab`.
 - Other components never write to `DBLab/`.
 
+## The field: runners that took part (hard rule, every component)
+
+A race's field is the dogs that **took part**: DBLab `status` ran, dnf or disqualified (DATA_NOTES R2). A declaration
+is only a possible run and means nothing: 6 declared and 5 ran is a 5-runner race. Non-runners (and void races) are
+never rows, never in a field size, a field mean, rank, share or normalisation, and never an opponent. This holds for
+today's race as well as past races; field size is the count of dogs that took part, never `n_declared` (2026-12-23).
+
 ## Isolation (hard rules, every component)
 
 Never read, write, list, import or copy from:
