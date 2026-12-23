@@ -40,9 +40,9 @@ Every row in the request fits:
 - **Where the division happens:** `kernels/agg_engine.py:479`, `mean = sum / count`, float32. Legacy did the same,
   and the port reproduces it on purpose, so **this is the port's (legacy's) numerics, not a DBLab error.** DBLab's
   data only exposes it, through the runs without a sectional.
-- **Observation for DBLab, not a cause:** the share of runs with a sectional falls from 88% (2014-16) to 80% (2019)
-  and 66% (2026). Whether that is GBGB's publishing or DBLab's parsing is a question for DBLab, if the human wants
-  it asked.
+- **Why runs lack a sectional:** races under 300 m never have one, at any track. From 300 m up, coverage is
+  steady at 92-95% a year. Sprints rose from 5% of runs (2014) to 30% (2026), so overall coverage fell from 88% to
+  66%. DBLab is asked to confirm that this is the source (`docs/requests/DBLAB_sectional_coverage.md`).
 
 ## 2. Fix: in a later store version (open question Q4)
 

@@ -41,7 +41,7 @@ When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed h
   weight is subnormal after 882 days, and the history is kept for 1,095 days. When a key's only values are that old,
   its 7-day mean is sum / count of subnormal numbers, which is noise (ModelLab's request on `nap`; answer in
   `docs/NAP_RANGE_ANSWER.md`). That is about 0.1% of `hr_rw7_mea_ru_nap`, rising as DBLab's sectional coverage falls
-  (88% of runs in 2014, 66% in 2026). 97 values in the store are outside -0.5..+0.5. Half-lives of 14 days and more
+  (88% of runs in 2014, 66% in 2026: races under 300 m have none, and sprints rose from 5% to 30% of runs). 97 values in the store are outside -0.5..+0.5. Half-lives of 14 days and more
   are not affected.
 - **Proposed fix** (a deviation from legacy, for the next store version): a mean is NaN when its decayed count is
   below float32's smallest normal number (2^-126), at `kernels/agg_engine.py:479` and the other mean sites. Only
