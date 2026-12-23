@@ -102,10 +102,6 @@ CHECKS = [
     ("non-trial races with no off time",
      "SELECT race_id::VARCHAR, race_date, class_raw FROM core.race WHERE race_kind = 'race' AND off_time IS NULL",
      "WARN", "new"),
-    ("weights published outside 18-45 kg, weight_kg set NULL (0 = not given is not listed; DATA_NOTES F3)",
-     """SELECT race_id::VARCHAR || '|' || dog_id::VARCHAR, race_date, weight_raw FROM core.run
-        WHERE weight_kg IS NULL AND TRY_CAST(weight_raw AS DOUBLE) <> 0""",
-     "WARN", "new"),
     ("non-trial resulted races where no finisher has an SP",
      """SELECT race_id::VARCHAR, race_date, class_raw FROM core.race r WHERE race_kind = 'race' AND status = 'resulted'
         AND NOT EXISTS (SELECT 1 FROM core.run u WHERE u.race_id = r.race_id AND u.sp_decimal IS NOT NULL)""",

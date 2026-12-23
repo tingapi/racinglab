@@ -200,7 +200,7 @@ To take up when the flow reaches a natural point for each (noted during the cros
    everywhere instead of form at the 19 tracks with geometry. Rebuilt with the whole store from DBLab build 45
    (store 0.2): about 70% of 2017-2019 rows changed in those features; the benchmark moved by at most 0.0001 a step
    (conditional logit) on the common races (docs/BENCHMARK.md section 8).
-7. **Age refinement (E19): closed 2026-12-21, clogit only; age is left to ModelLab.** The refinement (tools/age
+7. **Age refinement (E19): closed 2026-12-21, clogit only; age is left to ModelLab.** 2026-12-23: age is published after all, in store 0.3 (`feat.age_rnr`, E20), on ModelLab's request (the human's exception, `docs/DECISIONS.md`). The refinement (tools/age
    --refine: months past 36, the curve around the peak, ln days since the last run, age x layoff, age x distance)
    adds nothing to the age set: +0.0000 clogit, +0.0000 LightGBM (-0.0005 to +0.0005); age + layoff alone +0.0001
    LightGBM (-0.0003 to +0.0006). Over the full set + E13 the age set stays +0.0005 clogit (3/3) and +0.0003 to

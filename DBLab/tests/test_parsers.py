@@ -16,15 +16,6 @@ def test_clean_and_key():
     assert clean_name("   ") is None and name_key(None) is None
 
 
-# ---------------------------------------------------------------- weights (DATA_NOTES F3)
-def test_weight():
-    assert P.to_weight("29.8") == 29.8
-    assert P.to_weight("18") == 18.0 and P.to_weight("45.0") == 45.0
-    for s in ("0", "00.0", "", None, "17.9", "45.1", "2666.0", "00.5", "358332"):
-        assert P.to_weight(s) is None, s
-    with pytest.raises(P.ParseError):
-        P.to_weight("abc")
-
 # ---------------------------------------------------------------- basics
 def test_dates_times():
     assert P.parse_date_dmy("14/06/2025") == dt.date(2025, 6, 14)

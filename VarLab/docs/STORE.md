@@ -10,9 +10,9 @@ It is rewritten by every feature-table build (`varlab.store.record`).
 
 | Column | Meaning |
 |---|---|
-| `store_version` | `0.2` (0.1 was built from DBLab build 33; 0.2 from build 45, 2026-12-21) |
+| `store_version` | `0.3` (0.1 was built from DBLab build 33; 0.2 from build 45, 2026-12-21; 0.3, 2026-12-23, is 0.2 plus the six E20 tables below, nothing else changed) |
 | `data_from`, `data_to` | the first and last race date in `canon.event` (2014-01-06 .. 2026-12-20 now) |
-| `variables`, `tables` | features in `feat.catalog` and the tables that hold them (1,671 in 38 now) |
+| `variables`, `tables` | features in `feat.catalog` and the tables that hold them (1,742 in 44 now) |
 | `dblab_contract_version`, `dblab_builds` | the DBLab `model.contract` version and build `canon.event` was built from (2.2, 45 now) |
 | `canonical_version`, `source` | the `canon.*` version (`docs/CANONICAL.md`, 0.1) and the source adapter (`dblab_gbgb`) |
 | `decision_lead_s` | 60: the current race's exchange prices are those 60 s before the off |
@@ -29,6 +29,8 @@ It is rewritten by every feature-table build (`varlab.store.record`).
 | `canon.event` | one row per entry (runner in a race or trial), the canonical columns: race, date, kind, status, trap, finish, SP ... (`docs/CANONICAL.md`) |
 | `canon.market_m060` | each runner's exchange prices 60 s before the off: Betfair win back / lay (`bf_win_back0`, `bf_win_lay0`) and volumes, place back / lay, Betdaq win back / lay |
 | `canon.contract`, `canon.capabilities` | the canonical build (version, source, DBLab build and contract version, counts) and the capability groups the source supplies |
+
+**Store 0.3 (2026-12-23): the E20 legacy ports**, built on ModelLab's request (`ModelLab/docs/requests/VARLAB_legacy_ports.md`); definitions in `docs/VARIABLE_NOTES.md` (E20) and `src/varlab/features/e20.py`. 71 features in six tables: `age_rnr` (7: `age__*`), `pace_rank` (24: `*__early_nr__*`, `*__late_nr__*`), `pace_hl7` (2: `rnr__early_rel__mean__hl7d`, `rnr__late_rel__mean__hl7d`), `beh_trn` (8) and `beh_rnr` (12: `*__behind_lnc__*`), `vsm_scope` (18: `vsmv__*`). Their market prices were read from DBLab build 47; every 60 s price in `canon.market_m060` (build 45) is identical there.
 
 Every feature in `feat.*` is built from the source data by fixed rules or by settings fitted once on 2015-2016 (E9-E13:
 `docs/E9_E13_VARIABLES.html`). The model-derived (complex) features of `docs/OPTIMAL_MODEL.html` (PLW, SEG, REC, the

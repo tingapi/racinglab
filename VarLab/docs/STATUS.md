@@ -1,5 +1,12 @@
 # Status
 
+## 2026-12-23: store 0.3, E20 legacy ports (ModelLab's request VARLAB_legacy_ports.md)
+
+- Built and published on request (the human's exception to the src gate): 71 features in six new tables (age_rnr, pace_rank, pace_hl7, beh_trn, beh_rnr, vsm_scope), src/varlab/features/e20.py; e1 gained the hl7d decay and the measures early_nr, late_nr, behind_lnc (columns added by e20.runs_sql). Incremental build, 7 min; store_version 0.3, 1,742 features in 44 tables; nothing else changed. Names and definitions: DECISIONS.md (2026-12-23 answer), VARIABLE_NOTES.md (E20), STORE.md.
+- Market: Betfair prices start in 2017, so the shrinkage k (10) is fixed, not tuned; the 2% per-runner book check passes 89% of priced races in 2017 and 96-99% later. Prices were read from DBLab build 47 (canon from 45); all 2,338,361 60 s prices in canon.market_m060 are identical there.
+- Tests: tests/test_e20.py (hand values for the ranks, centred metres behind, age rank ties, the book check; as-at on synthetic and live for all six tables); test_e1's catalog count is 1,742.
+- Own check (tools/legacy_ports/check.py, LightGBM over step 6, panel; outputs/reports/legacy_ports/results.csv): age +0.0005 (se 0.0002, 2/3), early +0.0001, market -0.0001, behind +0.0004 (3/3), home +0.0000, all five +0.0005. ModelLab assesses next.
+
 ## 2026-12-22: collateral form rating (CF), research only (tools/collateral/)
 
 - Model: dynamic Gaussian paired comparison on coalesce(speed_par_net, speed_par) over clean race runs, y = a_dog(t) + b_race + e, random-walk ability, solved jointly each day on [D-730, D-1] (sparse CG, warm start), so a dog's rating moves when its opponents run. Settings from a 2016 grid: q/s2 0.00088 (x0.06 of E9), P0/s2 0.584 (x0.125, the grid's edge), s2 0.558. Build 2017-2019 in 4.0 h to outputs/reports/collateral/cf.parquet; as-at live check clean (5.4e-6); 5 synthetic tests pass.

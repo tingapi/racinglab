@@ -39,13 +39,6 @@ def to_float(s):
         raise ParseError(f"not a number: {s!r}")
 
 
-def to_weight(s, lo=18.0, hi=45.0):
-    """Race-day weight in kg, or None when blank, 0 (GBGB's "not given") or outside lo..hi
-    (keying errors such as 2666 for 26.66). Text that is not a number raises ParseError."""
-    w = to_float(s)
-    return w if w is not None and lo <= w <= hi else None
-
-
 def to_bool(s):
     if _blank(s):
         return None

@@ -2,9 +2,9 @@
 import time
 
 from .. import canonical, store
-from . import e1, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13
+from . import e1, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e20
 
-FAMILY_MODULES = [e1, e4, e5, e9, e10, e6, e7, e8, e11, e12, e13]   # e4 reads e1, e7 e1-e6, e13 e9: keep the order
+FAMILY_MODULES = [e1, e4, e5, e9, e10, e6, e7, e8, e11, e12, e13, e20]   # e4 reads e1, e7 e1-e6, e13 e9: keep the order
 
 
 def all_tables():

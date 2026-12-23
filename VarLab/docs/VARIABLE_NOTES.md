@@ -254,3 +254,29 @@ SP is set at the off, so it can be a model target or baseline but never an input
 - Grade levels alone add nothing over Betfair + E9 + E10 (the market and the rating already carry class); they add
   in LightGBM alongside distance and weight. Weight carries about two thirds of the gain. Owner changes wait for
   the owner data clean-up (valid only after May 2020).
+
+## Legacy ports (feat.age_rnr, pace_rank, pace_hl7, beh_trn, beh_rnr, vsm_scope; 2026-12-23; E20)
+Built on ModelLab's request (`ModelLab/docs/requests/VARLAB_legacy_ports.md`) and published whatever VarLab's own
+check shows (the human, 2026-12-23). Each idea comes from VarLabLegacy's columns but is designed here; `varlab.features.e20`.
+- **Age (`age_rnr`, capability runner_state):** `age__years` from the first of the birth month; `age__rank` 0.5
+  youngest ... -0.5 oldest and `age__vs_med` (years) over the declared field; `age__debut` (today's age for a
+  debut), `age__career` (days since the first race, 0 for a debut), `age__first_trk`, `age__first_trk_dst` (age at
+  the first race at today's track / track and distance; NULL if none). Only races of earlier days count.
+- **Pace in rank form (`pace_rank`):** per past race, 0.5 - (rank - 1) / (n - 1) over the runners with a capped time
+  (a runner with no early time sits at meas.run's cap, 1.025 x the median, tied with any others there), ties
+  averaged, fastest +0.5: `early_nr` on the capped early time, `late_nr` on the home section (capped finish -
+  capped early). Field-size free. Decayed means (shrunk to 0, k = 3) for rnr, rnr_trk, rnr_grd over 7, 30, 120 days
+  and 4 runs. `pace_hl7`: the runner's capped `early_rel` / `late_rel` at a 7-day half-life.
+- **Capped metres behind (`beh_trn`, `beh_rnr`):** distance x (1 - fastest capped time / own capped time) from
+  meas.run's capped times (a non-finisher at the cap), ln(1 + metres) minus the race mean (`behind_lnc`). Trainer
+  and trainer x track over 7, 14, 30, 120 days; runner, runner x track, runner x track x distance over 30, 120, 365
+  days and 4 runs.
+- **Market surprise at finer scopes (`vsm_scope`, `vsmv__`):** per past race, won - the Betfair win mid probability
+  at 60 s (normalised over the race), only where the market is valid: every runner that took part priced, back book
+  in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1) (passes 89% of priced races in 2017, 96-99% later). Means shrunk
+  to 0 with k = 10 (legacy's; not tuned: Betfair prices start in 2017, so no warm-up years) for trn_trk,
+  trn_trk_dst, trn_trp, rnr_trk_dst and, with the same check, rnr and trn (beside vsm's unchecked ones); 365 days
+  and no decay; the count of valid races per key. History starts cold in 2017, like vsm.
+- Not built: the track-day adjustment (speed_par v2's projection allowance already corrects a meeting by its
+  runners' incoming ratings); grade groups, the 3-year lookback, mixed price points, weight (the request's "not to
+  port").

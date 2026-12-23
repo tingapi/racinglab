@@ -115,8 +115,7 @@ CREATE TABLE IF NOT EXISTS core.run (
     run_time          DOUBLE,
     adj_time          DOUBLE,
     sectional         DOUBLE,
-    weight_raw        VARCHAR,       -- as published (0 = not given)
-    weight_kg         DOUBLE,        -- NULL when not given or outside 18-45 kg (DATA_NOTES F3)
+    weight_kg         DOUBLE,
     comment_raw       VARCHAR,       -- never altered
     season_raw        VARCHAR,
     season_status     VARCHAR,

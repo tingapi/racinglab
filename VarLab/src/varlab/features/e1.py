@@ -31,7 +31,9 @@ PRIORS = {"run": 1.0, "nfp": 0.0, "win": 0.171, "top3": 0.510, "time_rel": 1.0, 
           "line_pos": 1.0865, "speed_par_clean": 100.451, "speed_par_cleanrace": 100.199, "speed_par_traffic": 99.661,
           "nfp_clean": 0.130, "nfp_traffic": -0.129,
           # trouble-corrected speed (varlab.trouble; speed_par version 2, 2026-12-14)
-          "speed_par_net_any": 100.419, "trouble_lost": 0.370}
+          "speed_par_net_any": 100.419, "trouble_lost": 0.370,
+          # E20 (legacy ports, 2026-12-23): race-relative by construction, so their race mean is 0
+          "early_nr": 0.0, "late_nr": 0.0, "behind_lnc": 0.0}
 
 # Trial -> race speed_par offset (docs/PILOT.md trials): a dog's next race within 28 days against its trial, warm-up
 # years 2014-2016, by trial field size (1, 2, 3+). Early speed_par showed no offset.
@@ -78,6 +80,10 @@ MEASURES = {
     # trouble-corrected speed (varlab.trouble, 2026-12-14): races and trials (trials with the trial offset)
     "speed_par_net_any": (f"CASE WHEN race_kind = 'race' THEN speed_par_net ELSE {_TRL_ADJ_NET} END", ("comments",)),
     "trouble_lost": ("trouble_lost", ("comments",)),           # speed_par points lost to trouble in the run
+    # E20 (legacy ports): columns added to the run rows by e20.runs_sql, not in meas.feat itself
+    "early_nr": ("early_nr", ("sectionals",)),     # early time rank, 0.5 fastest ... -0.5 slowest
+    "late_nr": ("late_nr", ("sectionals",)),       # late (home) time rank, same form
+    "behind_lnc": ("behind_lnc", ()),              # ln(1 + metres behind, capped), minus the race mean
 }
 
 
@@ -88,7 +94,7 @@ class Decay:
     runs: float = 0.0
 
 
-DECAYS = {d.name: d for d in [Decay("hl14d", 14), Decay("hl30d", 30), Decay("hl60d", 60), Decay("hl120d", 120),
+DECAYS = {d.name: d for d in [Decay("hl7d", 7), Decay("hl14d", 14), Decay("hl30d", 30), Decay("hl60d", 60), Decay("hl120d", 120),
                                Decay("hl365d", 365),
                                Decay("all"), Decay("hl4r", runs=4)]}
 

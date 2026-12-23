@@ -14,8 +14,6 @@
 --     more than 8 days after the race, the trainer from thedogs.co.uk (saved the day after
 --     the race) is used when available. trainer_source says which; GBGB's value is kept
 --     in trainer_id_gbgb / trainer_name_gbgb.
---   * weight_kg is NULL when GBGB gives no weight (blank or 0) or one outside 18-45 kg
---     (keying errors); the published text is in weight_raw (DATA_NOTES F3).
 --   * owners have no race-day source before Apr 2019: owner_source = gbgb_late marks owners as
 --     at a late scrape (30 May 2019 for 2014 to Mar 2019), which carry look-ahead.
 CREATE SCHEMA IF NOT EXISTS model;
@@ -38,7 +36,7 @@ SELECT r.race_id, r.meeting_id, r.race_date, r.track_id, r.race_kind, r.trap, r.
        r.status, r.position, r.dead_heat,
        r.sp_raw, r.sp_num, r.sp_den, r.sp_decimal, r.sp_flag, r.is_fav, r.market_pos, r.market_cnt,
        r.btn_raw, r.btn_lengths, r.btn_code, r.cum_btn_lengths,
-       r.run_time, r.adj_time, r.sectional, r.weight_kg, r.weight_raw,
+       r.run_time, r.adj_time, r.sectional, r.weight_kg,
        r.comment_raw,
        r.season_raw, r.season_status, r.season_date, r.season_month_only,
        r.prize_won,
@@ -179,8 +177,6 @@ COMMENT ON COLUMN model.race.tricast_n_combos IS 'Number of distinct tricast com
 COMMENT ON COLUMN model.run.trainer_name_raw IS 'Race-day trainer: from thedogs.co.uk where GBGB''s copy was scraped more than 8 days after the race (before Apr 2019), else as first published by GBGB. See trainer_source and DATA_NOTES S6.';
 COMMENT ON COLUMN model.run.owner_name_raw IS 'Owner as first published by GBGB. Before Apr 2019 this is the owner as at 30 May 2019, not race day (no race-day source exists). See owner_source and DATA_NOTES S6.';
 COMMENT ON COLUMN model.run.owner_group_id IS 'Owner group of owner_name_raw. See owner_source and DATA_NOTES S6.';
-COMMENT ON COLUMN model.run.weight_kg IS 'Race-day weight in kg, 18-45. NULL = not given (GBGB publishes blank or 0) or not plausible (keying errors, e.g. 2666 for 26.66); never zero. DATA_NOTES F3.';
-COMMENT ON COLUMN model.run.weight_raw IS 'Weight text exactly as GBGB published it (0 / 00.0 = not given). For audit; use weight_kg.';
 COMMENT ON COLUMN model.run.owner_source IS 'gbgb = GBGB copy scraped within 8 days of the race (race-day owner, give or take a week); gbgb_late = only a late copy (owner as at that scrape: 30 May 2019 for 2014 to Mar 2019, plus late scrapes in 2020 and 2024), has look-ahead, use with care.';
 COMMENT ON COLUMN model.run.trainer_source IS 'gbgb = GBGB copy scraped within 8 days of the race; thedogs = race-day trainer from thedogs.co.uk; gbgb_late = only GBGB''s late copy (trainer as at that scrape, e.g. 30 May 2019), use with care.';
 COMMENT ON COLUMN model.run.trainer_id_gbgb IS 'Trainer shown by GBGB (first published copy). Before Apr 2019 this is the trainer as at 30 May 2019.';
