@@ -1,4 +1,4 @@
-contract_version,2.2
+contract_version,2.3
 view,column,type
 bf_exacta,race_id,BIGINT
 bf_exacta,race_date,DATE
@@ -276,6 +276,7 @@ run,run_time,DOUBLE
 run,adj_time,DOUBLE
 run,sectional,DOUBLE
 run,weight_kg,DOUBLE
+run,weight_raw,VARCHAR
 run,comment_raw,VARCHAR
 run,season_raw,VARCHAR
 run,season_status,VARCHAR
@@ -343,6 +344,7 @@ run_race,run_time,DOUBLE
 run_race,adj_time,DOUBLE
 run_race,sectional,DOUBLE
 run_race,weight_kg,DOUBLE
+run_race,weight_raw,VARCHAR
 run_race,comment_raw,VARCHAR
 run_race,season_raw,VARCHAR
 run_race,season_status,VARCHAR

@@ -184,6 +184,10 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 ### F3. Times, weights and going
 - **Fields:** `run_time` (seconds), `adj_time` (the source's adjusted time, as published), `sectional` (as published), `weight_kg`, and on the race `going_raw` (e.g. `-20`) and `going_hundredths` (the same value as a number, in hundredths of a second, with the source's sign kept).
 - **Rule:** compare times only within a track and distance. See D7 for track changes.
+- **Weights (from contract 2.3):** `weight_kg` is the race-day weight, **18 to 45 kg**, or NULL. NULL means not given or not plausible, never zero. The text as published is in `weight_raw`.
+  - GBGB publishes "no weight" in three ways: no value, an empty string, or `0` / `00.0`. The zero is in every copy of the race we hold. 5,894 runs, mostly 2015 to 2020; 5,566 of the 5,600 dogs that ran have a real weight at their previous or next run. Before 2.3 the zero reached `weight_kg` as 0.0.
+  - 28 runs had a published weight outside 18-45 kg: keying errors such as `2666.0` for 26.66 or `249.0` for 24.9, and values like `00.5` or `7.4` that can't be recovered. They are not repaired. QA lists new cases ("weights published outside 18-45 kg").
+  - Before Jun 2019 the thedogs.co.uk race-day detail line also carries a weight (`raw.td_run.detail_raw`); it is not used.
 
 ### F4. Race comments
 - **What:** comments carry running-style information as comma-separated abbreviations.
@@ -526,4 +530,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
 | 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
+| 2026-12-23 | F3: weight_kg is NULL when not given (GBGB's 0) or outside 18-45 kg; model.run.weight_raw added; contract 2.3. Requested by ModelLab. |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |

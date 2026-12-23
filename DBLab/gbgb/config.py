@@ -68,5 +68,7 @@ RUN_KEYS = ["trapNumber", "trapHandicap", "dogId", "dogName", "dogSire", "dogDam
 # Version of the model.* interface that downstream projects (e.g. VarLab, E:\Claude\RacingLab\VarLab) read.
 # Minor: a model.* column added. Major: a column renamed, removed or changed in meaning.
 # Update tests/model_contract_columns.csv in the same change (tests/test_model_contract.py).
-MODEL_CONTRACT_VERSION = "2.2"
+MODEL_CONTRACT_VERSION = "2.3"
+# Plausible race-day weight (DATA_NOTES F3): outside it weight_kg is NULL, the text stays in weight_raw.
+WEIGHT_KG_MIN, WEIGHT_KG_MAX = 18.0, 45.0
 DATA_NOTES_PATH = PROJECT_DIR / "docs" / "DATA_NOTES.md"
