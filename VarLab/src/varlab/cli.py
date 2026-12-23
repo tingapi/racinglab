@@ -1,7 +1,8 @@
 """VarLab command line.
 
     python -m varlab.cli check        # attach DBLab read-only and check the model.* contract
-    python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb
+    python -m varlab.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlab.duckdb,
+                                      # screened (varlab.quality: canon.event_raw, qa.flag, qa.market)
     python -m varlab.cli build-measures  # meas.run: bounded per-run measures (needs canon.event)
     python -m varlab.cli build-speed-par   # geo.* + cmt.token + meas.cmt + meas.speed_par: geometry, comments parsed,
                                            # pars, day allowance, speed_par version 2 (needs meas.run)
@@ -13,7 +14,7 @@ import argparse
 import sys
 import time
 
-from . import canonical, comments, config, contract, speed_par, geometry, market, measures, source, sources
+from . import canonical, comments, config, contract, speed_par, geometry, market, measures, quality, source, sources
 
 
 def main(argv=None):
@@ -48,6 +49,8 @@ def main(argv=None):
             return 3
         if a.cmd == "build-canon":
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
+            quality.screen(con)                 # docs/DATA_QUALITY.md: before any measure reads canon.event
+            market.build_screen(con)
         elif a.cmd == "build-measures":
             measures.build(con)
         elif a.cmd == "build-speed-par":

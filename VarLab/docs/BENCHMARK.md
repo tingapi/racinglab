@@ -7,8 +7,8 @@ written for ModelLab's replication (requests `ModelLab/docs/requests/VARLAB_benc
 
 - **Code:** `tools/benchmark/benchmark.py`. It reads the published store only (`feat.*`, `canon.*`: `docs/STORE.md`).
 - **Reference files:** `outputs/benchmark/` (section 8).
-- **Built from:** store 0.2 (`feat.contract`), DBLab contract 2.2, build 45, on 2026-12-21. (Store 0.1, build 33, gave
-  the first version of these files; section 8 says what changed.)
+- **Built from:** store 0.4 (`feat.contract`, the data-quality screens), DBLab contract 2.3, build 48, on 2026-12-23. (Store
+  0.1, build 33, gave the first version of these files; 0.2 the second; section 8 says what changed.)
 
 ## 1. Races and rows
 
@@ -22,9 +22,11 @@ written for ModelLab's replication (requests `ModelLab/docs/requests/VARLAB_benc
 - every such entry has an `sp_decimal`, and a `canon.market_m060` row with both `bf_win_back0` and `bf_win_lay0`
   not NULL.
 
-That gives **112,264 races**: 28,342 in 2017, 41,694 in 2018 and 42,228 in 2019 (store 0.2; store 0.1 had 112,002).
+That gives **111,656 races**: 28,215 in 2017, 41,428 in 2018 and 42,013 in 2019 (store 0.4; store 0.2 / 0.3 had
+112,264, store 0.1 112,002). Since store 0.4, `canon.market_m060` has no prices where the race's 60 s Betfair win
+market fails the data-quality check (a crossed book, `docs/DATA_QUALITY.md` M1), so those races leave the set.
 
-**The rows** are the race's entries with `entry_status` in (`ran`, `dnf`, `disqualified`): 665,926 in all,
+**The rows** are the race's entries with `entry_status` in (`ran`, `dnf`, `disqualified`): 662,588 in all,
 ordered by `race_id`, then `runner_id`.
 
 - Non-runners and void entries are neither rows nor part of the conditions.
@@ -77,11 +79,11 @@ per race.
   is done in float64 on those values.
 - **E9-E13 NULLs.** Before anything else, each one is replaced by the column's mean over all rows of all three years,
   computed in float32. That mean includes the test year: a small look-ahead kept so the numbers match the report. The
-  values used are `null_fill` in `columns.csv`. 99,428 values in 13 columns are filled:
-  - the 9 grade, distance and track change columns of E13, 10,906 each: about 1.6% of rows, runners with no earlier
+  values used are `null_fill` in `columns.csv`. 99,029 values in 13 columns are filled:
+  - the 9 grade, distance and track change columns of E13, 10,889 each: about 1.6% of rows, runners with no earlier
     race;
-  - `cc__wt_dev`, `cc__wt_step` and `cc__wt_slope`, 163 each;
-  - `cc__wt_sd`, 528.
+  - `cc__wt_dev`, `cc__wt_step` and `cc__wt_slope`, 164 each;
+  - `cc__wt_sd`, 536.
 
   E9-E12 have no NULLs in the set.
 - **Standardisation.** For each fold and column, take the mean and the population sd (ddof 0) over the **training
@@ -146,12 +148,18 @@ that fold's training rows only.
 
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
-| 0 | 0.140331 | 0.144146 | 0.151973 | **0.146127** | 0.144156 | 0.151973 | **0.148089** |
-| 2 | 0.150816 | 0.154183 | 0.158497 | **0.154956** | 0.150498 | 0.158497 | **0.154523** |
-| 3 | 0.152613 | 0.156347 | 0.159087 | **0.156435** | 0.152605 | 0.159087 | **0.155867** |
-| 4 | 0.154147 | 0.158181 | 0.159999 | **0.157846** | 0.153805 | 0.159999 | **0.156922** |
-| 5 | 0.156324 | 0.159387 | 0.160788 | **0.159141** | 0.154407 | 0.160788 | **0.157618** |
-| 6 | 0.157171 | 0.160681 | 0.160905 | **0.159879** | 0.155717 | 0.160905 | **0.158328** |
+| 0 | 0.140355 | 0.144718 | 0.152275 | **0.146459** | 0.144727 | 0.152275 | **0.148527** |
+| 2 | 0.150755 | 0.154803 | 0.158726 | **0.155256** | 0.151123 | 0.158726 | **0.154951** |
+| 3 | 0.152528 | 0.156977 | 0.159312 | **0.156731** | 0.153235 | 0.159312 | **0.156295** |
+| 4 | 0.154026 | 0.158817 | 0.160180 | **0.158119** | 0.154391 | 0.160180 | **0.157306** |
+| 5 | 0.156226 | 0.160018 | 0.160992 | **0.159426** | 0.155061 | 0.160992 | **0.158047** |
+| 6 | 0.157163 | 0.161381 | 0.161093 | **0.160207** | 0.156495 | 0.161093 | **0.158810** |
+
+**Store 0.4 against store 0.3 (2026-12-23).** The data-quality rebuild (`docs/DATA_QUALITY.md`) left 608 races out
+of the set: their 60 s market is a crossed book. They are races the market called badly (step-0 gain 0.085 on store
+0.3, against 0.146 overall). Every other race is kept with the same winner. On the 111,656 common races the
+conditional logit's scores moved by at most 0.00006 a step. The store-0.3 reference files are kept in
+`outputs/benchmark_store03/`. Store 0.3's race set is store 0.2's, so its files equal the store-0.2 numbers below.
 
 **Store 0.2 against store 0.1.** Rebuilding the store from DBLab build 45 added 262 races to the set (build 45 has their
 prices or results) and kept every one of the 112,002 earlier races, with the same winners. On those common races
@@ -285,12 +293,16 @@ identical to the saved ladder score.
 
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
-| 0 | 0.140043 | 0.144118 | 0.151976 | **0.146045** | 0.143278 | 0.151976 | **0.147655** |
-| 2 | 0.149077 | 0.152696 | 0.158145 | **0.153832** | 0.150111 | 0.158145 | **0.154154** |
-| 3 | 0.151925 | 0.155644 | 0.159123 | **0.156014** | 0.153472 | 0.159123 | **0.156315** |
-| 4 | 0.153213 | 0.157511 | 0.160298 | **0.157475** | 0.154187 | 0.160298 | **0.157262** |
-| 5 | 0.153800 | 0.157898 | 0.160881 | **0.157986** | 0.154833 | 0.160881 | **0.157876** |
-| 6 | 0.157065 | 0.160349 | 0.162477 | **0.160321** | 0.157095 | 0.162477 | **0.159803** |
+| 0 | 0.140356 | 0.144743 | 0.152281 | **0.146471** | 0.143998 | 0.152281 | **0.148169** |
+| 2 | 0.148586 | 0.153786 | 0.157741 | **0.153960** | 0.150861 | 0.157741 | **0.154326** |
+| 3 | 0.150358 | 0.155411 | 0.159401 | **0.155636** | 0.153660 | 0.159401 | **0.156551** |
+| 4 | 0.152823 | 0.156729 | 0.160535 | **0.157174** | 0.154999 | 0.160535 | **0.157786** |
+| 5 | 0.154356 | 0.158000 | 0.160413 | **0.157987** | 0.155842 | 0.160413 | **0.158143** |
+| 6 | 0.157778 | 0.160743 | 0.162219 | **0.160549** | 0.158062 | 0.162219 | **0.160155** |
+
+**Store 0.4 against store 0.3:** on the common races LightGBM's scores moved by -0.0007 to +0.0001 a step (the
+validation races are drawn from a race list that lost 608 races, so early stopping chose different trees), the same
+noise as between 0.1 and 0.2. Files of store 0.3: `outputs/benchmark_store03/lgbm/`.
 
 **Store 0.2 against store 0.1:** on the common races LightGBM's scores moved by -0.0005 to +0.0004 a step; the gains
 over step 0 moved by up to +0.0008. The validation races are drawn from the race list (section 9), and that list

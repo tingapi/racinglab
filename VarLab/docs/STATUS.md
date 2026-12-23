@@ -1,5 +1,13 @@
 # Status
 
+## 2026-12-23: store 0.4, data-quality screens (docs/DATA_QUALITY.md)
+
+- `varlab.quality` screens impossible values right after the canonical build (CLI build-canon): canon.event_raw keeps the entries as published, qa.flag lists every flag, canon.event is rewritten screened (fields blanked, race_status qa_excluded for broken races, column qa_time). Rules Q1-Q12 plus Q1b, Q3b, Q3c (track x distance winning time against earlier races, from DBLab's note VARLAB_data_screening.md), Q3s; market M1 (crossed book: the human chose this over 2% per runner) and M2 (price sanity) in qa.market, served by varlab.market only when they pass. meas.run gives a run with invalid times no time measures (place and NFP kept). Weight and age rules cover every declared entry (field features read non-runners).
+- Full rebuild into a fresh file, 2.3 h (12:14); 0.3 kept as outputs/varlab_store03.duckdb, its benchmark files as outputs/benchmark_store03/. DBLab's build 48 (contract 2.3, withdrawn the same day) was read; after screening it equals build 49 entry by entry (202 void-entry weights of 0 aside, which the screen now blanks too).
+- Effect: 2,220 runs' times invalid, 32,115 of 11.9 million market snapshots not served; features move little (two most-changed per table: corr >= 0.997, mean change <= 0.03 sd). Benchmark: 111,656 races (608 crossed-market races leave the set); on common races clogit within 0.00006 a step, LightGBM -0.0007 to +0.0001 (validation-race noise). BENCHMARK.md and STORE.md updated.
+- Tests: tests/test_quality.py (25: every rule by hand, screened values, measures, market views, as-at); integration tests on the new file 148 passed.
+- Open: ModelLab assesses E20 on 0.3 or 0.4; races scored without a market (the human's rule) need ModelLab's handling and a benchmark version that includes them.
+
 ## 2026-12-23: store 0.3, E20 legacy ports (ModelLab's request VARLAB_legacy_ports.md)
 
 - Built and published on request (the human's exception to the src gate): 71 features in six new tables (age_rnr, pace_rank, pace_hl7, beh_trn, beh_rnr, vsm_scope), src/varlab/features/e20.py; e1 gained the hl7d decay and the measures early_nr, late_nr, behind_lnc (columns added by e20.runs_sql). Incremental build, 7 min; store_version 0.3, 1,742 features in 44 tables; nothing else changed. Names and definitions: DECISIONS.md (2026-12-23 answer), VARIABLE_NOTES.md (E20), STORE.md.

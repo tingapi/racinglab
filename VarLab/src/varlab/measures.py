@@ -24,6 +24,8 @@ Measures (agreed with the human 2026-12-12):
   Solo runs (n = 1, mostly trials): nfp NULL and every *_rel = 1; compare their speed with a par instead.
   early_rank   rank by early time among runners with a valid one (ties share the lowest rank)
   pos_gain     early_rank - place, finishers with both: places gained (+) or lost (-) after the first point
+Screened events (varlab.quality, docs/DATA_QUALITY.md): a run with qa_time = 'invalid' has no time measures at all
+(cap_time_s, cap_early_s NULL, time_capped 'invalid', out of the race medians); its place and NFP stay.
 """
 TIME_LO, TIME_HI = 0.9, 1.015
 EARLY_LO, EARLY_HI = 0.9, 1.025   # upper matched to TIME_HI's share capped (6.6% of finishers), 2026-12-12
@@ -32,8 +34,9 @@ SQL = """
 CREATE OR REPLACE TABLE {table} AS
 WITH e AS (
     SELECT source, race_id, runner_id, race_date, event_seq, race_kind, venue_id, distance_m, grade_raw,
-           start_pos, entry_status, finish_pos, finish_time_s,
-           CASE WHEN early_time_s > 0 AND (finish_time_s IS NULL OR early_time_s < finish_time_s)
+           start_pos, entry_status, finish_pos, {t_bad} AS t_bad,
+           CASE WHEN {t_bad} THEN NULL ELSE finish_time_s END AS finish_time_s,
+           CASE WHEN NOT {t_bad} AND early_time_s > 0 AND (finish_time_s IS NULL OR early_time_s < finish_time_s)
                 THEN early_time_s END AS early_s
     FROM {events}
     WHERE race_status = 'resulted' AND entry_status IN ('ran', 'dnf', 'disqualified')
@@ -53,10 +56,10 @@ WITH e AS (
     FROM e WINDOW r AS (PARTITION BY race_id)
 ), c AS (
     SELECT *,
-           CASE WHEN med_time_s IS NULL THEN NULL
+           CASE WHEN med_time_s IS NULL OR t_bad THEN NULL
                 WHEN finish_time_s IS NULL OR finish_time_s <= 0 THEN {time_hi} * med_time_s
                 ELSE least(greatest(finish_time_s, {time_lo} * med_time_s), {time_hi} * med_time_s) END AS cap_time_s,
-           CASE WHEN med_early_s IS NULL THEN NULL
+           CASE WHEN med_early_s IS NULL OR t_bad THEN NULL
                 WHEN early_s IS NULL THEN {early_hi} * med_early_s
                 ELSE least(greatest(early_s, {early_lo} * med_early_s), {early_hi} * med_early_s) END AS cap_early_s
     FROM m
@@ -69,7 +72,8 @@ SELECT source, race_id, runner_id, race_date, event_seq, race_kind, venue_id, di
             WHEN entry_status = 'ran' THEN 0.5 - (place - 1) / (n_took_part - 1)
             ELSE -0.5 END AS nfp,
        med_time_s, cap_time_s, cap_time_s / med_time_s AS time_rel,
-       CASE WHEN finish_time_s IS NULL OR finish_time_s <= 0 THEN 'missing'
+       CASE WHEN t_bad THEN 'invalid'
+            WHEN finish_time_s IS NULL OR finish_time_s <= 0 THEN 'missing'
             WHEN finish_time_s < {time_lo} * med_time_s THEN 'low'
             WHEN finish_time_s > {time_hi} * med_time_s THEN 'high' END AS time_capped,
        distance_m / cap_time_s AS speed_mps,
@@ -88,8 +92,12 @@ ORDER BY event_seq, start_pos, runner_id
 def build(con, events="canon.event", table="meas.run", log=print):
     """Create `table` (default meas.run) from `events`."""
     con.execute("CREATE SCHEMA IF NOT EXISTS " + table.split(".")[0])
+    sch, tbl = events.split(".") if "." in events else ("main", events)
+    screened = con.execute("""SELECT count(*) FROM duckdb_columns() WHERE schema_name = ? AND table_name = ?
+                              AND column_name = 'qa_time'""", [sch, tbl]).fetchone()[0] > 0
     con.execute(SQL.format(table=table, events=events, time_lo=TIME_LO, time_hi=TIME_HI,
-                           early_lo=EARLY_LO, early_hi=EARLY_HI))
+                           early_lo=EARLY_LO, early_hi=EARLY_HI,
+                           t_bad="coalesce(qa_time = 'invalid', FALSE)" if screened else "FALSE"))
     n = con.execute(f"SELECT count(*), count(nfp), count(cap_time_s), count(cap_early_s) FROM {table}").fetchone()
     log(f"{table}: {n[0]:,} runs; nfp {n[1]:,}, cap_time {n[2]:,}, cap_early {n[3]:,}")
     return n[0]

@@ -58,7 +58,8 @@ MEASURES = {
     "late_rel": ("late_rel", ("sectionals",)),
     "pos_gain": ("pos_gain", ("sectionals",)),
     "behind_s": ("behind_s", ()),
-    "slow": ("CASE WHEN time_capped IN ('high', 'missing') THEN 1.0 WHEN med_time_s IS NOT NULL THEN 0.0 END", ()),
+    "slow": ("CASE WHEN time_capped = 'invalid' THEN NULL WHEN time_capped IN ('high', 'missing') THEN 1.0 "
+             "WHEN med_time_s IS NOT NULL THEN 0.0 END", ()),
     "trial_nfp": ("CASE WHEN n_took_part >= 3 THEN nfp END", ()),
     # E2 speed vs par (varlab.speed_par)
     "speed_par": ("speed_par", ()),
