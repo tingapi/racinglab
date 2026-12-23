@@ -1,6 +1,6 @@
 # Step 2: legacy columns rebuilt from DBLab and matched to the store
 
-Made 2026-12-22 by ModelLab (`src/modellab/bench/rebuild.py`; the test scripts are not kept). Inputs:
+Made 2026-12-22, loose ends 2026-12-23, by ModelLab (`src/modellab/bench/rebuild.py`; the test scripts are not kept). Inputs:
 - DBLab build 46 (contract 2.2), read once into `outputs/legacy_rebuild/` through `modellab.inputs`;
 - VarLabLegacy store 0.1 values on the 665,926 benchmark rows (2017-2019), cached in `outputs/legacy_assessment`.
 
@@ -34,22 +34,41 @@ feature: a port to VarLab is designed on its merits, and keeps a legacy rule onl
 | `hkpr_rw120_mea_ru_nrap` | nrap: rank by age, youngest first, ties averaged, n = runners with an age | 100.00% | 1.000000 |
 | `hr_rw7_mea_ru_ctrcapawaytime` (and `_sum_`) | the human's code: away time clipped to [0.9, 1.05] x race median, 1.05 x median when missing; minus the race median of the raw away times | 99.98% | 0.99993 |
 | `hkr_rw7_sum_ru_countpositionchange` | per runner: abs(away rank - finish rank), ties at the lowest rank. The race "entropy" is the `ra_sum_` of it | 99.96% | 0.999996 |
-| `ru_exc_one_inc_liv_win_mid_pri_0_prob_norm_log` (current race) | ln of (2 / (back0 + lay0)) normalised over the race; Betfair win, 60 s before the off | 100.00% | 1.000000 |
-| `hdr_rw30_mea_ru_winner_minus_ru_..._prob_norm` (history) | won - the same probability, at the **off** (`pri_0` = offset 0), not 60 s before | 79.7% | 0.980 |
+| `ru_exc_one_inc_liv_win_mid_pri_0_prob_norm_log` (current race) | ln of (2 / (back0 + lay0)) normalised over the race; Betfair win, 60 s before the off; NULL for the race unless both books are within 2% per runner (below) | 100.00% | 1.000000 |
+| `hr_rw0_max_ru_..._prob_norm`, `hdkr_rw7_sum_ru_winner_minus_ru_..._prob_norm` (history) | the probability at the **off**, same 2% rule; won - probability | 99.84%, 98.65% | 0.9997, 0.9982 |
+| `hko_rw0_min_`, `hr_rw7_sum_`, `hkr_rw120_sum_ru_..._prob_norm_log` (history) | ln probability: at the off for past runs **in the target's month**, 60 s for earlier months (below) | 99.6%, 94.6%, 84.0% | 0.9996, 0.9976, 0.9990 |
+| `hkr_rw0_max_ru_logcapmetresbehind` | ln(1 + metres behind); metres = distance x (1 - winner's time / own time), own time capped at 1.015 x the race median run time, a missing time (dnf, disqualified) at the cap | 98.9% (single-run rows 100%) | 0.9949 |
+| `hkr_rw0_max_ru_ctrlogcapmetresbehind` | the same minus the race **mean** of it (not the median) | 99.6% | 0.9978 |
+| `hdp_`, `hdkp_`, `hm_` metres-behind columns over many runners | the same | 0.5-56%, median relative error 0.02-0.05%, 95% within 1% | 0.995-0.9995 |
+| `ru_weight_kg`, `ra_med_ru_weight_kg`, `ru_weight_kg_delta` (8 columns) | weight; race median; change from the dog's previous history run | 99.8-100%; delta 98-100% | 1.000 |
+| `hr_rw30_mea_[X + ky_mea(hr_rw30_mea X) - ky_mea(X)]`, X = capped away time / `hdk_rw120_mea_ra_min` of it | the track-distance mean is over runs (a race counts by its runners); each ky mean is over the track-day's runs that have the value | 98.59% | 0.99984 |
+
+## Rules found 2026-12-23
+
+- **Price validity (the human: 2% per runner, for fields of any size):** a race's Betfair prices count only if every
+  runner is priced, the back book sum(1/back) is in [1, 1 + 0.02 n] and the lay book sum(1/lay) in [1 - 0.02 n, 1).
+  On the current price this NULLs 4,921 of the store's 6,004 NULL races and no race the store prices; in every field
+  size the widest race kept sits just inside it (5 runners: 1.0995 / 0.9005). A flat 12% fits 6-runner races only.
+  The other 1,083 NULL races look normal at 60 s and at every other point: probably builds 36/37 data.
+- **History prices at two points:** the probability (`prob_norm`, and won minus it) is at the off throughout. The log
+  of it is at the off only for past runs in the target race's own calendar month (100% of single-run rows) and at
+  60 s for earlier months (99%), whatever the off basis. It looks like an artefact of a month-by-month build (the
+  current month recomputed from post-race data, earlier months kept as stored), not a rule to port.
+- **The 12,812 "no sectional" rows were ModelLab's bug, not data:** `rebuild.windowed` dropped a history whose decayed
+  weight was below 1e-12 (a 7-day half-life and a last run 9 months back). Presence now comes from an unweighted
+  count; `hr_rw7_mea_ru_nap` has 0 store-only rows (99.98%). No question for VarLabLegacy.
+- **Metres behind** as in the table. Many-runner scopes stay below 60% within 1e-4 while single runs match 100%: small
+  per-run input differences add up over thousands of runs (build 46 vs 36/37 run times), not a formula gap.
 
 ## Open
 
-1. **Grade (g):** legacy's grade groups, not DBLab's `class_raw` (open question Q1 in VarLabLegacy). The `hgpr` nrap
-   column is 39% with `class_raw` and has 56,000 store values where `class_raw` gives none. The mapping is needed
-   from VarLabLegacy or the human.
-2. **Races with no sectional in DBLab build 46:** the store has `nap` and away-time values for 12,812 rows whose
-   window runs have none. Either legacy uses another away source, or builds 36/37 had sectionals there. A question
-   for VarLabLegacy.
-3. **Current-race price NULL:** the store leaves 35,000 priced rows empty (the name check does not explain it): a
-   coverage rule to find (all runners priced? the market's validity?).
-4. **Past-race prices at the off:** 20% of rows still differ: the off basis (`bf_off_basis`), runners without a
-   price, or the normalisation set.
-5. Not yet tried: metres behind (its cap), weight delta, the track-day (`ky`) figures.
+1. **Grade (g):** legacy's grade groups; not needed unless shown to add value (grade test below).
+2. **`normrunnerweight`:** not a rank of weight in the race, nor scaled against the dog's own weights; the same value
+   (e.g. -0.334426) recurs for different dogs and weights, so "runnerweight" may not be body weight. 8 columns.
+3. The 1,083 current-price NULL races and the remaining ~1-5% of history price rows: most likely input differences.
+4. Not decoded: the speed measures inside the other `ky` columns (floorspeed, clearspeed, troublespeed), home time,
+   `nhp`, `nglrp`, `entropyrating`.
+5. DBLab has some weights of 0.0 kg (seen in dogs' histories): worth a DBLab note before any weight port.
 
 ## Grade test (2026-12-22): are legacy's grade groups worth having?
 

@@ -23,9 +23,13 @@
   Step 1 done: `docs/LEGACY_DEFINITIONS.md` (grammar, scope letters t/m/s confirmed and k/d/g/p strong from the
   values; `rw<n>` is decay, not a window). Step 2 under way (`src/modellab/bench/rebuild.py`,
   `reports/legacy_rebuild.md`): history scope and the 3-year lookback found; 10 columns match 99.96-100% (counts,
-  birth month, nfp, nap, age, nrap, capped centred away time, position change, current price). Open: grade groups,
-  races with no sectional, current-price NULLs, past-race prices (80%). Legacy rules are for matching only (the
-  human), not the method for VarLab.
+  birth month, nfp, nap, age, nrap, capped centred away time, position change, current price). Legacy rules are for
+  matching only (the human), not the method for VarLab.
+  Step 2 loose ends (2026-12-23): price validity = both books within 2% per runner (the human; explains 82% of the
+  store's NULL-price races, no false NULL); history probability at the off, its log at the off for same-month runs and
+  60 s for earlier months (a build artefact); the "no sectional" rows were a ModelLab builder bug (fixed); metres
+  behind (cap 1.015 x race median time, missing times at the cap), weight and one track-day `ky` column decoded
+  (98.6-100% at runner level). Open: `normrunnerweight`, the speed measures, nhp / nglrp / entropyrating.
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 

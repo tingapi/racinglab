@@ -152,7 +152,10 @@ def windowed(h, t, keys, val, n=None, agg="sum"):
 
     hv = h if val is None else h[~h[val].isna()]
     w = part(hv, "count")
-    w[w <= 1e-12] = np.nan
+    # presence from the unweighted count: a decayed weight can be tiny (rw7, last run months ago) and still give
+    # legacy's mean (fixed 2026-12-23: a 1e-12 cut-off had dropped 12,812 hr_rw7 rows)
+    k0 = history(hv, t, keys, val, None, "count") - np.nan_to_num(history(hv, tb, keys, val, None, "count"))
+    w[~(k0 > 0.5)] = np.nan
     if agg == "count":
         return w
     s = part(hv, "sum")
@@ -196,7 +199,37 @@ def run_measures(h, off_prices=None):
     m["ru_winner_by_ra_prize_total_stated"] = m.ru_winner * m.ra_prize_total_stated
     m["ra_med_ru_run_time"] = h.run_time.groupby(rid).transform("median")
     m["ru_count"] = 1.0
+    # metres behind (2026-12-23): own time capped at 1.015 x the race median run time, a missing time (dnf,
+    # disqualified) at the cap; metres = distance x (1 - winner's time / capped time)
+    rmed = h.run_time.groupby(rid).transform("median")
+    crt = np.where(h.run_time.isna(), 1.015 * rmed, np.minimum(h.run_time, 1.015 * rmed))
+    mb = pd.Series(h.distance_m.to_numpy() * (1 - h.run_time.groupby(rid).transform("min").to_numpy() / crt),
+                   index=h.index)
+    m["ru_capmetresbehind"] = mb
+    m["ru_logcapmetresbehind"] = np.log1p(mb)
+    m["ru_ctrlogcapmetresbehind"] = m.ru_logcapmetresbehind - m.ru_logcapmetresbehind.groupby(rid).transform("mean")
+    m["ra_med_ru_capmetresbehind"] = mb.groupby(rid).transform("median")
+    # weight (2026-12-23): the change is from the dog's previous history run
+    m["ru_weight_kg"] = h.weight_kg
+    m["ra_med_ru_weight_kg"] = h.weight_kg.groupby(rid).transform("median")
+    hs = h.sort_values(["dog_id", "race_date", "race_id"])
+    m["ru_weight_kg_delta"] = (hs.weight_kg - hs.groupby("dog_id").weight_kg.shift()).reindex(h.index)
     return m
+
+
+def bf_prob(h, points, point="off", per_runner=0.02):
+    """Betfair win mid probability, normalised over the race, at one point (points = bf_points.parquet). NaN for the
+    whole race unless every runner is priced and both books are within `per_runner` x runners of 1 (the human's
+    legacy rule, 2026-12-23: back book in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1))."""
+    q = h[["race_id", "dog_id"]].merge(points[points.point == point][["race_id", "dog_id", "back0", "lay0"]],
+                                       on=["race_id", "dog_id"], how="left")
+    r = q.race_id
+    mid = 2 / (q.back0 + q.lay0)
+    n = q.groupby("race_id").dog_id.transform("size")
+    bb, lb = (1 / q.back0).groupby(r).transform("sum"), (1 / q.lay0).groupby(r).transform("sum")
+    allp = (q.back0.notna() & q.lay0.notna()).groupby(r).transform("all")
+    ok = allp & (bb >= 1) & (bb - 1 <= per_runner * n) & (lb < 1) & (1 - lb <= per_runner * n)
+    return (mid / mid.groupby(r).transform("sum")).where(ok).to_numpy()
 
 
 def parse(name):
