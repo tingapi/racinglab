@@ -35,6 +35,10 @@
   none), early pace in rank and capped form, market surprise by trainer and place with the 2% per-runner market
   check, capped metres behind, home pace, optional track-day adjustment; not to port: grade groups, the 3-year
   lookback, mixed price points, weight / trap / price history.
+  Ports assessed on store 0.4 (`reports/legacy_ports.md`, `src/modellab/bench/ports.py`): baseline re-matched first
+  (clogit MATCH, LightGBM within 2.2e-11, 111,656 races). The 71 ports add +0.0009 panel (3/3; 94% of the legacy
+  gain, now +0.0010) and +0.0005 walk-forward (34% of +0.0014); legacy still adds +0.0010 / +0.0012 over step 6 +
+  ports. Early, market and behind match or beat their legacy themes; age and home pace fall short.
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 

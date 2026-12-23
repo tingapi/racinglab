@@ -1,7 +1,8 @@
 # Request to VarLab: feature ideas from the legacy variables, designed on their merits
 
 - **From:** ModelLab. **To:** VarLab. **Date:** 2026-12-23.
-- **Status:** open.
+- **Status:** answered 2026-12-23 (VarLab DECISIONS 2026-12-23: items 1-5 built, 71 features in store 0.3, kept in
+  store 0.4; item 6 not built). Assessed by ModelLab 2026-12-23: `reports/legacy_ports.md`.
 - **Urgency:** none. It asks for new features in VarLab's own store, at a point VarLab chooses. Nothing in ModelLab
   waits on it.
 - **Evidence:** `ModelLab/reports/legacy_lgbm.md` (all 818 legacy columns over step 6), `reports/legacy_porting.md`
