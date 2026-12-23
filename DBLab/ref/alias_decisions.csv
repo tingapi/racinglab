@@ -1762,3 +1762,13 @@ owner_group,MRPBLANEMRNJGODSAVEMRPHHUCKLEMRMJOHNSON,MRPBLANEMRNJGODSAVEMRPHHUCKL
 parent,CONFIDENTPEARL,CONFIDENTPETAL,same,2026-12-10,new: Confident Pearl,1,5,human
 parent,RURALSUPRISE,RURALSURPRISE,same,2026-12-10,new: Rural Suprise,1,4,human
 parent,DROOPYSEDEL,DROOPYSDELIA,different,2026-12-12,auto: likely different (dam litters by different sires too close together),1,6,human
+parent,BALLYMACLORREN,BALLYMACLOREEN,same,2026-12-23,auto: likely same (littermates listed under both names),1,1,human
+parent,DROOPYSEDEL,DROOPYSREEL,different,2026-12-23,"Droopys Reel / Droopys Edel: Reel's litter Jul-2021 by Eden The Kid (Alnwick), Edel's Jun-2025 by Droopys Sydney",1,13,human
+parent,DROOPYSEDEL,DROOPYSMADEL,different,2026-12-23,Droopys Madel / Droopys Edel: litters 2012 vs 2025,1,5,human
+owner_group,MRKOROBINSON,MRKBROBINSON,different,2026-12-23,"Mr K B Robinson / Mr K O Robinson: different initials, no shared dogs or trainers",1,329,human
+owner_group,MRKOROBINSON,MRKROBINSON,different,2026-12-23,Mr K Robinson / Mr K O Robinson: nothing links them (K last seen 2022),1,99,human
+parent,BALLYMACMARCIA,BALLYMACRIA,different,2026-12-23,Ballymac Marcia / Ballymac Ria: litters 2025 vs 2009-2011,1,5,human
+parent,BALLYMACMARCIA,BALLYMACMARIAN,different,2026-12-23,"Ballymac Marcia / Ballymac Marian: Marian born May-2012, litter 2025 impossible",1,3,human
+owner_group,MISSKSCHIMMEFENNIG,MISSKASCHIMMEFENNIG,same,2026-12-23,Miss K Schimmefennig / Miss K A Schimmefennig: dog trained by K A Schimmefennig; middle initial dropped,1,142,human
+parent,HAWKFIELDOZARD,HAWKFIELDOZARK,same,2026-12-23,Hawkfield Ozark / Hawkfield Ozard: Ozark is a raced dog at stud (38 offspring 2024-25); one-letter typo,1,38,human
+owner_group,MRDWCOWELLMRSDPARRISH,MRDWCOWELLMRBEFDALMRSDPARRISH,different,2026-12-23,"partnership changed: B Efdal left, Gettobedbill moved trainer 18 Dec",1,4,human
