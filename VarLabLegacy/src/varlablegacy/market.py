@@ -48,14 +48,35 @@ def _date(d):
     return f"DATE '{d.isoformat()}'"
 
 
+def build_screen(con, out="qa.market"):
+    """qa.market: the data-quality check of every snapshot of DBLab's price view (varlablegacy.quality.market_screen,
+    VarLab docs/DATA_QUALITY.md M1, M2). Ported from VarLab f471289 (store 0.2)."""
+    from . import quality
+    return quality.market_screen(con, price=f"src.model.{SNAPSHOT_VIEWS['price']}", out=out)
+
+
+def screened(con):
+    """SQL condition on a price view aliased v: the snapshot passes the data-quality screen (qa.market). TRUE where
+    qa.market is not built (synthetic tests). Ported from VarLab f471289 (store 0.2)."""
+    has = con.execute("""SELECT count(*) FROM duckdb_tables() WHERE schema_name = 'qa' AND table_name = 'market'
+                         AND database_name = current_database()""").fetchone()[0]
+    if not has:
+        return "TRUE"
+    return ("NOT EXISTS (SELECT 1 FROM qa.market q WHERE q.fail IS NOT NULL AND q.race_id = v.race_id "
+            "AND q.exchange = v.exchange AND q.market = v.market AND q.point = v.point)")
+
+
 def _make(con, prefix, snapshot_where, race_where):
     """Create {prefix}_<kind> temp views. *_where: list of OR-ed conditions; empty list -> no rows."""
     names = {}
+    ok = screened(con)
     for kind, view in list(SNAPSHOT_VIEWS.items()) + [("race", RACE_VIEW)]:
         conds = race_where if kind == "race" else snapshot_where
         where = " OR ".join(f"({c})" for c in conds) if conds else "FALSE"
+        if kind == "price":
+            where = f"({where}) AND {ok}"
         name = f"{prefix}_{kind}"
-        con.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS SELECT * FROM src.model.{view} WHERE {where}")
+        con.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS SELECT * FROM src.model.{view} v WHERE {where}")
         names[kind] = name
     return names
 
@@ -88,7 +109,7 @@ def as_at(con, race_date, lead_s, race_ids, prefix="mkt_asat"):
 SNAPSHOT_SQL = """
 CREATE OR REPLACE TABLE {table} AS
 WITH p AS (
-    SELECT * FROM src.model.bf_price WHERE point = '{point}' AND {cur}
+    SELECT * FROM src.model.bf_price v WHERE point = '{point}' AND {cur} AND {ok}
 ), m AS (
     SELECT race_id, matched FROM src.model.bf_market
     WHERE exchange = 'BF' AND market = 'WIN' AND point = '{point}' AND {cur}
@@ -125,7 +146,7 @@ def runner_snapshot(con, lead_s, table=None, events="canon.event", log=print):
     table = table or f"canon.market_{point}"
     con.execute("CREATE SCHEMA IF NOT EXISTS " + table.split(".")[0])
     con.execute(SNAPSHOT_SQL.format(table=table, point=point, lead=int(lead_s), events=events,
-                                    cur=current_filter(lead_s)))
+                                    cur=current_filter(lead_s), ok=screened(con)))
     n = con.execute(f"SELECT count(*), count(bf_win_back0) FROM {table}").fetchone()
     log(f"{table}: {n[0]:,} runner rows, {n[1]:,} with a Betfair win price at {point}")
     return table
@@ -169,7 +190,8 @@ def legacy_prices(con, start, end, lead_s=None):
         f"  max(CASE WHEN p.market = '{mk}' THEN p.{col} END) AS {name}" for name, (mk, col) in
         LEGACY_PRICE_COLUMNS.items() if col != "matched")
     return con.execute(f"""
-        WITH p AS (SELECT * FROM src.model.bf_price WHERE exchange = 'BF' AND race_date BETWEEN ? AND ? AND {cond}),
+        WITH p AS (SELECT * FROM src.model.bf_price v WHERE exchange = 'BF' AND race_date BETWEEN ? AND ? AND {cond}
+                          AND {screened(con)}),
              m AS (SELECT race_id,
                           max(CASE WHEN market = 'WIN' THEN matched END) AS ra_exc_one_inc_liv_win_pool,
                           max(CASE WHEN market = 'PLACE' THEN matched END) AS ra_exc_one_inc_liv_pla_pool

@@ -84,3 +84,48 @@ def test_contract_covers_every_column_read():
         used = set(re.findall(rf"\b{alias}\.([a-z_0-9]+)", sql))
         missing = used - set(contract.EXPECTED[view])
         assert not missing, (view, missing)
+
+
+def test_screens_blank_the_legacy_inputs(tmp_path, mapping_dir):
+    """Store 0.2: VarLab's data-quality screens (varlablegacy.quality) reach the legacy inputs. Each rule blanks the
+    inputs its canonical field feeds; 'times' blanks finish time and sectional, the place stays; Q6 drops the race."""
+    races = [race(2, off="19:00"), race(3, off="19:15", no=2), race(4, off="19:30", no=3)]
+    runs = [run(2, 1, 1, 1), run(2, 2, 2, 2), run(2, 3, 3, 3), run(3, 5, 1, 1), run(3, 6, 2, 2),
+            run(4, 7, 1, 1), run(4, 8, 2, 2)]
+    for r in runs:
+        r.update(weight_kg=30.0, sectional=5.0, dog_born_month=dt.date(2015, 6, 1))
+    con = _con(tmp_path, races, runs)
+    try:
+        con.execute("CREATE SCHEMA qa")
+        con.execute("CREATE TABLE qa.flag (race_id BIGINT, runner_id BIGINT, rule VARCHAR, value DOUBLE)")
+        con.execute("""INSERT INTO qa.flag VALUES (2, 1, 'Q1', 0), (2, 2, 'Q3', 20), (2, 3, 'Q8', 0), (2, 3, 'Q5', 9),
+                       (3, NULL, 'Q2', 0), (3, NULL, 'Q7', 0.3), (3, 6, 'Q3s', 8), (4, NULL, 'Q6', 0),
+                       (2, 1, 'Q12', 60)""")
+        df = dblab_input.DBLabReader(con, mapping_dir=mapping_dir, screen=True).update_cell(D, D)
+        plain = dblab_input.DBLabReader(con, mapping_dir=mapping_dir, screen=False).update_cell(D, D)
+    finally:
+        con.close()
+    assert sorted(df.rn_dog_id) == [1, 2, 3, 5, 6] and sorted(plain.rn_dog_id) == [1, 2, 3, 5, 6, 7, 8]   # Q6
+    f = df.set_index("rn_dog_id")
+    nan = lambda d, c: pd.isna(f.loc[d, c])
+    assert nan(1, "ru_weight_kg") and f.loc[1, "ru_run_time"] == 28.5 and f.loc[1, "ru_sectional"] == 5.0
+    assert nan(2, "ru_run_time") and nan(2, "ru_sectional") and f.loc[2, "ru_position"] == 2 and f.loc[2, "ru_weight_kg"] == 30
+    assert nan(3, "ru_sectional") and f.loc[3, "ru_run_time"] == 28.5 and nan(3, "ru_dog_born_month_id")
+    assert nan(5, "ra_distance_m") and nan(5, "ru_run_time") and nan(5, "ru_sectional") and f.loc[5, "ru_position"] == 1
+    assert nan(6, "ru_run_time") and nan(6, "ru_sectional")                          # Q7 (race) and Q3s
+    assert plain.drop(columns="ru_run_id").notna().sum().sum() > df.notna().sum().sum()
+
+
+def test_every_screen_action_has_a_legacy_mapping():
+    """A rule added to the fork must say what it does to the legacy inputs."""
+    from varlablegacy import quality
+    assert {act for _, act, _ in quality.RULES.values()} <= set(dblab_input.SCREEN_INPUTS)
+
+
+def test_the_build_requires_the_screens(tmp_path, mapping_dir):
+    con = _con(tmp_path, [race(2, off="19:00")], [run(2, 1, 1, 1), run(2, 2, 2, 2)])
+    try:
+        with pytest.raises(RuntimeError, match="qa.flag"):
+            dblab_input.DBLabReader(con, mapping_dir=mapping_dir, screen=True)
+    finally:
+        con.close()

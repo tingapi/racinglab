@@ -161,8 +161,9 @@ class Builder:
         self.con, self.lead_s, self.log = con, lead_s, log
         self.registry = api.default_registry()
         self.cache = PlanCache()
-        self.reader_off = DBLabReader(con)
-        self.reader_lead = DBLabReader(con, price_lead=lead_s)
+        # screen=True: the data-quality screens (qa.flag, qa.market from build-canon) must be in place (store 0.2)
+        self.reader_off = DBLabReader(con, screen=True)
+        self.reader_lead = DBLabReader(con, price_lead=lead_s, screen=True)
         self.layout = None            # {table: [variables]} fixed by the first month
         self.writers = {}
 

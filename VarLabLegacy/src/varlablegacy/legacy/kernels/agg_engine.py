@@ -437,6 +437,12 @@ def _half_life_values(metrics: Sequence[str]) -> list[int]:
     return sorted({int(x.split("_")[0].replace("rw", "")) for x in metrics})
 
 
+# VarLabLegacy Q4 (the human, 2026-12-23; store 0.2), a deliberate deviation from legacy: a decayed mean whose decayed
+# count is below float32's smallest normal number rests only on subnormal weights (e.g. half-life 7 d, values over
+# 882 days old) and is noise, so it is NaN. Weighted means are scale-invariant: every other mean is unchanged.
+SUBNORMAL_COUNT = np.finfo(np.float32).tiny
+
+
 def _prior_metrics_core(codes: np.ndarray, n_groups: int, days_diff: np.ndarray, get: Callable[[str], np.ndarray],
                         derivative_level: int, sum_m: Sequence[str], count_m: Sequence[str], max_m: Sequence[str],
                         min_m: Sequence[str], date_offset: int, rollup: bool) -> dict[str, np.ndarray]:
@@ -478,6 +484,7 @@ def _prior_metrics_core(codes: np.ndarray, n_groups: int, days_diff: np.ndarray,
                 if c in count_set:
                     mean = out[s] / out[c]
                     mean[np.isinf(mean)] = np.nan
+                    mean[out[c] < SUBNORMAL_COUNT] = np.nan   # VarLabLegacy Q4 (store 0.2): not legacy
                     out[s.replace(f"_{AGG_SUM}_", f"_{AGG_MEAN}_", 1)] = mean
     return out
 

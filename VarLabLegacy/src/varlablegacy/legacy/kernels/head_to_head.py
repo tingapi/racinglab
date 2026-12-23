@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from varlablegacy.legacy.constants import COMPETITOR_KEY_SUFFIX
-from varlablegacy.legacy.kernels.agg_engine import _sum_min_count
+from varlablegacy.legacy.kernels.agg_engine import SUBNORMAL_COUNT, _sum_min_count
 
 DIFF_SUFFIX = "_diff"
 
@@ -152,6 +152,7 @@ def roll_up_to_race(pairs: pd.DataFrame, result: pd.DataFrame, group: Sequence[s
             with np.errstate(divide="ignore", invalid="ignore"):
                 m = cols[s] / cols[cnt]
             m[np.isinf(m)] = np.nan
+            m[cols[cnt] < SUBNORMAL_COUNT] = np.nan   # VarLabLegacy Q4 (store 0.2): not legacy; see agg_engine
             cols[s.replace("_sum_", "_mea_", 1)] = m
     return pd.DataFrame(cols, index=index)
 

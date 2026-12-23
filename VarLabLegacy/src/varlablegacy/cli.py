@@ -1,7 +1,7 @@
 """VarLabLegacy command line.
 
     python -m varlablegacy.cli check        # attach DBLab read-only and check the model.* contract
-    python -m varlablegacy.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlablegacy.duckdb
+    python -m varlablegacy.cli build-canon  # check, then build canon.event (canonical schema) in outputs/varlablegacy.duckdb, screened
     python -m varlablegacy.cli build-market --lead 60   # check, then canon.market_m060 (needs canon.event) + coverage
     python -m varlablegacy.cli build-legacy [--first 2014-01 --last 2026-11 --lead 60] [--resume] [--stop-at 05:30]
     python -m varlablegacy.cli publish --dblab-builds 36,37   # legacy.contract (the store's version)
@@ -13,7 +13,7 @@ import time
 
 import datetime as dt
 
-from . import canonical, config, contract, market, source, sources
+from . import canonical, config, contract, market, quality, source, sources
 
 
 def main(argv=None):
@@ -57,6 +57,8 @@ def main(argv=None):
             return 3
         if a.cmd == "build-canon":
             canonical.build(con, sources.get("dblab_gbgb"), check=False)  # checked above
+            quality.screen(con)          # VarLab's data-quality screens (forked): canon.event_raw, qa.flag
+            market.build_screen(con)     # qa.market (M1, M2): varlablegacy.market serves only passing snapshots
         elif a.cmd == "build-legacy":
             from . import build
             first = dt.date.fromisoformat(a.first + "-01")
