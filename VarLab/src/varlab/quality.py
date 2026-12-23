@@ -48,7 +48,8 @@ RULES = {
     "Q6": ("race", "race", "resulted race with no winner, two winners without a dead heat, under 2 runners, or a trap "
                            "used twice"),
     "Q7": ("race", "times", f"a finisher placed ahead of another but timed over {TIME_ORDER_TOL:g} s slower"),
-    "Q8": ("run", "early_time_s", "early time <= 0 or >= the finish time"),
+    "Q8": ("run", "early_time_s", "(any entry) early (sectional) time <= 0 or >= the finish time"),
+    "Q8f": ("run", "finish_time_s", "(any entry) finish time <= 0"),
     "Q9": ("run", "flag", "the dog ran earlier the same day"),
     "Q10": ("run", "flag", "sex differs from the dog's previous run"),
     "Q11": ("race", "going_value", f"going outside {GOING_LO:g} .. {GOING_HI:g}"),
@@ -106,8 +107,9 @@ UNION ALL SELECT race_id, NULL, 'Q6', nw FROM st
   WHERE kind = 'race' AND (nw = 0 OR (nw > 1 AND NOT dh) OR nt < 2 OR dup_trap > 0)
 UNION ALL SELECT race_id, NULL, 'Q7', max(finish_time_s - best_behind) FROM ord
   WHERE finish_time_s > best_behind + {TIME_ORDER_TOL} GROUP BY race_id
-UNION ALL SELECT race_id, runner_id, 'Q8', early_time_s FROM tp
+UNION ALL SELECT race_id, runner_id, 'Q8', early_time_s FROM e
   WHERE early_time_s IS NOT NULL AND (early_time_s <= 0 OR (finish_time_s > 0 AND early_time_s >= finish_time_s))
+UNION ALL SELECT race_id, runner_id, 'Q8f', finish_time_s FROM e WHERE finish_time_s <= 0
 UNION ALL SELECT race_id, runner_id, 'Q9', NULL FROM seqd WHERE pdate = race_date
 UNION ALL SELECT race_id, runner_id, 'Q10', NULL FROM seqd WHERE psex IS NOT NULL AND sex IS NOT NULL AND sex <> psex
 UNION ALL SELECT race_id, NULL, 'Q11', any_value(going_value) FROM e

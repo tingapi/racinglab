@@ -1,5 +1,9 @@
 # Status
 
+## 2026-12-23: sectional screens on every entry
+
+- Q8 (sectional <= 0 or >= the finish time) covers every entry; Q8f blanks finish times <= 0. The live store 0.4 was re-screened (canon.event: no sectional <= 0 or >= finish, no finish time <= 0 remain). 172 entries changed, all void or disqualified, so meas.run and features are unchanged. Tests: test_quality 26.
+
 ## 2026-12-23: store 0.4, data-quality screens (docs/DATA_QUALITY.md)
 
 - `varlab.quality` screens impossible values right after the canonical build (CLI build-canon): canon.event_raw keeps the entries as published, qa.flag lists every flag, canon.event is rewritten screened (fields blanked, race_status qa_excluded for broken races, column qa_time). Rules Q1-Q12 plus Q1b, Q3b, Q3c (track x distance winning time against earlier races, from DBLab's note VARLAB_data_screening.md), Q3s; market M1 (crossed book: the human chose this over 2% per runner) and M2 (price sanity) in qa.market, served by varlab.market only when they pass. meas.run gives a run with invalid times no time measures (place and NFP kept). Weight and age rules cover every declared entry (field features read non-runners).

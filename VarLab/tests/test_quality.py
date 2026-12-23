@@ -167,6 +167,21 @@ def test_track_distance_time_check_is_as_at():
     assert (30, None, "Q3c") in f and not any(q == "Q3c" and r != 30 for r, _, q in f)
 
 
+def test_sectional_and_finish_time_rules_cover_every_entry():
+    """VarLabLegacy's report: sectionals of 0 and sectionals longer than the finish time, also on void and
+    disqualified entries; and finish times of 0."""
+    rows = good(1, 0) + [row(1, 7, 0, None, 28.0, status="void", early=0.0),
+                         row(1, 8, 0, None, 24.8, status="void", early=24.8),
+                         row(1, 9, 0, None, 0.0, status="disqualified", early=5.1)]
+    con = table(rows)
+    f = flagged(con)
+    assert {(1, 7, "Q8"), (1, 8, "Q8"), (1, 9, "Q8f")} <= f and (1, 9, "Q8") not in f
+    Q.flags(con, "ev", "fl", temp=True)
+    got = dict((d, (t, e)) for d, t, e in con.execute(
+        f"SELECT runner_id, finish_time_s, early_time_s FROM ({Q.screened_sql('ev', 'fl')}) WHERE runner_id >= 7").fetchall())
+    assert got == {7: (28.0, None), 8: (24.8, None), 9: (None, 5.1)}
+
+
 def test_weight_and_age_rules_cover_non_runners():
     """Field features (e.g. the age rank) read every declared entry, so Q1 and Q5 do too."""
     rows = good(1, 0) + [row(1, 9, 0, None, None, status="non_runner", w=0.0, born=dt.date(2018, 3, 1))]

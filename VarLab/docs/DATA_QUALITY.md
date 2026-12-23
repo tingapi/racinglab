@@ -35,7 +35,8 @@ features such as the age rank use non-runners too).
 | Q5 | entry | age at the race under 14 months (GBGB's 15, less the birth month's precision) or over 8 years, or born after the race | birth month blank for the run |
 | Q6 | race | a resulted race with no winner, two winners without a dead heat, under 2 runners, or a trap used twice | race_status `qa_excluded`: out of history (still a target) |
 | Q7 | race | a finisher placed ahead of another but timed more than 0.05 s slower | every run's times invalid (places kept) |
-| Q8 | run | early time <= 0 or >= the finish time | early time blank (`meas.run` did this already) |
+| Q8 | entry | early (sectional) time <= 0 or >= the finish time | early time blank (`meas.run` did this already) |
+| Q8f | entry | finish time <= 0 | finish time blank (`meas.run` already read 0 as no time) |
 | Q9 | run | the dog ran earlier the same day | flag only (the as-at rule already handles it) |
 | Q10 | run | sex differs from the dog's previous run | flag only |
 | Q11 | race | going outside -2 .. +2 | going blank |
@@ -75,7 +76,8 @@ Runs that took part: 3,981,317 in races, 857,003 in trials. Flag rows (run rules
 | Q5 | 371 | 576 | 364 of the race runs in 2017-2019 |
 | Q6 | 9 | 0 | |
 | Q7 | 48 | 33 | |
-| Q8 | 2,426 | 773 | |
+| Q8 | 2,426 | 773 | runs that took part; on every entry (2026-12-23) 2,428 / 925 |
+| Q8f | 0 | 20 | void and disqualified trial entries |
 | Q9 | 147 | 287 | clustered in 2019 and 2024 |
 | Q11 | 51 | 10 | e.g. 514.32 |
 | Q12 | 64 | 29 | |
@@ -104,6 +106,7 @@ Information only; taken on their merits.
 | speed above 20 m/s (155 runs) / below 10 m/s (278) | Q3 / Q3s at 18.5 and 9 m/s (99.98% of timed runs are 13-18.5 m/s) |
 | winner more than 10% faster / 15% slower than the track-and-distance median (24 / 17 races) | **adopted as Q3c**, against earlier races only (as-at) |
 | sectional 0 (1,136) or at or above run_time (1,207) | Q8 |
+| sectionals of 0 or longer than the finish time (VarLabLegacy's note, 2026-12-23) | Q8, extended to every entry (void and disqualified too: 154 more); finish times of 0 blanked as Q8f |
 | distance 0, 60 / 100 / 150 m, 5,000 m | Q2 |
 | btn_lengths above 50 | Q12 (flag only) |
 | weight 0 or outside 18-45 kg | Q1 |
