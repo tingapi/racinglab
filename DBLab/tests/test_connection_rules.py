@@ -1,7 +1,8 @@
 """The two connection rules DBLab must keep (DATA_NOTES S6, DECISIONS 2026-12-23).
 
 1. Trainers before Jun 2019 come from the thedogs.co.uk race-day pages where GBGB's copy is late.
-2. A run's trainer and owner are the first value GBGB published; every other field comes from the latest scrape.
+2. A run's trainer, owner, dog name and season are the first value GBGB published; every other field comes from
+   the latest scrape.
 
 The live checks read the database read-only; they are skipped when it is missing or locked.
 """
@@ -22,8 +23,9 @@ def _con():
     return con
 
 
-def test_first_published_fields_include_trainer_and_owner():
-    assert {"trainerName", "ownerName"} <= set(build_core.FIRST_PUBLISHED_FIELDS)
+def test_first_published_fields():
+    # trainer and owner, plus dog name and season (confirmed by the human, 2026-12-23)
+    assert set(build_core.FIRST_PUBLISHED_FIELDS) == {"trainerName", "ownerName", "dogName", "dogSeason"}
 
 
 def test_thedogs_trainers_before_jun_2019():

@@ -16,7 +16,8 @@ Component decisions, newest first. Cross-cutting decisions are in the repo root 
   - Trainers before Jun 2019 come from the thedogs.co.uk race-day pages where GBGB's copy is late (S6): GBGB's
     copies of that period hold trainers as at 30 May 2019.
   - A run's trainer and owner are the first value published; every other field comes from the latest scrape
-    (`core.meeting_source.chosen`). The first-published list also holds the dog name and the season (S6).
+    (`core.meeting_source.chosen`). The dog name and the season are also first published, confirmed by the
+    human the same day: GBGB overwrites them with current values in the same way (S6).
 - **Still DBLab's:** parsing (text that is not a number or date goes to `core.parse_issue`), identity (dog aliases,
   name merges), and structural QA (duplicate IDs, entries, winners, forecasts, schema drift), which checks the load,
   not the values.
