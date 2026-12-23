@@ -3,7 +3,11 @@
 Questions the human wants to come back to. Each records what we do now, the alternative, and what would decide it.
 When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed here.
 
-## Q1. Grade groups: keep legacy's, or move to an optimised grouping? (open, 2026-12-14)
+## Q1. Grade groups: keep legacy's, or move to an optimised grouping? (closed, decided 2026-12-23)
+
+- **Decided by the human (2026-12-23):** keep legacy's grade groups. VarLabLegacy replicates what the legacy system
+  calculated, on DBLab's data; it does not optimise. An optimised grouping belongs to VarLab. Recorded in
+  `docs/DECISIONS.md`.
 
 - **Now:** legacy's fixed lookup of the published grade (`model.race.class_raw`) to its grade group
   (`mapping/grade_groups.csv`, 95 grades from the legacy MySQL; grades without a group, and grades not seen there,
@@ -14,7 +18,10 @@ When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed h
 - **To decide:** ModelLab's comparison of the legacy-grouped variables with re-grouped ones; how many runs fall in
   NULL-group grades; new grades since the legacy table.
 
-## Q2. Comment flags: keep the legacy comment mapping, or move to an optimised one? (open, 2026-12-14)
+## Q2. Comment flags: keep the legacy comment mapping, or move to an optimised one? (closed, decided 2026-12-23)
+
+- **Decided by the human (2026-12-23):** keep the legacy comment mapping, for the same reason as Q1. Recorded in
+  `docs/DECISIONS.md`.
 
 - **Now:** the 12 legacy flags (middle, rails, lame, wide, clear run, trouble negative / very negative, start positive
   / negative, attributes positive / negative, finish positive) from the legacy comment lookup
@@ -25,7 +32,11 @@ When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed h
 - **To decide:** ModelLab's value of the legacy flags against re-derived ones; the per-year coverage of the lookup
   (lowest 2017, 99.1%); how stable the legacy flag rules are across years.
 
-## Q3. Field = runners that ran, or all declared runners? (open, 2026-12-14)
+## Q3. Field = runners that ran, or all declared runners? (closed, decided 2026-12-23)
+
+- **Decided by the human (2026-12-23):** only runners that ran, in every RacingLab project. Who was declared is of no
+  interest: a race with 6 declared and 5 that ran is a 5-runner race. The current row set stays. Recorded in
+  `docs/DECISIONS.md`.
 
 - **Now:** legacy's row set: the runners that ran (DBLab status ran / dnf / disqualified). Field-level variables (the
   starter count, places paid, within-race ranks and normalised prices) see the final field. A withdrawal is usually

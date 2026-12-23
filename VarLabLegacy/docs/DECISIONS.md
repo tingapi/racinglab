@@ -80,3 +80,9 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   (`kernels/agg_engine.py:479`, the head-to-head roll-up, any other mean site); a test that the 15 rows of
   ModelLab's request become NaN and other values are unchanged; store_version 0.2; the `docs/STORE.md` limit
   updated. Not chosen: a practical floor, float64 sums, keeping legacy's values.
+- 2026-12-23: Q1 and Q2 decided by the human: keep legacy's grade groups and legacy's comment mapping. VarLabLegacy's
+  job is to replicate what the legacy system calculated, on DBLab's data, not to optimise anything; optimised
+  groupings and mappings are VarLab's. No change to the code or the store.
+- 2026-12-23: Q3 decided by the human: the field is the runners that ran (DBLab status ran / dnf / disqualified),
+  a rule for every RacingLab project; who was declared is of no interest (6 declared, 5 ran = a 5-runner race). This
+  is the current row set, so no change to the code or the store.
