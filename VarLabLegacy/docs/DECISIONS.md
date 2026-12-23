@@ -86,3 +86,9 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
 - 2026-12-23: Q3 decided by the human: the field is the runners that ran (DBLab status ran / dnf / disqualified),
   a rule for every RacingLab project; who was declared is of no interest (6 declared, 5 ran = a 5-runner race). This
   is the current row set, so no change to the code or the store.
+- 2026-12-23: The human: VarLabLegacy applies the same data-quality screens as VarLab (VarLab `docs/DATA_QUALITY.md`,
+  `src/varlab/quality.py`, VarLab commit f471289), so legacy variables are judged on the same screened data as
+  VarLab's; a legacy variable must not look weak only because it was fed bad values. A deliberate exception to
+  replicating legacy (inputs only; the calculations stay legacy's). The screens are forked, as in V1 (copied with a
+  provenance header, never imported); VarLab's outputs are never read. Lands with the Q4 fix in the store-0.2
+  rebuild; plan in `docs/STATUS.md` once agreed.
