@@ -72,3 +72,11 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
 - 2026-12-15: Gate V4 approved by the human. V5: the store's contract is `legacy.contract` (one row, its own schema, so
   `feat.*` stays VarLab's layout), written by `cli publish --dblab-builds ...`; store version 0.1. Consumer rules in
   `docs/STORE.md`.
+- 2026-12-23: Q4 decided by the human, a deviation from legacy for the next store version (0.2): a decayed mean is
+  NaN when its decayed count is below float32's smallest normal number (2^-126, `np.finfo(np.float32).tiny`).
+  Weighted means are scale-invariant, so only means resting entirely on subnormal weights change (the noisy 7-day
+  means in `docs/NAP_RANGE_ANSWER.md`, about 0.1% of `hr_rw7_mea_ru_nap`); every other value stays legacy's. To do
+  at the next rebuild, with no rebuild for this alone: apply it at every site that divides a decayed sum by its count
+  (`kernels/agg_engine.py:479`, the head-to-head roll-up, any other mean site); a test that the 15 rows of
+  ModelLab's request become NaN and other values are unchanged; store_version 0.2; the `docs/STORE.md` limit
+  updated. Not chosen: a practical floor, float64 sums, keeping legacy's values.

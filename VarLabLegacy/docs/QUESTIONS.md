@@ -35,17 +35,13 @@ When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed h
 - **To decide:** how often a runner is withdrawn after the decision lead (DBLab non-runners with a price at m060),
   and ModelLab's view of the difference.
 
-## Q4. 7-day means whose weight has fallen below float32's normal range: keep, or set to NaN? (open, 2026-12-23)
+## Q4. 7-day means whose weight has fallen below float32's normal range: keep, or set to NaN? (closed, decided 2026-12-23)
 
-- **Now:** legacy's numerics. Aggregates are float32 with weights `exp(-Δ·ln2/h)`. For a half-life of 7 days a
-  weight is subnormal after 882 days, and the history is kept for 1,095 days. When a key's only values are that old,
-  its 7-day mean is sum / count of subnormal numbers, which is noise (ModelLab's request on `nap`; answer in
-  `docs/NAP_RANGE_ANSWER.md`). That is about 0.1% of `hr_rw7_mea_ru_nap`, rising as DBLab's sectional coverage falls
-  (88% of runs in 2014, 66% in 2026: races under 300 m have none, and sprints rose from 5% to 30% of runs). 97 values in the store are outside -0.5..+0.5. Half-lives of 14 days and more
-  are not affected.
-- **Proposed fix** (a deviation from legacy, for the next store version): a mean is NaN when its decayed count is
-  below float32's smallest normal number (2^-126), at `kernels/agg_engine.py:479` and the other mean sites. Only
-  values that are noise today change.
-- **Alternative:** a practical floor, e.g. NaN when the decayed count is below 1e-6 runs, which also removes means
-  resting on negligible, but still precise, weights. Or float64 sums, a larger departure from legacy.
-- **To decide:** the threshold; when the next rebuild is due (about 14 h).
+- **Decided by the human (2026-12-23):** a mean is NaN when its decayed count is below float32's smallest normal
+  number, applied at the next rebuild (store 0.2). Recorded in `docs/DECISIONS.md`.
+- **Background:** for a half-life of 7 days a float32 weight is subnormal after 882 days, and the history is kept for
+  1,095 days. A 7-day mean of a key whose only values are that old is sum / count of subnormal numbers, which is
+  noise: about 0.1% of `hr_rw7_mea_ru_nap`, and 97 values in store 0.1 are outside -0.5..+0.5
+  (`docs/NAP_RANGE_ANSWER.md`). Half-lives of 14 days and more are not affected.
+- **Not chosen:** a practical floor (it would change correct means of old data, a modelling choice for ModelLab);
+  float64 sums (they would move every aggregate away from the checked legacy numerics); keeping legacy's values.

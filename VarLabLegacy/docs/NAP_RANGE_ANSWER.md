@@ -44,13 +44,14 @@ Every row in the request fits:
   steady at 92-95% a year. Sprints rose from 5% of runs (2014) to 30% (2026), so overall coverage fell from 88% to
   66%. DBLab is asked to confirm that this is the source (`docs/requests/DBLAB_sectional_coverage.md`).
 
-## 2. Fix: in a later store version (open question Q4)
+## 2. Fix: decided for store 0.2 (Q4, 2026-12-23)
 
 - **No rebuild now,** as ModelLab asked. The limit is noted in `docs/STORE.md`, under known limits.
 - **Proposed:** a mean becomes NaN when its decayed count is below float32's smallest normal number. Only values
   that are noise today would change.
 - **Alternative:** a practical floor, such as a decayed count below 1e-6 runs.
-- Both depart from legacy, so the choice is open question Q4 in `docs/QUESTIONS.md`, for the human.
+- **Decided by the human (2026-12-23):** the proposed fix, applied at the next rebuild as store 0.2
+  (`docs/DECISIONS.md`; Q4 closed in `docs/QUESTIONS.md`).
 
 ## 3. Whole store, 2014-2026
 

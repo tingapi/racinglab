@@ -58,8 +58,8 @@ Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be 
   float32 weight is subnormal after 882 days, and history is kept for 1,095 days. A 7-day mean resting only on such
   runs is sum / count of subnormal numbers: about 0.1% of `hr_rw7_mea_ru_nap`, mostly dogs whose recent runs have
   no sectional. 97 values in the store fall outside -0.5..+0.5 (`hr_rw7_mea_ru_nap` 66, `hgr_rw7_mea_ru_nap` 14,
-  `hgkt_rw7_mea_ru_nglrp` 17). Half-lives of 14 days and more are not affected. A fix is open (`docs/QUESTIONS.md`
-  Q4; details in `docs/NAP_RANGE_ANSWER.md`).
+  `hgkt_rw7_mea_ru_nglrp` 17). Half-lives of 14 days and more are not affected. Decided fix (Q4): these means become NaN
+  in store 0.2, at the next rebuild (`docs/DECISIONS.md`, 2026-12-23; details in `docs/NAP_RANGE_ANSWER.md`).
 - **Legacy choices kept:** grade groups and comment flags are legacy's (open questions Q1, Q2). Exchange pool
   totals at the off are DBLab's snapshot, slightly below legacy's later totals (`docs/MAPPING.md` section 7).
 - **Snapshot:** the store is built to 2026-11 and is not updated daily. A rebuild (`build-legacy`, about 14 h of
