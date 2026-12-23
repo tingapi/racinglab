@@ -19,6 +19,37 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 7. **Beaten distances are incremental.** Use `cum_btn_lengths` for the distance behind the winner. See [F1](#f1-beaten-distances).
 8. **Joins to Betfair use UTC.** GBGB times are UK local time. Use `model.race.off_datetime_utc` or `racetime_number_utc`, plus `dog_name_key`. See [T1](#t1-off-time-and-the-betfair-join).
 9. **Exchange prices: filter on the coverage flags.** Only about 60–94% of races per year have Betfair prices (Betdaq only Jun 2018 – Jun 2023), and not at every point. Use `model.race_bf` flags such as `bf_win_m060` or `bf_place_off` to choose races, and `model.bf_price` for the values. See [B5–B8](#exchange-prices-betfair-betdaq).
+10. **Screen values yourself.** DBLab publishes values as GBGB gives them and does not judge whether they are plausible. See [What DBLab checks and does not check](#what-dblab-checks-and-does-not-check).
+
+---
+
+## What DBLab checks and does not check
+
+**No plausibility screening.** A weight of 0 kg, a run time of 0.26 s or a race distance of 0 m reaches `model.*` exactly as GBGB published it. Screening values is the reader's job (VarLab). Known implausible values are listed in [F3](#f3-times-weights-and-going). Decided 2026-12-23 (DBLab `docs/DECISIONS.md`).
+
+What DBLab does do, none of it a judgement on whether a value is believable:
+
+- **Parsing.** Text that is not a valid number, date or known format becomes NULL and is logged in `core.parse_issue` ([S3](#s3-fields-that-failed-to-parse)). The original text always stays in `raw`. One source rule: a position of 0 is read as no position.
+- **Restoring race-day values** ([S6](#s6-gbgb-rewrites-past-results-with-current-trainer-owner-and-dog-name)):
+  - trainer, owner, dog name and season are taken as first published;
+  - before Jun 2019, the trainer comes from thedogs.co.uk where GBGB's copy is late.
+
+  Every other field comes from the latest scrape. Both rules are guarded by `tests/test_connection_rules.py`.
+- **Identity:**
+  - linking a dog's re-issued dogIds ([D1](#d1-a-dog-can-have-more-than-one-dogid));
+  - merging name spellings through the review process ([D4](#d4-sires-and-dams-have-no-id-and-many-spellings)-[D6](#d6-owners-are-comma-separated-groups-of-people));
+  - marking the same dog listed twice in a race as `duplicate_entry` and leaving those copies out of `model.*` ([R3](#r3-the-same-dog-listed-twice-in-one-race)).
+- **Flags derived from the source** that readers can filter on, such as `dead_heat`, `prize_check`, `trainer_source`, `owner_source` and the exchange name-match flags (`name_ok`). Nothing is removed because of them.
+- **Reference files DBLab curates itself,** such as track geometry, are range-checked when loaded, for example a circumference of 300-600 m ([G1-G3](#track-geometry)). This checks DBLab's own inputs, not GBGB's data.
+- **QA checks the load** (`gbgb qa`, after every update). It looks for:
+  - duplicate IDs;
+  - races with no winner or two winners;
+  - missing off times or SPs;
+  - forecasts that disagree with the placings;
+  - new JSON fields;
+  - pending name reviews.
+
+  It only reports; it never changes data.
 
 ---
 
@@ -540,6 +571,7 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
 | 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
+| 2026-12-23 | What DBLab checks and does not check: new section, and rule 10 (screen values yourself). |
 | 2026-12-23 | F3: missing sectionals are the source's (JSON null; none under 300 m), not the parser's. Requested by VarLabLegacy. |
 | 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
 | 2026-12-23 | R2 and rule 5: a race's field is the dogs that took part; `n_declared` is never a field size (RacingLab rule, root CLAUDE.md). |
