@@ -31,6 +31,10 @@
   behind (cap 1.015 x race median time, missing times at the cap), weight and one track-day `ky` column decoded
   (98.6-100% at runner level); `normrunnerweight` and `nhp` from the human's definitions (100% / 97.9% of single
   runs). Open: the speed measures, nglrp / entropyrating.
+  Step 3 (2026-12-23): porting request written, `docs/requests/VARLAB_legacy_ports.md` (open): age (VarLab has
+  none), early pace in rank and capped form, market surprise by trainer and place with the 2% per-runner market
+  check, capped metres behind, home pace, optional track-day adjustment; not to port: grade groups, the 3-year
+  lookback, mixed price points, weight / trap / price history.
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 
