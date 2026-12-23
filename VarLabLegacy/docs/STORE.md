@@ -54,6 +54,12 @@ Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be 
 - **Coverage builds up:** about 0.75 mean non-null share in 2014, 0.80 in 2015-16, 0.90 in 2017, 0.94 from 2018.
   The price variables are empty before 2017 (no exchange prices in DBLab), 0.43 in 2017, 0.8-0.9 from 2021.
 - **No racing in April-May 2020** (no rows).
+- **7-day means can be noise when the key's values are all old (store 0.1).** For a half-life of 7 days a run's
+  float32 weight is subnormal after 882 days, and history is kept for 1,095 days. A 7-day mean resting only on such
+  runs is sum / count of subnormal numbers: about 0.1% of `hr_rw7_mea_ru_nap`, mostly dogs whose recent runs have
+  no sectional. 97 values in the store fall outside -0.5..+0.5 (`hr_rw7_mea_ru_nap` 66, `hgr_rw7_mea_ru_nap` 14,
+  `hgkt_rw7_mea_ru_nglrp` 17). Half-lives of 14 days and more are not affected. A fix is open (`docs/QUESTIONS.md`
+  Q4; details in `docs/NAP_RANGE_ANSWER.md`).
 - **Legacy choices kept:** grade groups and comment flags are legacy's (open questions Q1, Q2). Exchange pool
   totals at the off are DBLab's snapshot, slightly below legacy's later totals (`docs/MAPPING.md` section 7).
 - **Snapshot:** the store is built to 2026-11 and is not updated daily. A rebuild (`build-legacy`, about 14 h of
