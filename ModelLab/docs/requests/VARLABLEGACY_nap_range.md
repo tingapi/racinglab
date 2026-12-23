@@ -1,7 +1,8 @@
 # Request to VarLabLegacy: `nap` values outside -0.5..+0.5
 
 - **From:** ModelLab. **To:** VarLabLegacy. **Date:** 2026-12-22.
-- **Status:** open.
+- **Status:** answered 2026-12-23 in `VarLabLegacy/docs/NAP_RANGE_ANSWER.md`; checked and recorded in `ModelLab/docs/LEGACY_DEFINITIONS.md`
+  section 5.
 - **Urgency:** low. 15 rows of about 600,000 per column in 2017-2019; no effect on ModelLab's results so far.
 
 ## What

@@ -130,7 +130,7 @@ the race median of the raw times, `ctrlogcapmetresbehind` on the race mean of th
 1.015 x the race median run time; Betfair prices need both books within 2% per runner (the human); one track-day
 (`ky`) column rebuilt (98.6%); `countpositionchange` = abs(away rank - finish rank); `nhp` ranks home time (capped run
 time - capped away time), ties in finishing order (97.9%); `normrunnerweight` = weight / race median weight - 1 (given;
-100%). Still open: 6 below.
+100%). Item 6 answered by VarLabLegacy (section 5).
 
 1. The decay's day count: whole days between race dates, and today's race day excluded (as-at says so).
 2. `ctr`: whether the race median is of the capped or the raw values, and how runners without a time count.
@@ -139,3 +139,39 @@ time - capped away time), ties in finishing order (97.9%); `normrunnerweight` = 
 5. `countpositionchange`: which timing points (DBLab's sectional positions), and absolute moves or swaps.
 6. Needs the legacy code (the human has it): the exact `nglrp` and `entropyrating` formulas. Neither is in a
    leading column, so they wait.
+
+## 5. VarLabLegacy's definitions (answered 2026-12-23)
+
+From `VarLabLegacy/docs/LEGACY_DEFINITIONS_ANSWER.md` (the copied legacy code, Cyber `ccc6c99`), checked by ModelLab
+against the store where its inputs allow. As before: for understanding the historic values, not a spec.
+
+**Common rules (new to ModelLab):**
+- The normalised position is `0.5 - (lo - a) / (lo - hi)`: `a` is the average rank, ascending, and `lo` / `hi` are the
+  race's lowest min-rank and highest max-rank. So +0.5 goes to the lowest value, and ties are averaged. A dnf's finishing
+  position is the race's highest + 1, shared.
+- A race aggregate (`ra_median`, `ra_min`, `ra_sum`, `ra_max`) is kept only when more than half the race's runners have
+  a value.
+- **Speed screen:** a race whose median speed (distance / race median time) is outside 15-19 m/s gets every time set
+  to NaN. Capped time = `min(max(t, 0.9 med), 1.015 med)`, and a missing time is set to 1.015 med.
+- More scope letters: i distance group, y day, j jockey, b breeder.
+
+| Measure | Definition | ModelLab's check |
+|---|---|---|
+| `floorspeed` | distance / capped time (m/s) | 97.8-99.9% (2 columns) |
+| `capmetresbehind` | (capped time - race min time) x floorspeed; = distance x (1 - min / capped) | as rebuilt before |
+| `normcapmetresbehind` | capmetresbehind / race median of it (where > 0): winner 0, median dog 1 | 99.5%, 99.98% (with the screen, the 0.9 cap and the half rule) |
+| `clearspeed`, `troublespeed` | distance / uncapped time, for runs without / with a trouble flag from the comment (`ru_com_lam`, `ru_com_tbl`, `ru_com_tvn`) | not checked (comment flags not rebuilt) |
+| `entropyrating` | race sum of `countpositionchange` / floor(n^2 / 2), 4-14 starters; in [0, 1] | 100% (`hr_rw7_sum_ra_entropyrating`) |
+| `gainlossrating`, `nglrp` | a 6 x 6 lookup on (away position, finishing position), positive for places gained; `nglrp` = its normalised position, **inverted**: +0.5 = the biggest loss of places | not checked (the table is in VarLabLegacy's code) |
+| `runrate` | per day D, a weighted least-squares fit over runs 1-450 days old: y = runner + trainer + dam + sire + (track, distance, trap), weight 0.5^(age / 90), effects softly centred to sum 0, each shrunk by 1 - exp(-min(n, 16)); a run with any key new to the window gets NaN | not checked (a solved system) |
+| `matchuprate` | per day D, a pairwise rating from dogs that met in the same race: least squares on (x_i - x_j) = (y_i - y_j), weighted 0.5^(age / h), window 56 days (h = 7) or 450 (h = 90), sum of x = 0, no shrinkage; groups that never met share no scale | not checked |
+| `_comp` / `_beat` / `_lost` | over the dog's past races: every rival / the rivals it finished ahead of / the rivals that finished ahead of it (dead heats neither), each rival's value as at that race | ModelLab's reading confirmed |
+| `hrr` | head-to-head: only today's rivals, from past meetings with them; `X_comp` = the rival's value, `X_diff` = the dog's minus the rival's | |
+
+**The `nap` range (`VarLabLegacy/docs/NAP_RANGE_ANSWER.md`):** legacy's means are float32. With a 7-day half-life, a
+weight leaves float32's normal range after 882 days. So a mean resting only on runs 882-1,095 days old is rounding
+noise. That gives 97 out-of-range values in the store and about 0.1% of `hr_rw7_mea_ru_nap` unreliable; half-lives of
+14 days or more are safe. It also explains ModelLab's 0.02% of `rw7` mismatches, where ModelLab's float64 values are
+the true means. Until VarLabLegacy's store 0.2 makes these NaN, treat out-of-range values of `hr_rw7_mea_ru_nap`,
+`hgr_rw7_mea_ru_nap` and `hgkt_rw7_mea_ru_nglrp` as missing. Runs without a sectional are mostly races under 300 m
+(DBLab asked to confirm).

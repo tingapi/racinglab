@@ -39,6 +39,18 @@
   (clogit MATCH, LightGBM within 2.2e-11, 111,656 races). The 71 ports add +0.0009 panel (3/3; 94% of the legacy
   gain, now +0.0010) and +0.0005 walk-forward (34% of +0.0014); legacy still adds +0.0010 / +0.0012 over step 6 +
   ports. Early, market and behind match or beat their legacy themes; age and home pace fall short.
+  What is left (`reports/legacy_ports_left.md`): no theme carries it alone (each +0.0005 or less over step 6 + ports);
+  market surprise and metres behind still add walk-forward (+0.0008, intervals above zero): short-decay trainer x
+  track x distance sums and the behind rank form, which the ports left out; matchup ratings too (+0.0008, but -0.0002
+  on the panel: uncertain); then finishing's race-quality idea.
+  Second request written: `docs/requests/VARLAB_legacy_ports_2.md` (open): short decays and sums for market surprise
+  and metres behind, the behind rank form, short-decay matchups (lower priority), optional race quality per track.
+  Definitions request to VarLabLegacy: `docs/requests/VARLABLEGACY_definitions.md` (open): runrate, matchuprate,
+  normcapmetresbehind, the speed measures, nglrp / entropyrating, the _comp / _beat / _lost suffixes.
+  Both VarLabLegacy requests answered 2026-12-23 (`VarLabLegacy/docs/LEGACY_DEFINITIONS_ANSWER.md`,
+  `NAP_RANGE_ANSWER.md`); checked (normcapmetresbehind 99.5-99.98%, entropyrating 100%, floorspeed 97.8-99.9%) and
+  recorded in `docs/LEGACY_DEFINITIONS.md` section 5. The nap range is float32 underflow in legacy's 7-day means;
+  until store 0.2, treat out-of-range values of three rw7 mean columns as missing.
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 

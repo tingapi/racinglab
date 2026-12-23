@@ -187,3 +187,56 @@ def report():
     L += [f"| `{c.removeprefix('port:')}` | {v:.2%} |" for c, v in top.items()]
     (REPORTS / "legacy_ports.md").write_text("\n".join(L) + "\n", encoding="utf-8", newline="")
     return {"rows": rows, "share": share}
+
+
+# ---- what is left: the legacy themes over step 6 + all ports ----
+
+def rank_blocks():
+    th = pd.read_csv(OUTPUTS / "legacy_porting" / "themes.csv")
+    ports = blocks()["P_all"]
+    return {f"P_all+T_{t}": ports + list(g.name) for t, g in th.groupby("theme", sort=True)}
+
+
+def rank_run(threads=16):
+    """Step 6 + all ports + each theme (22 x 4 fits); P_all from run() is the comparison."""
+    from . import legacy as bl
+    P = np.load(OUT / "P.npy")
+    cat = pd.read_csv(OUT / "ports.csv")
+    add = {f"port:{c}": P[:, i] for i, c in enumerate(cat.name)}
+    return bl.lgbm_run(None, (6,), threads, extra=rank_blocks(), resume=True, add=add, out=OUT)
+
+
+def rank_report():
+    r = pd.read_parquet(OUT / "races.parquet")
+    imp = pd.read_parquet(OUT / "importance.parquet")
+    th = pd.read_csv(OUTPUTS / "legacy_porting" / "themes.csv").set_index("name").theme
+    i = imp[imp.block == "P_all+L_all"].copy()
+    tot = i.groupby(["scheme", "test_year"]).gain_importance.transform("sum")
+    i["share"] = i.gain_importance / tot
+    i["theme"] = i.column.map(th)
+    share = i.dropna(subset=["theme"]).groupby(["scheme", "test_year", "theme"]).share.sum().groupby("theme").mean()
+    colshare = i.dropna(subset=["theme"]).groupby(["theme", "column"]).share.mean()
+    rows = []
+    for t in sorted(th.unique()):
+        b = f"P_all+T_{t}"
+        if b not in set(r.block):
+            continue
+        pr = _paired(r, b, "P_all")
+        rows.append((t, int((th == t).sum()), pr["panel"], pr["walkforward"], share.get(t, 0.0),
+                     colshare.loc[t].sort_values(ascending=False).head(3) if t in colshare.index else None))
+    rows.sort(key=lambda x: -x[2][0])
+    L = ["# What is left: the legacy themes over step 6 + VarLab's ports", "",
+         f"Made {datetime.now():%Y-%m-%d %H:%M} by `src/modellab/bench/ports.py` (rank_run, rank_report). As "
+         "`reports/legacy_ports.md`: store 0.4 benchmark rows, LightGBM over step 6, here with all 71 ports in the base; "
+         "each theme's legacy columns added. Gain in nats per race, paired by race (95%); walk-forward = 2018 (trained "
+         "on 2017) and 2019 (trained on 2017-2018). Share: the theme's share of the trees' gain with all ports and all "
+         "818 legacy columns (mean of 4 fits).", "",
+         "| Theme | Cols | Over step 6 + ports, panel | Years | Walk-forward | Years | Share | Leading columns |",
+         "|---|---|---|---|---|---|---|---|"]
+    for t, n, p, w, s, top in rows:
+        a, ay = _fmt(p)
+        b_, by = _fmt(w)
+        lead = ", ".join(f"`{c}`" for c in top.index) if top is not None else ""
+        L.append(f"| {t} | {n} | {a} | {ay} | {b_} | {by} | {s:.1%} | {lead} |")
+    (REPORTS / "legacy_ports_left.md").write_text("\n".join(L) + "\n", encoding="utf-8", newline="")
+    return rows
