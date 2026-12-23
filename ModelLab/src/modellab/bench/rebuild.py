@@ -214,6 +214,17 @@ def run_measures(h, off_prices=None):
     m["ra_med_ru_weight_kg"] = h.weight_kg.groupby(rid).transform("median")
     hs = h.sort_values(["dog_id", "race_date", "race_id"])
     m["ru_weight_kg_delta"] = (hs.weight_kg - hs.groupby("dog_id").weight_kg.shift()).reindex(h.index)
+    # the human, 2026-12-23: the dog's weight over the race median weight, minus 1 (prior run's values, as seen from
+    # the race being predicted; in history that is the past run's own weight)
+    m["ru_normrunnerweight"] = h.weight_kg / m.ra_med_ru_weight_kg - 1
+    # nhp, normalised home position (the human): rank of home time = capped run time - capped away time, in float32,
+    # ties in finishing order; 97.9% of single runs, the rest near-ties legacy's precision decided
+    f = np.float32
+    capaw = np.where(h.sectional.isna(), med * 1.05, np.minimum(np.maximum(h.sectional, med * 0.9), med * 1.05))
+    c32 = np.where(h.run_time.isna(), f(1.015) * rmed.astype(f), np.minimum(h.run_time.astype(f), f(1.015) * rmed.astype(f)))
+    hs = h.assign(_x=c32.astype(f) - capaw.astype(f)).sort_values(["race_id", "position"], na_position="last")
+    rk = hs._x.groupby(hs.race_id).rank(method="first")
+    m["ru_nhp"] = (0.5 - (rk - 1) / (hs.groupby("race_id").dog_id.transform("size") - 1)).reindex(h.index)
     return m
 
 

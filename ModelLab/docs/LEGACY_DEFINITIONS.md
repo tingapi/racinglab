@@ -128,8 +128,9 @@ Signs from the correlation with winning over 2017-2019.
 Settled 2026-12-23 (`reports/legacy_rebuild.md`): decay in whole days, race day excluded; `ctrcapawaytime` centres on
 the race median of the raw times, `ctrlogcapmetresbehind` on the race mean of the log; metres behind caps the time at
 1.015 x the race median run time; Betfair prices need both books within 2% per runner (the human); one track-day
-(`ky`) column rebuilt (98.6%); `countpositionchange` = abs(away rank - finish rank). Still open: 4 and 6 below, and
-`normrunnerweight`.
+(`ky`) column rebuilt (98.6%); `countpositionchange` = abs(away rank - finish rank); `nhp` ranks home time (capped run
+time - capped away time), ties in finishing order (97.9%); `normrunnerweight` = weight / race median weight - 1 (given;
+100%). Still open: 6 below.
 
 1. The decay's day count: whole days between race dates, and today's race day excluded (as-at says so).
 2. `ctr`: whether the race median is of the capped or the raw values, and how runners without a time count.

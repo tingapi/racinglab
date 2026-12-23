@@ -29,7 +29,8 @@
   store's NULL-price races, no false NULL); history probability at the off, its log at the off for same-month runs and
   60 s for earlier months (a build artefact); the "no sectional" rows were a ModelLab builder bug (fixed); metres
   behind (cap 1.015 x race median time, missing times at the cap), weight and one track-day `ky` column decoded
-  (98.6-100% at runner level). Open: `normrunnerweight`, the speed measures, nhp / nglrp / entropyrating.
+  (98.6-100% at runner level); `normrunnerweight` and `nhp` from the human's definitions (100% / 97.9% of single
+  runs). Open: the speed measures, nglrp / entropyrating.
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 

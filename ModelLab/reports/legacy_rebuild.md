@@ -41,6 +41,8 @@ feature: a port to VarLab is designed on its merits, and keeps a legacy rule onl
 | `hkr_rw0_max_ru_ctrlogcapmetresbehind` | the same minus the race **mean** of it (not the median) | 99.6% | 0.9978 |
 | `hdp_`, `hdkp_`, `hm_` metres-behind columns over many runners | the same | 0.5-56%, median relative error 0.02-0.05%, 95% within 1% | 0.995-0.9995 |
 | `ru_weight_kg`, `ra_med_ru_weight_kg`, `ru_weight_kg_delta` (8 columns) | weight; race median; change from the dog's previous history run | 99.8-100%; delta 98-100% | 1.000 |
+| `ru_normrunnerweight` (the human: weight / race median weight - 1, from the prior run) | in history, the past run's own weight over its race's median | 98.3-100% (single runs 100%) | |
+| `ru_nhp` (the human: normalised home position) | 0.5 - (rank - 1) / (n - 1) on home time = capped run time - capped away time (the two caps above), float32, ties in finishing order | single runs 97.9%; columns 18-91% | 0.996-0.998 |
 | `hr_rw30_mea_[X + ky_mea(hr_rw30_mea X) - ky_mea(X)]`, X = capped away time / `hdk_rw120_mea_ra_min` of it | the track-distance mean is over runs (a race counts by its runners); each ky mean is over the track-day's runs that have the value | 98.59% | 0.99984 |
 
 ## Rules found 2026-12-23
@@ -63,12 +65,13 @@ feature: a port to VarLab is designed on its merits, and keeps a legacy rule onl
 ## Open
 
 1. **Grade (g):** legacy's grade groups; not needed unless shown to add value (grade test below).
-2. **`normrunnerweight`:** not a rank of weight in the race, nor scaled against the dog's own weights; the same value
-   (e.g. -0.334426) recurs for different dogs and weights, so "runnerweight" may not be body weight. 8 columns.
+2. **`nhp` near-ties:** 2% of single runs differ where two home times are equal or a float rounding apart; legacy's
+   precision decided them, so columns over many runs match less (corr stays 0.996+). Not worth chasing.
 3. The 1,083 current-price NULL races and the remaining ~1-5% of history price rows: most likely input differences.
 4. Not decoded: the speed measures inside the other `ky` columns (floorspeed, clearspeed, troublespeed), home time,
-   `nhp`, `nglrp`, `entropyrating`.
-5. DBLab has some weights of 0.0 kg (seen in dogs' histories): worth a DBLab note before any weight port.
+   `nglrp`, `entropyrating`.
+5. DBLab has some weights of 0.0 kg (seen in dogs' histories; a race median of 0 makes `normrunnerweight` infinite in
+   the store too): worth a DBLab note before any weight port.
 
 ## Grade test (2026-12-22): are legacy's grade groups worth having?
 
