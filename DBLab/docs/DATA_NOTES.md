@@ -188,6 +188,10 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
   - `weight_kg` = 0 on 5,894 runs (`resultDogWeight` `0` or `00.0`), meaning not given; mostly 2015 to 2020. 5,566 of the 5,600 dogs that ran have a real weight at their previous or next run. 28 more are outside 18-45 kg: keying errors such as `2666.0` for 26.66 or `249.0` for 24.9, and values like `00.5` or `7.4`.
   - `run_time`: 155 runs faster than 20 m/s over `distance_m` (one race on 14 Feb 2014 at track 20 has times of 0.26 to 1.42 s for 480 m), 278 slower than 10 m/s.
   - `sectional` = 0 on 1,136 runs, and at or above `run_time` on 1,207.
+- **Sectionals missing (checked 2026-12-23):** a NULL `sectional` is GBGB's own: the source sends `resultSectionalTime` as JSON `null`, no stored copy has a value, and nothing fails to parse. About 20% of race runs have none (772,092 of 3,934,171 ran in resulted races); the share with one falls from 88% in 2014 to 66% in 2026. A race has a sectional for every runner or for none (under 0.5% mixed).
+  - Races under 300 m never have one (25 track x distance combinations, 220-305 m). Sprints grew from 5% of runs in 2014 to 30% in 2026, which explains most of the fall.
+  - From 300 m, 92-95% a year have one. Gaps cluster in long trips (640-660 m) and at some tracks and distances, e.g. track 20 at 480 m before Mar 2020 (6% have one).
+  - Treat `sectional` = 0 as missing too. Answer to VarLabLegacy: `docs/SECTIONAL_COVERAGE_ANSWER.md`.
   - `distance_m` = 0 on 17,352 races; 60, 100 or 150 m on 17,231 (possibly real hand-slip trials); 5,000 m on 2.
   - `btn_lengths` above 50 on 60 runs (up to 2,500).
   - Before Jun 2019 the thedogs.co.uk race-day detail line also carries a weight (`raw.td_run.detail_raw`); it is not used.
@@ -534,5 +538,6 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
 | 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
+| 2026-12-23 | F3: missing sectionals are the source's (JSON null; none under 300 m), not the parser's. Requested by VarLabLegacy. |
 | 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |
