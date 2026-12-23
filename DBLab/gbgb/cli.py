@@ -99,6 +99,7 @@ def main(argv=None):
             resolve.write_candidates(con=con, kinds=a.kinds.split(","))
         elif a.cmd == "resolve-apply":
             resolve.apply_decisions()
+            resolve.refresh_pending(con)  # so QA shows the decisions now, not after the next update
         elif a.cmd == "update":
             started = dt.datetime.now()
             known_dogs = [r[0] for r in con.execute(

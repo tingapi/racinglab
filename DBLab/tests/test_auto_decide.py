@@ -71,3 +71,24 @@ def test_person_confirms_or_changes_auto(tmp_path, monkeypatch):
     d = {r["from_name_key"]: r for r in _decisions(tmp_path)}
     assert d["RURALSUPRISE"]["decision"] == "same" and d["RURALSUPRISE"]["decided_by"] == "human"
     assert d["MRJRSMITH"]["decision"] == "same" and d["MRJRSMITH"]["decided_by"] == "human"
+
+def test_refresh_pending_drops_pairs_decided_by_a_person(tmp_path, monkeypatch):
+    import duckdb
+    _setup(tmp_path, monkeypatch, [
+        {"entity_type": "parent", "from_name_key": "HAWKFIELDOZARD", "to_name_key": "HAWKFIELDOZARK",
+         "decision": "same", "decided_on": "2026-12-23", "notes": "", "from_entries": 1, "to_entries": 38}])
+    rows = [_row("parent", "HAWKFIELDOZARD", 1, "HAWKFIELDOZARK", 38, "unclear"),           # decided by a person
+            _row("parent", "RURALSUPRISE", 1, "RURALSURPRISE", 4, "likely same (littermates)"),  # automatic
+            _row("owner_group", "MRKOROBINSON", 1, "MRKBROBINSON", 329, "unclear")]          # still waiting
+    resolve.auto_decide(rows[1:2], {("parent", "RURALSUPRISE")}, log=lambda *_: None)
+    with open(tmp_path / "candidates_new.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(resolve.REVIEW_COLS)
+        w.writerows(rows)
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA core")
+    assert resolve.refresh_pending(con, log=lambda *_: None) == 1
+    got = sorted(con.execute("SELECT a_name, auto_decision FROM core.name_review_pending").fetchall(),
+                 key=lambda r: r[0])
+    assert got == [("Mrkorobinson", None), ("Ruralsuprise", "same")]
+    assert len(list(csv.reader(open(tmp_path / "candidates_new.csv", encoding="utf-8-sig")))) == 4  # CSV untouched

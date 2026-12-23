@@ -697,6 +697,15 @@ def check_new_names(con, since=None, new_ids=None, log=print, auto=False):
         w = csv.writer(f)
         w.writerow(REVIEW_COLS)
         w.writerows(rows)
+    n_wait = _write_pending(con, rows, dec)
+    log(f"new-name check: {n_wait:,} pairs pending review, {len(rows) - n_wait:,} automatic decisions "
+        f"to verify -> {path}")
+    return n_auto
+
+
+def _write_pending(con, rows, dec):
+    """core.name_review_pending (read by QA) from review rows (REVIEW_COLS order) not decided by a
+    person. Returns the number still waiting (no decision at all; the rest are automatic ones)."""
     con.execute("CREATE OR REPLACE TABLE core.name_review_pending (entity_type VARCHAR, a_name VARCHAR, "
                 "b_name VARCHAR, string_score DOUBLE, suggested VARCHAR, notes VARCHAR, checked_at TIMESTAMP, "
                 "auto_decision VARCHAR)")
@@ -705,10 +714,26 @@ def check_new_names(con, since=None, new_ids=None, log=print, auto=False):
         con.executemany("INSERT INTO core.name_review_pending VALUES (?,?,?,?,?,?,?,?)",
                         [(r[0], r[2], r[6], float(r[9] or 0), r[10], r[13], now,
                           (dec.get((r[0], *sorted((r[3], r[7])))) or {}).get("decision")) for r in rows])
-    n_wait = sum(1 for r in rows if (r[0], *sorted((r[3], r[7]))) not in dec)
-    log(f"new-name check: {n_wait:,} pairs pending review, {len(rows) - n_wait:,} automatic decisions "
-        f"to verify -> {path}")
-    return n_auto
+    return sum(1 for r in rows if (r[0], *sorted((r[3], r[7]))) not in dec)
+
+
+def refresh_pending(con, log=print):
+    """Rebuild core.name_review_pending from review/candidates_new.csv and ref/alias_decisions.csv,
+    so QA shows decisions recorded since the last update (by resolve-apply or the review UI).
+    The CSV itself is left as it is; update drops decided pairs from it."""
+    path = config.REVIEW_DIR / NEW_NAMES_FILE
+    dec = _decisions()
+    decided = {k for k, v in dec.items() if v["decided_by"] != "auto"}
+    rows = []
+    if path.exists():
+        with open(path, encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                if (r["entity_type"], *sorted((r["a_key"], r["b_key"]))) not in decided:
+                    rows.append([r[c] for c in REVIEW_COLS])
+    n_wait = _write_pending(con, rows, dec)
+    log(f"pending name list refreshed: {n_wait:,} pairs pending review, {len(rows) - n_wait:,} automatic "
+        "decisions to verify")
+    return n_wait
 
 
 DECISION_COLS = ["entity_type", "from_name_key", "to_name_key", "decision", "decided_on", "notes",

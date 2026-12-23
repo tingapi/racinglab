@@ -10,7 +10,7 @@ import os
 
 import pyarrow as pa
 
-from . import config, db
+from . import config, db, resolve
 
 
 def load_date_pages(con, log=print):
@@ -228,6 +228,8 @@ def run(con=None, log=print, reload_date_pages=True, checks=None):
             "SELECT count(*) FROM information_schema.tables WHERE table_schema='raw' AND table_name='date_winner'").fetchone()[0]:
         load_date_pages(con, log)
     _setup(con)
+    if checks is None:  # pick up decisions recorded since the last update (review UI, resolve-apply)
+        resolve.refresh_pending(con, log=lambda *_: None)
     now = dt.datetime.now()
     fails = 0
     seeded = {r[0] for r in con.execute("SELECT check_name FROM core.qa_seeded").fetchall()}
