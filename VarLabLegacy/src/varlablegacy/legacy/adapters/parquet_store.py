@@ -114,13 +114,16 @@ def frame_to_table(df: pd.DataFrame) -> tuple[pa.Table, dict]:
             stored = _IX.format(i)
             s = pd.Series(vals, name=stored)
             as_int = _as_int64_key(s)
+            mixed = as_int is None and _is_mixed_object(s)
             if as_int is not None:
                 s = as_int
+            elif mixed:
+                s = _to_json(s)
             elif vals.dtype.kind == "f":
                 warnings.append(f"index level {name!r} not integral: stored as {vals.dtype}")
             data[stored] = s.reset_index(drop=True)
             levels.append({"name": name, "dtype": str(vals.dtype), "stored": stored,
-                           "int64": as_int is not None})
+                           "int64": as_int is not None, **({"json": True} if mixed else {})})
         index_meta = {"kind": "multi" if mi else "single", "levels": levels}
     cols: list[dict] = []
     keys = set(k.STATE_KEY_COLUMNS)
@@ -129,14 +132,39 @@ def frame_to_table(df: pd.DataFrame) -> tuple[pa.Table, dict]:
         as_int = _as_int64_key(s) if c in keys else None
         if c in keys and as_int is None and s.dtype.kind == "f":
             warnings.append(f"key column {c!r} not integral: stored as {s.dtype}")
-        data[c] = (as_int if as_int is not None else s).reset_index(drop=True)
-        cols.append({"name": c, "dtype": str(s.dtype), "int64": as_int is not None})
+        mixed = as_int is None and _is_mixed_object(s)
+        data[c] = (as_int if as_int is not None else _to_json(s) if mixed else s).reset_index(drop=True)
+        cols.append({"name": c, "dtype": str(s.dtype), "int64": as_int is not None, **({"json": True} if mixed else {})})
     table = pa.Table.from_pandas(pd.DataFrame(data, index=pd.RangeIndex(n)) if data else pd.DataFrame(index=range(n)),
                                  preserve_index=False)
     return table, {"rows": n, "index": index_meta, "columns": cols, "warnings": warnings}
 
 
-def _restore(s: pd.Series, dtype: str, int64: bool) -> np.ndarray | pd.Series:
+def _is_mixed_object(s: pd.Series) -> bool:
+    """VarLabLegacy (store 0.2): an object column holding strings and non-strings, e.g. ``ra_distancegroup`` labels
+    plus the 0 that legacy's end-of-period roll-up gives a missing key (``agg_engine._fill_missing_keys``, legacy
+    lines 1178-1180) once the screens blank a distance. Arrow cannot store it as one type."""
+    if s.dtype != object:
+        return False
+    kinds = {type(x) for x in s.to_numpy() if not (isinstance(x, float) and np.isnan(x))}
+    return str in kinds and len(kinds) > 1
+
+
+def _to_json(s: pd.Series) -> pd.Series:
+    """Each value as JSON text (NaN as null), restored exactly by ``_from_json``."""
+    out = [None if isinstance(x, float) and np.isnan(x) else json.dumps(x.item() if isinstance(x, np.generic) else x)
+           for x in s.to_numpy()]
+    return pd.Series(out, dtype=object, name=s.name)
+
+
+def _from_json(s: pd.Series):
+    vals = [json.loads(v) if isinstance(v, str) else np.nan for v in s.astype(object).to_numpy()]
+    return pd.array(vals, dtype=object)   # no index: aligns positionally with any frame index
+
+
+def _restore(s: pd.Series, dtype: str, int64: bool, as_json: bool = False) -> np.ndarray | pd.Series:
+    if as_json:
+        return _from_json(s)
     if int64:
         return s.to_numpy(dtype=dtype, na_value=np.nan)
     if dtype == "object":       # a Series, not an ndarray: pandas 3 would infer ``str`` from an object array
@@ -152,13 +180,13 @@ def table_to_frame(table: pa.Table | None, meta: dict, columns: list[str] | None
     n = meta["rows"]
     raw = table.to_pandas() if table is not None and table.num_columns else pd.DataFrame(index=range(n))
     want = [c for c in meta["columns"] if columns is None or c["name"] in set(columns)]
-    data = {c["name"]: _restore(raw[c["name"]], c["dtype"], c["int64"]) if c["name"] in raw
+    data = {c["name"]: _restore(raw[c["name"]], c["dtype"], c["int64"], c.get("json", False)) if c["name"] in raw
             else np.empty(0, dtype=c["dtype"]) for c in want}
     ix_meta = meta["index"]
     if ix_meta["kind"] == "range":
         index: pd.Index = pd.RangeIndex(n)
     else:
-        arrays = [pd.Index(_restore(raw[lv["stored"]], lv["dtype"], lv["int64"]) if lv["stored"] in raw
+        arrays = [pd.Index(_restore(raw[lv["stored"]], lv["dtype"], lv["int64"], lv.get("json", False)) if lv["stored"] in raw
                            else np.empty(0, dtype=lv["dtype"]), dtype=lv["dtype"]) for lv in ix_meta["levels"]]
         names = [lv["name"] for lv in ix_meta["levels"]]
         index = (pd.MultiIndex.from_arrays(arrays, names=names) if ix_meta["kind"] == "multi"
