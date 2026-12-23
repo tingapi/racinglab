@@ -163,6 +163,8 @@ COMMENT ON COLUMN model.race.off_datetime_local IS 'Race date + off time, UK loc
 COMMENT ON COLUMN model.race.off_datetime_utc IS 'Off time converted to UTC with Europe/London rules. Use this to join Betfair (Betfair times are UTC).';
 COMMENT ON COLUMN model.race.racetime_number_utc IS 'Off time in minutes after midnight UTC (BST races are 60 less than racetime_number).';
 COMMENT ON COLUMN model.race.is_bst IS 'True when the off time falls in British Summer Time.';
+COMMENT ON COLUMN model.race.n_ran IS 'Field size: the dogs that took part (status ran, dnf or disqualified). The only field size to use (RacingLab field rule, DATA_NOTES R2).';
+COMMENT ON COLUMN model.race.n_declared IS 'Entries declared, non-runners included (duplicate copies removed). Declarations only, never a field size: 6 declared, 5 ran = a 5-runner race (DATA_NOTES R2).';
 COMMENT ON VIEW model.race_bet IS 'One row per declared forecast/tricast combination. p1/p2/p3 = traps finishing 1st/2nd/3rd; dividend in pounds (NULL when 0.00 was published = no dividend declared). Dead heats give more than one row. See docs/DATA_NOTES.md P2.';
 COMMENT ON COLUMN model.race.forecast_p1 IS 'Forecast: trap of the winner (first declared combination).';
 COMMENT ON COLUMN model.race.forecast_p2 IS 'Forecast: trap finishing second (first declared combination).';
