@@ -184,6 +184,13 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 ### F3. Times, weights and going
 - **Fields:** `run_time` (seconds), `adj_time` (the source's adjusted time, as published), `sectional` (as published), `weight_kg`, and on the race `going_raw` (e.g. `-20`) and `going_hundredths` (the same value as a number, in hundredths of a second, with the source's sign kept).
 - **Rule:** compare times only within a track and distance. See D7 for track changes.
+- **Values are as published, not screened** (DECISIONS 2026-12-23): DBLab does not check whether a time, weight or distance is plausible. Screening is the reader's job (VarLab). Known source values, all as GBGB publishes them in every copy held (checked 2026-12-23):
+  - `weight_kg` = 0 on 5,894 runs (`resultDogWeight` `0` or `00.0`), meaning not given; mostly 2015 to 2020. 5,566 of the 5,600 dogs that ran have a real weight at their previous or next run. 28 more are outside 18-45 kg: keying errors such as `2666.0` for 26.66 or `249.0` for 24.9, and values like `00.5` or `7.4`.
+  - `run_time`: 155 runs faster than 20 m/s over `distance_m` (one race on 14 Feb 2014 at track 20 has times of 0.26 to 1.42 s for 480 m), 278 slower than 10 m/s.
+  - `sectional` = 0 on 1,136 runs, and at or above `run_time` on 1,207.
+  - `distance_m` = 0 on 17,352 races; 60, 100 or 150 m on 17,231 (possibly real hand-slip trials); 5,000 m on 2.
+  - `btn_lengths` above 50 on 60 runs (up to 2,500).
+  - Before Jun 2019 the thedogs.co.uk race-day detail line also carries a weight (`raw.td_run.detail_raw`); it is not used.
 
 ### F4. Race comments
 - **What:** comments carry running-style information as comma-separated abbreviations.
@@ -479,6 +486,7 @@ This is the permanent register of what is odd, missing or easy to misuse in the 
 ## Interface for downstream projects
 
 Projects that compute variables or models from this data (e.g. VarLab, `E:\Claude\RacingLab\VarLab`) follow these rules:
+- **Values are as published.** DBLab restores race-day values GBGB later overwrote (S6: first-published trainer, owner, dog name and season; thedogs.co.uk trainers before Jun 2019) and links identities, but it does not screen values for plausibility (F3). Screen them in your own project.
 - **Read `model.*` only.** Never read `core.*`, `raw.*`, `res.*` or `ref.*`; those can change shape without notice. Every rule in this register that matters to a modeller is already applied in `model.*`, or is visible there as a column (e.g. `trainer_source`, `connections_lag_days`, `pedigree_differs_race_day`).
 - **Attach read-only:** `ATTACH 'E:/Claude/RacingLab/DBLab/data/gbgb.duckdb' AS src (READ_ONLY)`. DuckDB allows one writer, so run after the daily update (06:00 scheduled task). While an update is running the file is locked; retry later.
 - **Check `model.contract` first.** It has one row:
@@ -526,4 +534,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-10 | T1: UTC join confirmed with LiveData start times (offset included). |
 | 2026-12-11 | B6: model.bf_price.dog_id is now the main dogId (was the published dogId for 1,357 runners of 58 re-issued dogs). Same columns, contract unchanged. Found by VarLab's contract check. |
 | 2026-12-16 | S6: model.run.owner_source (gbgb / gbgb_late), no race-day owner source before Apr 2019; contract 2.2. |
+| 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |

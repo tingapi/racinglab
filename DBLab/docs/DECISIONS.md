@@ -2,6 +2,25 @@
 
 Component decisions, newest first. Cross-cutting decisions are in the repo root `docs/DECISIONS.md`.
 
+## 2026-12-23: DBLab stores and restores; readers screen for plausibility
+
+- **Decided by the human:** data-quality screening (is a weight, time, distance plausible?) belongs to the consumer
+  of the data (VarLab), not to DBLab, which acquires and stores it. DBLab publishes values as the source gives
+  them. Contract 2.3 (weights of 0 or outside 18-45 kg as NULL, `weight_raw`, a QA check; ModelLab request
+  `ModelLab/docs/requests/DBLAB_zero_weights.md`) was built, live from 08:56 to about 10:00 on 23 Dec, then
+  withdrawn before it was pushed; the contract is back to 2.2 with `weight_kg` as published. VarLab has its own
+  dog-weight screen in its data-quality suite, so DBLab hands nothing over for weights; the other implausible
+  values found are passed on as information in `docs/requests/VARLAB_data_screening.md`. The known source values
+  are listed in DATA_NOTES F3.
+- **Rules DBLab must keep** (the human, same day), both now guarded by `tests/test_connection_rules.py`:
+  - Trainers before Jun 2019 come from the thedogs.co.uk race-day pages where GBGB's copy is late (S6): GBGB's
+    copies of that period hold trainers as at 30 May 2019.
+  - A run's trainer and owner are the first value published; every other field comes from the latest scrape
+    (`core.meeting_source.chosen`). The first-published list also holds the dog name and the season (S6).
+- **Still DBLab's:** parsing (text that is not a number or date goes to `core.parse_issue`), identity (dog aliases,
+  name merges), and structural QA (duplicate IDs, entries, winners, forecasts, schema drift), which checks the load,
+  not the values.
+
 ## 2026-12-12: track geometry may be sourced online (VarLab request)
 
 - **Approved by the human:** first in the VarLab chat on 2026-12-11, and confirmed for DBLab chats on 2026-12-12.
