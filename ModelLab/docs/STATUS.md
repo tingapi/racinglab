@@ -13,7 +13,21 @@
   all 818 clogit -0.0004 / -0.0059, LightGBM +0.0018 / +0.0016 (3/3, 2/2; historic family +0.0019 / +0.0014);
   matchup + run ratings clogit +0.0009 / +0.0007, LightGBM +0.0000 / -0.0004; in-fold top 50 clogit +0.0021 /
   +0.0015, LightGBM +0.0013 / +0.0012. Legacy columns take 68% of the trees' gain when all are added.
-- Tests: 34 pass.
+- Tests: 34 pass. Committed 148bd28.
+- Porting list (`src/modellab/bench/porting.py`, `modellab bench-porting themes|r2|fit|report`,
+  `reports/legacy_porting.md`; cache `outputs/legacy_porting`): 818 legacy columns grouped into 22 ideas; each idea
+  added alone to step 6 with LightGBM (all 5 folds), plus gain share, in-fold picks, clogit singles and R^2 on the
+  1,671 catalog features. Only early pace has a panel interval above zero in 3/3 years (+0.0007, walk-forward
+  +0.0005); then age +0.0006, market surprise +0.0005, metres behind +0.0005, finishing +0.0005 (intervals touch
+  zero). No idea alone comes near all 818 (+0.0018): the value is spread. Weight, trap and price history lose.
+  Step 1 done: `docs/LEGACY_DEFINITIONS.md` (grammar, scope letters t/m/s confirmed and k/d/g/p strong from the
+  values; `rw<n>` is decay, not a window). Step 2 under way (`src/modellab/bench/rebuild.py`,
+  `reports/legacy_rebuild.md`): history scope and the 3-year lookback found; 10 columns match 99.96-100% (counts,
+  birth month, nfp, nap, age, nrap, capped centred away time, position change, current price). Open: grade groups,
+  races with no sectional, current-price NULLs, past-race prices (80%). Legacy rules are for matching only (the
+  human), not the method for VarLab.
+  Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
+  (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 
 **2026-12-21: VarLabLegacy assessment, clogit (store 0.1; superseded by the 0.2 rerun above).** `src/modellab/bench/legacy.py`,
 `modellab bench-legacy load|run|report|followup|followup-report`; reports `reports/legacy_assessment.md` and
