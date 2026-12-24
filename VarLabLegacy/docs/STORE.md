@@ -1,7 +1,8 @@
 # The VarLabLegacy store (for consumers)
 
 `E:\Claude\RacingLab\VarLabLegacy\outputs\varlablegacy.duckdb` holds the legacy variables (the code ported in
-Cyber `ccc6c99`), computed from DBLab's GBGB data: 818 variables per runner, 2014-01-06 to 2026-11-30.
+Cyber `ccc6c99`), computed from DBLab's GBGB data after VarLab's data-quality screens: 818 variables per runner,
+2014-01-06 to 2026-11-30. Store 0.2 (2026-12-24); 0.1 is kept as `outputs/varlablegacy_store01.duckdb`.
 Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be joined to VarLab's store.
 
 ## Reading it
@@ -14,13 +15,14 @@ Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be 
 
    | Column | Meaning |
    |---|---|
-   | `store_version` | `0.1` |
+   | `store_version` | `0.2` (0.1: 2026-12-15, unscreened) |
    | `data_from`, `data_to` | the first and last race date with features |
-   | `variables`, `tables`, `rows` | 818, 10, 3,966,917 (rows per table) |
+   | `variables`, `tables`, `rows` | 818, 10, 3,966,902 (rows per table) |
    | `decision_lead_s` | 60: the current race's exchange prices are those 60 s before the off |
-   | `dblab_contract_version`, `dblab_builds` | the DBLab contract (2.1) and builds (36, 37) the build read |
+   | `dblab_contract_version`, `dblab_builds` | the DBLab contract (2.2) and builds (51, 52) the build read |
    | `canonical_version`, `legacy_code` | `canon.*` version (0.1); the legacy code's origin |
-3. Read only `feat.*`, `feat.catalog`, `feat.skipped` and `canon.*`. Everything else in `outputs/` is internal
+   | `screens` | the data-quality rules applied (VarLab's, forked at VarLab commit f471289) |
+3. Read only `feat.*`, `feat.catalog`, `feat.skipped`, `canon.*` and `qa.*`. Everything else in `outputs/` is internal
    (the saved build state, logs).
 
 ## Layout
@@ -39,28 +41,57 @@ Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be 
   years).
 - `feat.skipped` is empty: every legacy variable is computable from DBLab.
 
+## Data-quality screens (store 0.2)
+
+The legacy variables are computed from the same screened data as VarLab's (the human, 2026-12-23), so a legacy
+variable is not judged on bad inputs. The rules are VarLab's (`VarLab/docs/DATA_QUALITY.md`), copied here, never
+imported; the flag counts equal VarLab's rule by rule. The calculations themselves stay legacy's.
+
+- `qa.flag`: one row per flag (race, runner or NULL for a race rule, rule, value). `canon.event` is screened (with
+  `qa_time`); `canon.event_raw` keeps the values as published. `qa.market`: the book check of every price snapshot.
+- What each rule does to the legacy inputs:
+
+  | Rule | Legacy input |
+  |---|---|
+  | Q1, Q1b (weight impossible, or a jump of over 4 kg) | weight blank |
+  | Q2 (distance outside 200-1,100 m) | distance blank: no speeds, no distance group for the race |
+  | Q3, Q3b, Q3c, Q7 (impossible or mistimed times) | finish time and sectional blank; the place stays |
+  | Q3s (slower than 9 m/s), Q8f (finish time <= 0) | finish time blank (missing; VarLab reads Q3s as well beaten) |
+  | Q8 (sectional <= 0 or >= the finish time) | sectional blank |
+  | Q5 (impossible age) | birth month blank |
+  | Q6 (no winner, two winners without a dead heat, a trap used twice) | race dropped (3 races of 4-6 runners) |
+  | M1, M2 (crossed book, nonsense prices) | the price snapshot is not used (current race and past races) |
+  | Q9, Q10, Q11, Q12 | none (flag only, or not read by legacy) |
+
+- Effect against store 0.1: coverage per year within 0.0003 to 2024; 2025 -0.0011 and 2026 -0.0016, mostly
+  sectional-based variables of sprint keys (grade x sire, track x distance x trap), which in 0.1 rested on
+  sectionals of 0 (404 of the 412 sprint runs with a sectional in 2025-26). In 2018, 421 of the 818 variables are
+  unchanged and 6.3% of values differ, mostly time-based (run ratings, away and home time ratios), by little
+  (e.g. `hr_rw90_runrate_ru_ctrlogcapmetresbehind`: correlation with 0.1 0.99995).
+
 ## What a row knows (as-at)
 
 - A runner's variables use races before the race day only (`race_date < D`), plus the current race's runners
   (results blanked) and, for the 11 current-race price variables, its exchange prices 60 s before the off.
-- Checked by the as-at harness on six days from 2014 to 2026: rebuilding with the later data removed gives identical
+- Checked by the as-at harness on six days from 2014 to 2026 (store 0.2 again on 2019-06-15 and 2025-04-15): rebuilding with the later data removed gives identical
   values for all 818 variables.
 
 ## Known limits
 
 - **Rows:** the runners that ran (resulted races; runs `ran`, `dnf`, `disqualified`). Races with 1-2 runners are
-  absent (legacy drops them: 59 races, 112 runs). A race's field and starter count exclude non-runners withdrawn
-  before the off; VarLab counts all declared runners (open question Q3 in `docs/QUESTIONS.md`).
+  absent (legacy drops them: 59 races, 112 runs), and the 3 races Q6 drops. A race's field and starter count are
+  the runners that ran, the rule in every RacingLab project (Q3, decided 2026-12-23): 6 declared, 5 ran = 5 runners.
 - **Coverage builds up:** about 0.75 mean non-null share in 2014, 0.80 in 2015-16, 0.90 in 2017, 0.94 from 2018.
   The price variables are empty before 2017 (no exchange prices in DBLab), 0.43 in 2017, 0.8-0.9 from 2021.
 - **No racing in April-May 2020** (no rows).
-- **7-day means can be noise when the key's values are all old (store 0.1).** For a half-life of 7 days a run's
-  float32 weight is subnormal after 882 days, and history is kept for 1,095 days. A 7-day mean resting only on such
-  runs is sum / count of subnormal numbers: about 0.1% of `hr_rw7_mea_ru_nap`, mostly dogs whose recent runs have
-  no sectional. 97 values in the store fall outside -0.5..+0.5 (`hr_rw7_mea_ru_nap` 66, `hgr_rw7_mea_ru_nap` 14,
-  `hgkt_rw7_mea_ru_nglrp` 17). Half-lives of 14 days and more are not affected. Decided fix (Q4): these means become NaN
-  in store 0.2, at the next rebuild (`docs/DECISIONS.md`, 2026-12-23; details in `docs/NAP_RANGE_ANSWER.md`).
-- **Legacy choices kept:** grade groups and comment flags are legacy's (open questions Q1, Q2). Exchange pool
+- **7-day means whose weights underflow are NaN (Q4, store 0.2), a deliberate deviation from legacy.** For a
+  half-life of 7 days a run's float32 weight is subnormal after 882 days (history is kept 1,095 days); a mean
+  resting only on such weights was noise in 0.1 (97 values out of -0.5..+0.5). From 0.2 a mean whose decayed count
+  is below float32's smallest normal number is NaN; every other mean is unchanged. 14 of ModelLab's 15 reported rows
+  are now NaN. Values of exactly +-0.50000006 (7 in the store, one of them the 15th row) are float32 rounding of
+  a mean of values all at +-0.5, not errors (`docs/NAP_RANGE_ANSWER.md`).
+- **Legacy choices kept:** grade groups and comment flags are legacy's (Q1, Q2, decided 2026-12-23: VarLabLegacy
+  replicates legacy; optimising is VarLab's). Exchange pool
   totals at the off are DBLab's snapshot, slightly below legacy's later totals (`docs/MAPPING.md` section 7).
-- **Snapshot:** the store is built to 2026-11 and is not updated daily. A rebuild (`build-legacy`, about 14 h of
-  build time, resumable) and `publish` refresh it.
+- **Snapshot:** the store is built to 2026-11 and is not updated daily. A rebuild (`build-legacy`, about 16 h of
+  build time, resumable) and `publish` refresh it; `build-canon` first (it screens).

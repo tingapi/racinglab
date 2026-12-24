@@ -97,3 +97,7 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   not VarLab's well beaten; Q6 drops the race, 9 races, as legacy has no target-only row; flag-only rules and going
   have no effect); market M1/M2 also on the legacy price inputs (pools unscreened, as VarLab). Built into a separate
   file and swapped when checked, so ModelLab never reads a half-built store; store 0.1 is kept.
+- 2026-12-24: Store 0.2 published (screens + Q4), replacing 0.1 in `outputs/varlablegacy.duckdb`; 0.1 kept as
+  `outputs/varlablegacy_store01.duckdb`. `legacy.contract` gains a column `screens` (the rules' origin). A blank
+  (screened) distance gives a missing distance group, which legacy's roll-up turns into the key 0 (legacy
+  behaviour, kept); the state writer stores such mixed object keys as JSON text.

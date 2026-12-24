@@ -52,6 +52,9 @@ Every row in the request fits:
 - **Alternative:** a practical floor, such as a decayed count below 1e-6 runs.
 - **Decided by the human (2026-12-23):** the proposed fix, applied at the next rebuild as store 0.2
   (`docs/DECISIONS.md`; Q4 closed in `docs/QUESTIONS.md`).
+- **Applied in store 0.2 (2026-12-24):** 14 of the 15 reported rows are now NaN. The 15th (race 79488, dog 467975)
+  is 0.50000006, as are 6 other values in the store: float32 rounding of a mean of values all at +-0.5, on normal
+  weights, so legacy's value is kept. Out-of-range values in the three columns: 97 in 0.1, those 7 in 0.2.
 
 ## 3. Whole store, 2014-2026
 

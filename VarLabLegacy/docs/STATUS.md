@@ -1,5 +1,17 @@
 # Status
 
+**2026-12-24: store 0.2 published.** `outputs/varlablegacy.duckdb` is store 0.2 (0.1 kept as
+`outputs/varlablegacy_store01.duckdb`); `legacy.contract`: 0.2, data 2014-01-06..2026-11-30, 818 variables, 10
+tables, 3,966,902 rows (0.1 less the 15 runs of the 3 races Q6 drops), lead 60, DBLab 2.2 builds 51,52, screens
+VarLab f471289.
+- Build: 155 months in about 16 h over two runs (night 2014-01..2020-06, stopped at 05:23; day 2020-07..2026-11,
+  06:11-14:08); one stop after 2014-12 fixed (the state writer and mixed object keys, commit 1e7d8a1).
+- Checks: layout (no duplicate keys, every row in canon, catalog 818 with rows); as-at harness 2019-06-15 and
+  2025-04-15, 0 mismatches, control caught; Q4: 14 of ModelLab's 15 rows NaN, out-of-range normalised-position
+  means 97 -> 7 (all +-0.50000006 rounding); coverage per year within 0.0003 of 0.1 to 2024, 2025 -0.0011, 2026
+  -0.0016 (sprint keys whose sectionals were 0, Q8); 2018: 421 variables unchanged, 6.3% of values differ, small
+  (time-based ratings correlate 0.9998+ with 0.1); 88 tests pass.
+
 **2026-12-23: store 0.2 being built** (the human approved the plan): VarLab's data-quality screens and the Q4 fix,
 in one rebuild. Built into `outputs/varlablegacy_02.duckdb`; store 0.1 (`outputs/varlablegacy.duckdb`) stays
 untouched until 0.2 is checked, then the files are swapped (0.1 kept as `outputs/varlablegacy_store01.duckdb`).

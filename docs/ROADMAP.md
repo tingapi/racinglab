@@ -11,7 +11,7 @@ Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human a
 | V3 | VarLabLegacy | map legacy MySQL fields to DBLab (read-only MySQL probe), coverage; convert the code to DBLab names, as-at feeding | done 2026-12-14 (gates V3a, V3b approved) |
 | P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
 | V4 | VarLabLegacy | full build into `varlablegacy.duckdb` (VarLab's store layout), as-at harness per family | done 2026-12-15 (gate approved): 818 variables, 2014-01..2026-11 |
-| V5 | VarLabLegacy, then ModelLab | hand-over: contracts index; ModelLab adds the store to its inputs | VarLabLegacy's part done 2026-12-15 (store 0.1, `VarLabLegacy/docs/STORE.md`); ModelLab's part next |
+| V5 | VarLabLegacy, then ModelLab | hand-over: contracts index; ModelLab adds the store to its inputs | VarLabLegacy's part done 2026-12-15 (store 0.1); store 0.2 2026-12-24 (VarLab's data screens, Q4), `VarLabLegacy/docs/STORE.md`; ModelLab's part next |
 | P4 | DBLab, then ModelLab | Betfair history + market contract, then backtest v1 | exchange prices from tracker LiveData loaded in DBLab (contract 2.0); market contract next |
 | P5 | ModelLab | 2nd/3rd finishing models, place and forecast/tricast evaluation | not started |
 | P6 | DBLab + VarLab | first real second source (US GH or OZ trots), a new adapter only | not started |
