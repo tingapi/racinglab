@@ -43,12 +43,14 @@ One dated line per decision, newest last. Component decisions live in each compo
   complex variables and (2) the final model. Supersedes ModelLab's 2026-12-19 line that complex features stay out
   until revisited. VarLab builds no new complex variables; its complex research in `VarLab/tools` moves to ModelLab
   (ROADMAP phase C). Dependencies unchanged: DBLab -> VarLab / VarLabLegacy -> ModelLab.
-- 2026-12-24: Standard and complex (the human approved recording this line): a **complex** variable is a learned
-  predictor of the race outcome, a model fitted on earlier years whose output is a win / place index or probability
-  (PLW, SEG, REC, place2, the GRU network, any stacking). A **standard** variable measures the dog or its connections
-  and is recomputed as-at from past runs, including ratings and filters whose few settings are tuned on the warm-up
-  years (speed_par, the Bayesian speed rating, event rates, Massey / Glicko, the collateral rating). Unclear cases
-  go to the human.
+- 2026-12-24: Standard and complex, anchored on step 6 of VarLab's benchmark ladder (`VarLab/docs/BENCHMARK.md`:
+  Betfair + core + comments + E9-E13, the core set) (the human). **Standard (VarLab):** what step 6 contains, plus
+  any new per-runner measure of the dog or its connections recomputed day by day from past runs, including ratings
+  and filters with a few settings tuned on the warm-up years (e.g. the E20 ports, the collateral rating, the pairwise
+  Massey ratings). **Complex (ModelLab):** what the ladder adds after step 6 (PLW, SEG, REC, the GRU network, the
+  LightGBM stacking), plus any new model that takes the standard features or the raw run history and predicts the
+  race outcome, fitted on a block of earlier years and then frozen. Test: if a feature can only be built after such a
+  model is fitted, it is complex. Unclear cases go to the human.
 - 2026-12-24: Porting stop rule (the human): legacy porting closes when, on VarLab's store 0.8, the 818 legacy
   variables add under +0.0003 per race walk-forward over VarLab's set, or that gain's interval includes zero;
   otherwise one more targeted round. VarLabLegacy is then frozen.
