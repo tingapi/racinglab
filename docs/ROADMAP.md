@@ -19,7 +19,7 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 ## Where each component is (2026-12-24)
 
 - **DBLab:** stable. The daily lite update runs at 06:00 (build 52, contract 2.2: results 2014 on, exchange prices
-  from 2017 on). Ongoing: dog-name review. No `docs/STATUS.md` yet (requested, `DBLab/docs/requests/ROOT_status.md`).
+  from 2017 on). Ongoing: dog-name review. No `docs/STATUS.md` yet (requested, `docs/requests/DBLAB_status.md`).
 - **VarLab:** store 0.6 (1,831 standard features in 49 tables, DBLab build 52; `VarLab/docs/STORE.md`). Data-quality
   screens since store 0.4. **Not yet in line with the field rule** (root `CLAUDE.md`; to-do in `VarLab/docs/STATUS.md`): store 0.8.
   Complex research (PLW, SEG, REC, place2, the GRU network; the optimal-model report, LightGBM 0.1703 on the
