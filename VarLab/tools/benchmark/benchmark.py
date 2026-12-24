@@ -10,7 +10,7 @@ DBLab build, the reconciliation with the scores the ladder was drawn from). Ligh
 the same files (folds.parquet per fold and column: gain importance), plus fold_<scheme>_<step>_<year>.txt (the model,
 save_model) and the validation race ids in validation.parquet.
   python tools/benchmark/benchmark.py [--model clogit|lgbm] [--steps 0 2 3] [--schemes panel walkforward]
-         [--years 2018] [--threads 4] [--deterministic] [--out DIR] [--columns-only]
+         [--years 2018] [--threads 4] [--deterministic] [--out DIR] [--db STORE] [--columns-only]
 """
 import argparse
 import csv
@@ -255,10 +255,11 @@ def main():
     ap.add_argument("--threads", type=int, default=4, help="LightGBM num_threads (the ladder ran with 4)")
     ap.add_argument("--deterministic", action="store_true", help="LightGBM deterministic + force_row_wise")
     ap.add_argument("--out", help="output folder (default outputs/benchmark, or its lgbm/ for LightGBM)")
+    ap.add_argument("--db", default=str(ROOT / "outputs" / "varlab.duckdb"), help="the store (default: the live one)")
     a = ap.parse_args()
     out_dir = Path(a.out) if a.out else (OUT / "lgbm" if a.model == "lgbm" else OUT)
     t0 = time.time()
-    con = duckdb.connect(str(ROOT / "outputs" / "varlab.duckdb"), read_only=True)
+    con = duckdb.connect(a.db, read_only=True)
     contract = dict(zip([d[0] for d in con.execute("SELECT * FROM feat.contract").description],
                         con.execute("SELECT * FROM feat.contract").fetchone()))
     S = column_sets(con)

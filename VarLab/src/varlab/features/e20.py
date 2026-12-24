@@ -22,10 +22,10 @@ on request, whatever VarLab's own check shows (the human, 2026-12-23: docs/DECIS
   beh_rnr    own capped time) (capped times, so a non-finisher is at the cap, not 30 lengths), then ln(1 + metres)
              minus the race mean. Trainer and trainer x track over 7, 14, 30, 120 days; runner, runner x track,
              runner x track x distance over 30, 120, 365 days and 4 runs.
-  vsm_scope  market surprise at finer scopes: per past race, won - the Betfair win mid probability at 60 s before the
-             off (normalised over the race), only where the race's market is valid (every runner priced; back book
-             in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1): a per-runner tolerance). Decayed means shrunk to 0 with
-             a pseudo-count of VSM_K = 10 runs (legacy's count + 10; not tuned: Betfair prices start in 2017, so
+  vsm_scope  market surprise at finer scopes: per past race, won - the Betfair win mid probability at the off
+             (normalised over the race; looking back: docs/VARIABLE_NOTES.md, price roles), only where the race's
+             market is valid (every runner priced; back book in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1): a
+             per-runner tolerance). Decayed means shrunk to 0 with a pseudo-count of VSM_K = 10 runs (legacy's count + 10; not tuned: Betfair prices start in 2017, so
              there are no warm-up years to tune on outside the benchmark years), for trainer x track,
              trainer x track x distance, trainer x trap, runner x track x distance, and, with the same check, the
              runner and the trainer (beside vsm's unchecked ones); 365 days and no decay; counts.
@@ -35,16 +35,18 @@ centring) use only their own race. Nothing reads today's race except its declare
 """
 import numpy as np
 
-from .. import market
 from ..engine import kernels as K
 from . import e1, e6
 
 DAY0 = e1.DAY0
 RNR, TRK, DST, TRP, GRD, TRN = "runner_id", "venue_id", "distance_m", "start_pos", "grade_raw", "trainer_id"
 RACE = "race_kind = 'race'"
-AGE_TBL, VSM_TBL = "age_rnr", "vsm_scope"
+AGE_TBL, VSM_TBL, VSM60_TBL = "age_rnr", "vsm_scope", "vsm_scope_m060"
 LEAD = 60
-POINT = market.point_at(LEAD)
+PAST_POINT = e6.PAST_POINT        # 'off': a past result against the market's last word
+# table -> (prefix, reference point): the off (looking back) and the past race's 60 s price (a pre-off view; the
+# human 2026-12-24: both published, ModelLab chooses)
+VSM_REFS = {VSM_TBL: ("vsmv", PAST_POINT), VSM60_TBL: ("vsmv60", e6.POINT)}
 BOOK_TOL = 0.02                     # per runner
 
 
@@ -175,7 +177,8 @@ WITH w AS (SELECT race_id, dog_id AS runner_id, back0, lay0, {q} AS q FROM {pric
            WHERE exchange = 'BF' AND market = 'WIN' AND point = '{pt}'),
 tp AS (SELECT race_id, count(*) AS n FROM {runs} WHERE race_kind = 'race' GROUP BY 1),
 bk AS (SELECT w.race_id, any_value(tp.n) AS n, count(*) AS n_rows,
-              count(*) FILTER (WHERE back0 > 1 AND lay0 > 1) AS n_pr, sum(1 / back0) AS bb, sum(1 / lay0) AS lb
+              count(*) FILTER (WHERE back0 > 1 AND lay0 > 1) AS n_pr, round(sum(1 / back0), 9) AS bb,
+              round(sum(1 / lay0), 9) AS lb
        FROM w JOIN tp USING (race_id) GROUP BY 1),
 ok AS (SELECT race_id FROM bk WHERE n_pr = n AND n_rows = n AND n >= 2
        AND bb >= 1 AND bb <= 1 + {tol} * n AND lb >= 1 - {tol} * n AND lb < 1),
@@ -195,23 +198,26 @@ def _hkey(cols):
     return e1._key_sql([("e." if c == TRN else "r.") + c for c in cols])
 
 
-def vsm_names():
+def vsm_names(tbl=VSM_TBL):
+    x, pt = VSM_REFS[tbl]
+    at = "the off" if pt == "off" else pt
     out = {}
     for k in VSM_KEYS:
         for dc in VSM_DECAYS:
-            out[f"vsmv__{k}__res_win__{dc}"] = (f"past races at key {k} against a valid market (60 s, 2% per runner "
-                                                f"book check): won - p, decayed mean ({dc}) shrunk to 0, k = {VSM_K[k]:g}")
-        out[f"vsmv__{k}__n__all"] = f"past races at key {k} with a valid market at 60 s (count)"
+            out[f"{x}__{k}__res_win__{dc}"] = (f"past races at key {k} against a valid market ({at}, 2% per runner "
+                                               f"book check): won - p, decayed mean ({dc}) shrunk to 0, k = {VSM_K[k]:g}")
+        out[f"{x}__{k}__n__all"] = f"past races at key {k} with a valid market at {at} (count)"
     return out
 
 
-def vsm_history(con, events, runs, tmax, views):
+def vsm_history(con, events, runs, tmax, views, point=PAST_POINT):
     hk = ", ".join(f"{_hkey(c)} AS k_{k}" for k, c in VSM_KEYS.items())
-    return con.execute(VSM_SQL.format(q=e6._q(), price=views["price"], pt=POINT, runs=runs, events=events,
+    return con.execute(VSM_SQL.format(q=e6._q(), price=views["price"], pt=point, runs=runs, events=events,
                                       day0=DAY0, tmax=tmax, tol=BOOK_TOL, hkeys=hk)).fetchnumpy()
 
 
-def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None):
+def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None, tbl=VSM_TBL):
+    x, point = VSM_REFS[tbl]
     v = e6._views(con, views)
     tk = ", ".join(f"{e1._key_sql(c)} AS k_{k}" for k, c in VSM_KEYS.items())
     t = con.execute(f"""SELECT source, race_id, runner_id, (race_date - {DAY0})::INTEGER AS day, {tk}
@@ -219,7 +225,7 @@ def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None):
                     ).fetchnumpy()
     if len(t["race_id"]) == 0:
         return t, {}
-    h = vsm_history(con, events, runs, int(np.max(t["day"])), v)
+    h = vsm_history(con, events, runs, int(np.max(t["day"])), v, point)
     hday, hseq = np.asarray(h["day"], np.int64), np.asarray(h["event_seq"], np.int64)
     hv = e6._f(h, "res_win")[:, None] if len(hday) else np.zeros((0, 1))
     tday = np.asarray(t["day"], np.int64)
@@ -235,15 +241,15 @@ def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None):
         K.decayed(*ev, hv, hl_d, hl_r, np.zeros((nt, len(dec), 1), np.float32), float(shrink[k]), om, ow, osd)
         miss = tkey == -1
         for j, dc in enumerate(VSM_DECAYS):
-            feats[f"vsmv__{k}__res_win__{dc}"] = np.where(miss, np.nan, om[:, j, 0].astype(np.float64))
-        feats[f"vsmv__{k}__n__all"] = np.where(miss, np.nan, ow[:, VSM_DECAYS.index("all"), 0].astype(np.float64))
+            feats[f"{x}__{k}__res_win__{dc}"] = np.where(miss, np.nan, om[:, j, 0].astype(np.float64))
+        feats[f"{x}__{k}__n__all"] = np.where(miss, np.nan, ow[:, VSM_DECAYS.index("all"), 0].astype(np.float64))
     return t, feats
 
 
 # ---------------------------------------------------------------- entry points
 
 def tables():
-    return [AGE_TBL] + [g.tbl for g in GROUPS] + [VSM_TBL]
+    return [AGE_TBL] + [g.tbl for g in GROUPS] + [VSM_TBL, VSM60_TBL]
 
 
 def _empty(on_chunk, skipped=()):
@@ -259,7 +265,7 @@ def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=No
     if tbl == AGE_TBL:
         d, feats = compute_age(con, events, runs, race_ids)
     else:
-        d, feats = compute_vsm(con, events, runs, race_ids, views)
+        d, feats = compute_vsm(con, events, runs, race_ids, views, tbl=tbl)
     if len(d["race_id"]) == 0:
         return _empty(on_chunk)
     ids = {"source": d["source"], "race_id": d["race_id"], "runner_id": d["runner_id"]}
@@ -284,13 +290,13 @@ def catalog(tbl, caps):
         return []
     return [dict(name=n, family="vs_market", key=n.split("__")[1], agg="market",
                  capabilities=("conn.trainer", "exchange", "start"), decay=n.split("__")[-1], description=d)
-            for n, d in vsm_names().items()]
+            for n, d in vsm_names(tbl).items()]
 
 
 def harness_fn(tbl, caps):
     def fn(con, inp, race_ids):
         views = None
-        if tbl == VSM_TBL:
+        if tbl in VSM_REFS:
             if inp.price is None:
                 return []
             views = {"price": inp.price, "market": inp.market, "exacta": inp.exacta}

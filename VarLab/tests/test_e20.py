@@ -43,7 +43,7 @@ def test_race_rank_ties_and_missing():
     assert r[[1, 4]].tolist() == [1, 2] and r[0] == r[2] == 3.5 and np.isnan(r[3]) and n[0] == 4
 
 
-def _market_case(con, backs, lays, n_ran):
+def _market_case(con, backs, lays, n_ran, tbl=None):
     """One past race (day 0, 3 or more runners) and one target race on day 1 for runner 1."""
     d0, d1 = dt.date(2018, 1, 1), dt.date(2018, 1, 2)
     con.execute("CREATE OR REPLACE TABLE ev (source VARCHAR, race_id BIGINT, runner_id BIGINT, race_date DATE, "
@@ -57,9 +57,10 @@ def _market_case(con, backs, lays, n_ran):
         con.execute("INSERT INTO ev VALUES ('s', 1, ?, ?, 'race', 7, 1, 480, ?, 1)", [i + 1, d0, i + 1])
         con.execute("INSERT INTO rn VALUES (1, ?, ?, 'race', ?, 1, 1, 480, ?)", [i + 1, d0, i + 1, i + 1])
     for i, (b, la) in enumerate(zip(backs, lays)):
-        con.execute("INSERT INTO pr VALUES (1, ?, 'BF', 'WIN', 'm060', ?, ?)", [i + 1, b, la])
+        con.execute("INSERT INTO pr VALUES (1, ?, 'BF', 'WIN', 'off', ?, ?)", [i + 1, b, la])
+        con.execute("INSERT INTO pr VALUES (1, ?, 'BF', 'WIN', 'm060', 9.0, 9.5)", [i + 1])   # never the reference
     con.execute("INSERT INTO ev VALUES ('s', 2, 1, ?, 'race', 7, 1, 480, 1, 2)", [d1])
-    _, f = e20.compute_vsm(con, "ev", "rn", [2], views={"price": "pr"})
+    _, f = e20.compute_vsm(con, "ev", "rn", [2], views={"price": "pr"}, tbl=tbl or e20.VSM_TBL)
     return f
 
 
@@ -73,6 +74,9 @@ def test_book_check_per_runner():
     assert wide["vsmv__rnr__n__all"][0] == 0.0
     part = _market_case(con, [2.0, 3.0], [2.1, 3.2], 3)               # a runner unpriced: rejected
     assert part["vsmv__rnr__n__all"][0] == 0.0
+    # the 60 s set reads the past race's m060 prices (9.0 / 9.5 for all three: back book 0.33, rejected)
+    m60 = _market_case(con, [2.0, 3.0, 5.8], [2.1, 3.2, 6.2], 3, tbl=e20.VSM60_TBL)
+    assert m60["vsmv60__rnr__n__all"][0] == 0.0 and "vsmv__rnr__n__all" not in m60
 
 
 def test_names_are_new(gbgb):
@@ -87,7 +91,7 @@ def test_names_are_new(gbgb):
 @pytest.mark.parametrize("tbl", e20.tables())
 def test_as_at_on_synthetic_gbgb(gbgb, tbl):
     fn = e20.harness_fn(tbl, frozenset(canonical.supplied(gbgb)))
-    lead = 60 if tbl == e20.VSM_TBL else None
+    lead = 60 if tbl in e20.VSM_REFS else None
     assert asat.check(gbgb, fn, "canon.event", [2, 3, 4, 5], lead_s=lead, runs="meas.feat") == []
 
 
@@ -109,7 +113,7 @@ def test_as_at_on_live(tbl):
         rid = con.execute("""SELECT race_id FROM canon.event WHERE race_date = DATE '2018-06-14' AND race_kind = 'race'
                              ORDER BY event_seq DESC LIMIT 1""").fetchone()[0]
         fn = e20.harness_fn(tbl, frozenset(canonical.supplied(con)))
-        lead = 60 if tbl == e20.VSM_TBL else None
+        lead = 60 if tbl in e20.VSM_REFS else None
         rows = fn(con, asat.full_inputs(con, "canon.event", "meas.feat"), [rid])
         assert rows and any(any(v is not None for v in r[2:]) for r in rows)
         assert asat.check(con, fn, "canon.event", [rid], lead_s=lead, runs="meas.feat") == []

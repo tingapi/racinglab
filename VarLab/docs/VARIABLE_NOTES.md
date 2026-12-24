@@ -144,11 +144,18 @@ The conventions every VarLab variable follows. The register of individual variab
   log mid, spread ln(lay / back), rank, book (overround), ln matched, share of the money shown at the best prices,
   drift from m120 and m090 (positive = shortened), sd of ln p over m120 ... m060, place probability and place vs
   win, Betdaq mid and Betdaq vs Betfair, exacta-implied win and top two and exacta vs win. NULL where not priced.
-- **`vsm`** (past races against their market; rule 1): per past run with a Betfair win price at m060 of its race:
-  ln(p x priced runners), win residual (won - p), place residual (placed in the top k - place p), NFP - the NFP of
-  its market rank, steam ln p(m060) - ln p(m120), late money ln p(off) - ln p(m060) (past races may use any point).
-  Decayed means shrunk to 0 with k = 3: runner (365 days, all, 4 runs), trainer (120, 365 days); the runner's
-  priced-run count and its last priced run's ln(p x n) and steam.
+- **`vsm`** (past races against their market; rule 1; price roles below): per past run with a Betfair win price at
+  the **off** of its race: ln(p x priced runners), win residual (won - p), place residual (placed in the top k -
+  place p at the off), NFP - the NFP of its market rank, all at the off; and the moves: steam ln p(m060) -
+  ln p(m120), late money ln p(off) - ln p(m060), the whole move ln p(off) - ln p(m120). Decayed means shrunk to 0
+  with k = 3: runner (365 days, all, 4 runs), trainer (120, 365 days); the runner's priced-run count and its last
+  priced run's ln(p x n) and steam. (Store 0.4 and earlier compared a past result with its m060 price.)
+- **`vsm_m060`** (store 0.5; the human, 2026-12-24: both published, the consumer chooses): the measures that depend on
+  the reference price, against the past race's **60 s** price instead (a pre-off view of the past race, as stores 0.3-0.4
+  computed `vsm`): `vsm60__rnr__{lnpn, res_win, res_place, nfp_vs_mkt}__{hl365d, all, hl4r}`,
+  `vsm60__trn__{res_win, nfp_vs_mkt}__{hl120d, hl365d}`, the count and the last ln(p x n). No moves (they are in
+  `vsm`). Likewise `vsm_scope_m060` (`vsmv60__*`) beside `vsm_scope`. On store 0.5's benchmark the four `vsm`
+  columns it uses score about 0.0001 better at 60 s than at the off (`docs/BENCHMARK.md`).
 
 ## As-at rules (2026-12-11)
 A variable for a run in race R on day D, built for a **decision lead** L (seconds before R's advertised off), may use:
@@ -186,6 +193,17 @@ SP is set at the off, so it can be a model target or baseline but never an input
     2026: 0 such rows in all three views.
 - **Past races:** every point, `off` included, and `race_bf`, for `race_date < D`. For strict `off` prices use
   `race_bf.bf_off_basis = 'suspended'` (B8).
+- **Price roles (the human, 2026-12-24).** Every price feature states which of three roles its price plays:
+  1. **Tradable** (the race being predicted): the price at the decision lead, 60 s now (`mkt_m060`, the benchmark's
+     Betfair baseline). A proxy for what is on offer when the bet is decided; never later.
+  2. **Looking back** (a past race against its market: residuals, how fancied, market rank): the **off** price,
+     `point = 'off'`, the market's last word before the race. Never the decision-lead price: it is not what the
+     market finally thought, and a residual against it partly measures the last minute's money, not the dog. All
+     off bases are used: where the log stopped before a suspension (`log_end`) the off price may be a little early,
+     but it still beats m060 (winner log p, fully priced races, 2017-19: +0.0077 nats per race where suspended,
+     +0.0096 at log_end).
+  3. **Movement** (how a past race's price moved before the off): named points, e.g. m120 -> m060, m060 -> off.
+  - Exchange prices only: the bookmaker SP is not mixed in (the human, 2026-12-24).
 - **Functions:** `market.as_at(con, day, lead_s, race_ids)` gives what a variable may see (past + current up to L);
   `current_race`, `past` and `full` (harness only) are the parts.
 - **`canon.market_<point>`** (`varlab.cli build-market --lead 60`): one row per runner (races only) with the current
@@ -272,8 +290,8 @@ check shows (the human, 2026-12-23). Each idea comes from VarLabLegacy's columns
   and trainer x track over 7, 14, 30, 120 days; runner, runner x track, runner x track x distance over 30, 120, 365
   days and 4 runs.
 - **Market surprise at finer scopes (`vsm_scope`, `vsmv__`):** per past race, won - the Betfair win mid probability
-  at 60 s (normalised over the race), only where the market is valid: every runner that took part priced, back book
-  in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1) (passes 89% of priced races in 2017, 96-99% later). Means shrunk
+  at the off (looking back; normalised over the race; 60 s in store 0.3 and 0.4), only where the market is valid: every runner that took part priced, back book
+  in [1, 1 + 0.02 n], lay book in [1 - 0.02 n, 1) (at the off it passes 93% of priced races in 2017, 99.5% in 2018-19; at 60 s 90% and 98%). Means shrunk
   to 0 with k = 10 (legacy's; not tuned: Betfair prices start in 2017, so no warm-up years) for trn_trk,
   trn_trk_dst, trn_trp, rnr_trk_dst and, with the same check, rnr and trn (beside vsm's unchecked ones); 365 days
   and no decay; the count of valid races per key. History starts cold in 2017, like vsm.

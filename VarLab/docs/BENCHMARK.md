@@ -7,8 +7,10 @@ written for ModelLab's replication (requests `ModelLab/docs/requests/VARLAB_benc
 
 - **Code:** `tools/benchmark/benchmark.py`. It reads the published store only (`feat.*`, `canon.*`: `docs/STORE.md`).
 - **Reference files:** `outputs/benchmark/` (section 8).
-- **Built from:** store 0.4 (`feat.contract`, the data-quality screens), DBLab contract 2.3, build 48, on 2026-12-23. (Store
-  0.1, build 33, gave the first version of these files; 0.2 the second; section 8 says what changed.)
+- **Built from:** store 0.5 (`feat.contract`; the price roles), DBLab contract 2.2, build 52, on 2026-12-24, before the
+  two 60 s tables `vsm_m060` and `vsm_scope_m060` were added (no benchmark column reads them, and no other value
+  changed; the manifest says 1,747 variables). (Store 0.1, build 33, gave the first version of these files; 0.2 the
+  second, 0.4 the third; section 8 says what changed.)
 
 ## 1. Races and rows
 
@@ -149,11 +151,19 @@ that fold's training rows only.
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
 | 0 | 0.140355 | 0.144718 | 0.152275 | **0.146459** | 0.144727 | 0.152275 | **0.148527** |
-| 2 | 0.150755 | 0.154803 | 0.158726 | **0.155256** | 0.151123 | 0.158726 | **0.154951** |
-| 3 | 0.152528 | 0.156977 | 0.159312 | **0.156731** | 0.153235 | 0.159312 | **0.156295** |
-| 4 | 0.154026 | 0.158817 | 0.160180 | **0.158119** | 0.154391 | 0.160180 | **0.157306** |
-| 5 | 0.156226 | 0.160018 | 0.160992 | **0.159426** | 0.155061 | 0.160992 | **0.158047** |
-| 6 | 0.157163 | 0.161381 | 0.161093 | **0.160207** | 0.156495 | 0.161093 | **0.158810** |
+| 2 | 0.150682 | 0.154688 | 0.158609 | **0.155151** | 0.151043 | 0.158609 | **0.154853** |
+| 3 | 0.152463 | 0.156881 | 0.159201 | **0.156637** | 0.153176 | 0.159201 | **0.156209** |
+| 4 | 0.153961 | 0.158715 | 0.160068 | **0.158023** | 0.154337 | 0.160068 | **0.157223** |
+| 5 | 0.156158 | 0.159913 | 0.160877 | **0.159327** | 0.155034 | 0.160877 | **0.157976** |
+| 6 | 0.157079 | 0.161286 | 0.160967 | **0.160103** | 0.156462 | 0.160967 | **0.158730** |
+
+**Store 0.5 against store 0.4 (2026-12-24).** The same 111,656 races and columns. Four of the columns are `vsm`
+features (ln(p x n) decayed and last, the priced-run count, NFP vs market rank), which store 0.5 measures against a past
+race's off price instead of its 60 s price (`docs/VARIABLE_NOTES.md`, price roles); they and their within-race
+transforms change, nothing else does. Every step from 2 scores about 0.0001 lower (panel step 6 0.160103 against
+0.160207; lower in every year of both schemes). Those columns were chosen on the 60 s definitions, so this is no test
+of the off price as such; store 0.5 also publishes the 60 s versions (`vsm_m060`, `vsm_scope_m060`). Store-0.4
+reference files: `outputs/benchmark_store04/`.
 
 **Store 0.4 against store 0.3 (2026-12-23).** The data-quality rebuild (`docs/DATA_QUALITY.md`) left 608 races out
 of the set: their 60 s market is a crossed book. They are races the market called badly (step-0 gain 0.085 on store
@@ -294,11 +304,15 @@ identical to the saved ladder score.
 | Step | Panel 2017 | 2018 | 2019 | **Panel, all** | Walk-forward 2018 | 2019 | **Walk-forward, all** |
 |---|---|---|---|---|---|---|---|
 | 0 | 0.140356 | 0.144743 | 0.152281 | **0.146471** | 0.143998 | 0.152281 | **0.148169** |
-| 2 | 0.148586 | 0.153786 | 0.157741 | **0.153960** | 0.150861 | 0.157741 | **0.154326** |
-| 3 | 0.150358 | 0.155411 | 0.159401 | **0.155636** | 0.153660 | 0.159401 | **0.156551** |
-| 4 | 0.152823 | 0.156729 | 0.160535 | **0.157174** | 0.154999 | 0.160535 | **0.157786** |
-| 5 | 0.154356 | 0.158000 | 0.160413 | **0.157987** | 0.155842 | 0.160413 | **0.158143** |
-| 6 | 0.157778 | 0.160743 | 0.162219 | **0.160549** | 0.158062 | 0.162219 | **0.160155** |
+| 2 | 0.148490 | 0.153453 | 0.157661 | **0.153783** | 0.150892 | 0.157661 | **0.154300** |
+| 3 | 0.150067 | 0.155259 | 0.158671 | **0.155231** | 0.153974 | 0.158671 | **0.156339** |
+| 4 | 0.152881 | 0.156694 | 0.160029 | **0.156985** | 0.155710 | 0.160029 | **0.157885** |
+| 5 | 0.154362 | 0.157758 | 0.161196 | **0.158194** | 0.155256 | 0.161196 | **0.158247** |
+| 6 | 0.157497 | 0.160154 | 0.162322 | **0.160298** | 0.158140 | 0.162322 | **0.160246** |
+
+**Store 0.5 against store 0.4:** the same races; panel step 6 0.160298 against 0.160549 (-0.0003; 2017 and 2018
+lower, 2019 higher), walk-forward 0.160246 against 0.160155 (+0.0001, both years higher). Files of store 0.4:
+`outputs/benchmark_store04/lgbm/`.
 
 **Store 0.4 against store 0.3:** on the common races LightGBM's scores moved by -0.0007 to +0.0001 a step (the
 validation races are drawn from a race list that lost 608 races, so early stopping chose different trees), the same

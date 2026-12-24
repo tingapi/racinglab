@@ -53,14 +53,25 @@ def test_current_race_by_hand(gbgb):
 
 
 def test_past_market_by_hand(gbgb):
-    # race 2 (day D): dog 3 is the only runner priced at m060 (p = 1) and finished third: res_win = -1
+    # race 2 (day D): dogs 1 (2nd) and 3 (3rd) are priced at the off, dog 3 alone at m060 (p = 1). A past result is
+    # compared with the off price (looking back), not the m060 price; the m060 price only gives the moves.
     ids, f, _ = e6.compute(gbgb, e6.VSM_TBL, "canon.event", "meas.run", [5], _caps(gbgb))
     r = _by_runner(ids, f, 5)
     k = e6.SHRINK_K
-    assert r[3]["vsm__rnr__res_win__all"] == pytest.approx(-1 / (1 + k))
-    assert r[3]["vsm__rnr__lnpn__last"] == pytest.approx(0.0)
-    assert r[3]["vsm__rnr__n__all"] == pytest.approx(1.0)
-    assert r[1]["vsm__rnr__n__all"] == 0 and np.isnan(r[1]["vsm__rnr__lnpn__last"])   # dog 1: no m060 price on day D
+    q1, q3 = 2 / (2.5 + 2.6), 2 / (6.0 + 6.1)                # off mids (lay = back + 0.1)
+    p1, p3 = q1 / (q1 + q3), q3 / (q1 + q3)
+    assert r[3]["vsm__rnr__res_win__all"] == pytest.approx(-p3 / (1 + k))
+    assert r[1]["vsm__rnr__res_win__all"] == pytest.approx(-p1 / (1 + k))
+    assert r[3]["vsm__rnr__lnpn__last"] == pytest.approx(np.log(2 * p3))
+    assert r[3]["vsm__rnr__late__all"] == pytest.approx(np.log(p3) / (1 + k))   # ln p off - ln p m060 (= 1)
+    assert r[3]["vsm__rnr__n__all"] == pytest.approx(1.0) and r[1]["vsm__rnr__n__all"] == pytest.approx(1.0)
+    # the 60 s set: dog 3 is the only runner priced at m060 of race 2 (p = 1) and finished third: res_win = -1
+    ids60, f60, _ = e6.compute(gbgb, e6.VSM60_TBL, "canon.event", "meas.run", [5], _caps(gbgb))
+    r60 = _by_runner(ids60, f60, 5)
+    assert r60[3]["vsm60__rnr__res_win__all"] == pytest.approx(-1 / (1 + k))
+    assert r60[3]["vsm60__rnr__lnpn__last"] == pytest.approx(0.0)
+    assert r60[1]["vsm60__rnr__n__all"] == 0                 # dog 1: no m060 price in race 2
+    assert not any("steam" in n or "late" in n or "move" in n for n in f60)   # the moves live in vsm only
     ids, f, _ = e6.compute(gbgb, e6.VSM_TBL, "canon.event", "meas.run", [2], _caps(gbgb))
     assert all(v == 0 for v in f["vsm__rnr__n__all"])         # its own day is never history
 
@@ -76,8 +87,8 @@ def test_trots_has_no_market(trots):
 def test_build_writes_tables(gbgb):
     done = build.build(gbgb, tables=e6.tables(), runs="meas.run", log=lambda *a: None)
     assert done == e6.tables()
-    n = gbgb.execute("SELECT count(*) FROM feat.catalog WHERE tbl IN ('mkt_m060', 'vsm')").fetchone()[0]
-    assert n == len(e6.CUR_FEATURES) + len(e6.vsm_names())
+    n = gbgb.execute("SELECT count(*) FROM feat.catalog WHERE tbl IN ('mkt_m060', 'vsm', 'vsm_m060')").fetchone()[0]
+    assert n == len(e6.CUR_FEATURES) + len(e6.vsm_names()) + len(e6.vsm_names(e6.VSM60_TBL))
 
 
 @pytest.mark.parametrize("tbl", e6.tables())

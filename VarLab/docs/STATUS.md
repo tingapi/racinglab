@@ -1,5 +1,13 @@
 # Status
 
+## 2026-12-24: store 0.5 live (price roles; the same data as VarLabLegacy 0.2)
+
+- Full rebuild from DBLab build 52 (contract 2.2, data to 2026-12-23) with the screens VarLabLegacy forked (f471289): 1,783 features in 46 tables. Store 0.4 kept as outputs/varlab_store04.duckdb, its benchmark files as outputs/benchmark_store04/.
+- Price roles (docs/VARIABLE_NOTES.md): vsm and vsm_scope compare past results with the off price; new vsm__*__move__* (m120 -> off); vsm_m060 and vsm_scope_m060 keep the 60 s versions (they reproduce 0.4's values). The race being predicted still uses only m120 ... m060.
+- Book sums rounded to 9 decimals in qa.market (M1) and vsm_scope's 2% check. tools/benchmark/benchmark.py takes --db.
+- Checks: full suite on 0.5 before the 60 s tables 260 passed + the contract test rerun (a file lock); after them E1, E6, E20 and contract tests 88 passed (live as-at included). Against 0.4 only vsm, vsm_scope and their trf transforms move. Benchmark: clogit panel step 6 0.160103 (0.4: 0.160207), LightGBM panel 0.160298 (0.160549), walk-forward 0.160246 (0.160155).
+- Next: tell ModelLab (store 0.5, the vsm meaning change, the 60 s sets); VarLabLegacy can compare against this store.
+
 ## 2026-12-23: field rule changed, code and store not yet in line (to do)
 
 - Rule (the human, every RacingLab project): a race's field is the dogs that took part (ran / dnf / disqualified),

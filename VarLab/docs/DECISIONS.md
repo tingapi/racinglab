@@ -126,3 +126,7 @@ One dated line per decision, newest last.
   rule, root `CLAUDE.md` and `docs/DECISIONS.md`). A declaration means nothing: 6 declared, 5 ran = a 5-runner race.
   Supersedes 'today's field = all declared runners' (2026-12-12, 2026-12-13) and the store's non-runner rows. Not yet
   in the code or the store: the change list is in `docs/STATUS.md`.
+
+- 2026-12-24: Price roles (the human): a price feature is tradable (the race being predicted, at the decision lead, 60 s), looking back (a past result against its market: the off) or movement (named points of a past race). Exchange prices only; no bookmaker SP (the human). vsm and vsm_scope measure past results against the off (winner log p at the off beats m060 by 0.004-0.010 nats per race, fully priced races); a whole move m120 -> off is added (5 features).
+- 2026-12-24: Both reference prices published (the human): the off-based sets scored about 0.0001 lower on the benchmark's fixed columns (chosen on the 60 s definitions), so vsm_m060 (vsm60__*, 18) and vsm_scope_m060 (vsmv60__*, 18) keep the 60 s versions beside them; ModelLab chooses.
+- 2026-12-24: Store 0.5: full rebuild from DBLab build 52 (contract 2.2), the same data and screens as VarLabLegacy's store 0.2 (commit f471289's quality.py); book sums rounded to 9 decimals (a book of exactly 1 flipped M1 with the summing order); 1,783 features in 46 tables; store 0.4 kept as outputs/varlab_store04.duckdb.

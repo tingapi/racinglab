@@ -174,7 +174,8 @@ CREATE OR REPLACE {{temp}} TABLE {{out}} AS
 WITH p AS (SELECT race_id, exchange, market, point, dog_id, back0, lay0 FROM {{price}}),
 s AS (SELECT race_id, exchange, market, point, count(*) AS n,
              count(*) FILTER (WHERE back0 >= {PRICE_LO} AND lay0 <= {PRICE_HI} AND back0 <= lay0) AS n_sane,
-             sum(1 / back0) AS back_book, sum(1 / lay0) AS lay_book
+             -- rounded: a book of exactly 1 must not flip with the order the prices are summed in
+             round(sum(1 / back0), 9) AS back_book, round(sum(1 / lay0), 9) AS lay_book
       FROM p GROUP BY 1, 2, 3, 4)
 SELECT *, CASE
     WHEN n_sane < n THEN 'M2'

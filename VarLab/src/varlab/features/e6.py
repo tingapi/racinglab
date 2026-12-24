@@ -6,9 +6,12 @@
             Betfair place (normalised to the number of places); Betdaq win (2018-2023); exacta-implied win and
             top-two probabilities.
   vsm       past races against their market (as-at rule 1: race days before today; the engine reads a key's
-            state before the day's history): per run at m060 of that race, how fancied (ln p x n), win and place
-            residuals (result - market probability), finishing NFP against the NFP of the market rank, steam
-            m120 -> m060 and late money m060 -> off. Decayed means per runner and per trainer; the last priced run.
+            state before the day's history). Price roles (docs/VARIABLE_NOTES.md): a past result is compared
+            with that race's **off** price (looking back: the market's last word), not the decision-lead price.
+            Per past run priced at the off: how fancied (ln p x n), win and place residuals (result - market
+            probability), finishing NFP against the NFP of the market rank; and the moves before the off: steam
+            m120 -> m060, late money m060 -> off, the whole move m120 -> off. Decayed means per runner and per
+            trainer; the last priced run.
 
 Probabilities: q = 2 / (back + lay) where both prices exist, else 1 / back or 1 / lay; normalised over the runners
 priced at that point (DATA_NOTES B7: a missing price is not a drifting dog). The place market is normalised to k
@@ -24,13 +27,28 @@ from . import e1
 
 DAY0 = e1.DAY0
 LEAD = 60
-POINT = market.point_at(LEAD)                                    # 'm060'
-CUR_TBL, VSM_TBL = f"mkt_{POINT}", "vsm"
+POINT = market.point_at(LEAD)                                    # 'm060': today's race (tradable)
+PAST_POINT = "off"                                               # past races against their market (looking back)
+CUR_TBL, VSM_TBL, VSM60_TBL = f"mkt_{POINT}", "vsm", f"vsm_{POINT}"
 PATH = market.allowed_points(LEAD)                               # m120 ... m060, oldest first
 SHRINK_K = 3.0
 RNR_DECAYS, TRN_DECAYS = ("hl365d", "all", "hl4r"), ("hl120d", "hl365d")
-RNR_MEAS = ("lnpn", "res_win", "res_place", "nfp_vs_mkt", "steam", "late")
-TRN_MEAS = ("res_win", "nfp_vs_mkt", "steam", "late")
+RNR_MEAS = ("lnpn", "res_win", "res_place", "nfp_vs_mkt", "steam", "late", "move")
+TRN_MEAS = ("res_win", "nfp_vs_mkt", "steam", "late", "move")
+REF_MEAS = ("lnpn", "res_win", "res_place", "nfp_vs_mkt")      # measured against the reference price
+
+
+class Ref:
+    """A past-race reference price: the table, its prefix, the point and the measures kept. vsm: the off (looking
+    back), with the moves; vsm_m060: the decision-lead price of the past race (a pre-off view, the human
+    2026-12-24: both are published, ModelLab chooses)."""
+    def __init__(self, tbl, prefix, point, rnr, trn, last):
+        self.tbl, self.prefix, self.point, self.rnr, self.trn, self.last = tbl, prefix, point, rnr, trn, last
+
+
+REFS = {VSM_TBL: Ref(VSM_TBL, "vsm", PAST_POINT, RNR_MEAS, TRN_MEAS, ("lnpn", "steam")),
+        VSM60_TBL: Ref(VSM60_TBL, "vsm60", POINT, tuple(m for m in RNR_MEAS if m in REF_MEAS),
+                       tuple(m for m in TRN_MEAS if m in REF_MEAS), ("lnpn",))}
 
 
 def _q(b="back0", l="lay0"):  # noqa: E741
@@ -187,15 +205,16 @@ def compute_current(con, events, race_ids=None, views=None):
 
 PAST_SQL = """
 WITH w AS (SELECT race_id, dog_id AS runner_id, point, {q} AS q FROM {price}
-           WHERE exchange = 'BF' AND market = 'WIN' AND point IN ('m120', '{pt}', 'off')),
+           WHERE exchange = 'BF' AND market = 'WIN' AND point IN ('m120', '{pt}', '{off}')),
 wn AS (SELECT race_id, runner_id, point, q / sum(q) OVER (PARTITION BY race_id, point) AS p,
               count(*) OVER (PARTITION BY race_id, point) AS n FROM w WHERE q IS NOT NULL),
-wp AS (SELECT race_id, runner_id, max(p) FILTER (WHERE point = '{pt}') AS p, max(n) FILTER (WHERE point = '{pt}') AS n,
-              max(p) FILTER (WHERE point = 'm120') AS p120, max(p) FILTER (WHERE point = 'off') AS poff
+-- p, n: the off (the reference for a past result); p60, p120: the moves before it
+wp AS (SELECT race_id, runner_id, max(p) FILTER (WHERE point = '{off}') AS p, max(n) FILTER (WHERE point = '{off}') AS n,
+              max(p) FILTER (WHERE point = '{pt}') AS p60, max(p) FILTER (WHERE point = 'm120') AS p120
        FROM wn GROUP BY 1, 2),
 wr AS (SELECT *, rank() OVER (PARTITION BY race_id ORDER BY p DESC) AS rk FROM wp WHERE p IS NOT NULL),
 pl AS (SELECT race_id, dog_id AS runner_id, {q} AS q FROM {price}
-       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{pt}'),
+       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{off}'),
 pk AS (SELECT race_id, runner_id, q / sum(q) OVER (PARTITION BY race_id) * round(sum(q) OVER (PARTITION BY race_id)) AS pp,
               round(sum(q) OVER (PARTITION BY race_id)) AS k FROM pl WHERE q IS NOT NULL)
 SELECT (r.race_date - {day0})::INTEGER AS day, r.event_seq, r.runner_id, e.trainer_id,
@@ -203,7 +222,7 @@ SELECT (r.race_date - {day0})::INTEGER AS day, r.event_seq, r.runner_id, e.train
        (coalesce(r.place, 99) = 1)::DOUBLE - wr.p AS res_win,
        CASE WHEN pk.k >= 1 THEN (coalesce(r.place, 99) <= pk.k)::DOUBLE - pk.pp END AS res_place,
        CASE WHEN wr.n >= 2 THEN r.nfp - (0.5 - (wr.rk - 1) / (wr.n - 1)) END AS nfp_vs_mkt,
-       ln(wr.p) - ln(wr.p120) AS steam, ln(wr.poff) - ln(wr.p) AS late
+       ln(wr.p60) - ln(wr.p120) AS steam, ln(wr.p) - ln(wr.p60) AS late, ln(wr.p) - ln(wr.p120) AS move
 FROM {runs} r
 JOIN wr ON wr.race_id = r.race_id AND wr.runner_id = r.runner_id
 JOIN {events} e ON e.race_id = r.race_id AND e.runner_id = r.runner_id
@@ -213,17 +232,28 @@ ORDER BY day, r.event_seq, r.runner_id
 """
 
 
-def vsm_names():
-    names = {}
-    for m in RNR_MEAS:
+MEAS_DESC = {"lnpn": "ln(p x priced runners) at the off", "res_win": "won - p at the off",
+             "res_place": "placed - place p at the off", "nfp_vs_mkt": "NFP - NFP of the market rank at the off",
+             "steam": "ln p m060 - ln p m120", "late": "ln p off - ln p m060", "move": "ln p off - ln p m120"}
+
+
+def _desc(m, ref):
+    d = MEAS_DESC[m]
+    return d.replace("at the off", f"at {ref.point}") if m in REF_MEAS else d
+
+
+def vsm_names(tbl=VSM_TBL):
+    ref, names = REFS[tbl], {}
+    x, at = ref.prefix, ("the off" if ref.point == "off" else ref.point)
+    for m in ref.rnr:
         for dc in RNR_DECAYS:
-            names[f"vsm__rnr__{m}__{dc}"] = f"runner's past races vs their market: {m}, decayed mean ({dc})"
-    for m in TRN_MEAS:
+            names[f"{x}__rnr__{m}__{dc}"] = f"runner's past races vs their market: {_desc(m, ref)}, decayed mean ({dc})"
+    for m in ref.trn:
         for dc in TRN_DECAYS:
-            names[f"vsm__trn__{m}__{dc}"] = f"trainer's past runners vs their market: {m}, decayed mean ({dc})"
-    names["vsm__rnr__n__all"] = "runner's number of past races with a market at the lead point"
-    names["vsm__rnr__lnpn__last"] = "last priced race: ln(p x priced runners)"
-    names["vsm__rnr__steam__last"] = "last priced race: ln p at the lead - ln p at m120"
+            names[f"{x}__trn__{m}__{dc}"] = f"trainer's past runners vs their market: {_desc(m, ref)}, decayed mean ({dc})"
+    names[f"{x}__rnr__n__all"] = f"runner's number of past races with a Betfair win price at {at}"
+    for m in ref.last:
+        names[f"{x}__rnr__{m}__last"] = f"last race priced at {at}: {_desc(m, ref)}"
     return names
 
 
@@ -241,7 +271,8 @@ def _key(v):
     return np.where(np.isnan(v), -1, v).astype(np.int64)
 
 
-def compute_vsm(con, events, runs, race_ids=None, views=None):
+def compute_vsm(con, events, runs, race_ids=None, views=None, tbl=VSM_TBL):
+    ref = REFS[tbl]
     v = _views(con, views)
     t = con.execute(f"""SELECT source, race_id, runner_id, trainer_id, (race_date - {DAY0})::INTEGER AS day
                         FROM {events} WHERE race_kind = 'race'{_ids_sql(race_ids)} ORDER BY race_id, runner_id"""
@@ -249,41 +280,42 @@ def compute_vsm(con, events, runs, race_ids=None, views=None):
     if len(t["race_id"]) == 0:
         return t, {}
     tmax = int(np.max(t["day"]))
-    h = con.execute(PAST_SQL.format(q=_q(), price=v["price"], pt=POINT, runs=runs, events=events, day0=DAY0,
+    h = con.execute(PAST_SQL.format(q=_q(), price=v["price"], pt=POINT, off=ref.point, runs=runs, events=events, day0=DAY0,
                                     tmax=tmax)).fetchnumpy()
     hday, hseq = np.asarray(h["day"], np.int64), np.asarray(h["event_seq"], np.int64)
     tday = np.asarray(t["day"], np.int64)
     feats = {}
-    hv = np.column_stack([_f(h, m) for m in RNR_MEAS]) if len(hday) else np.zeros((0, len(RNR_MEAS)))
+    x, rm, tm = ref.prefix, ref.rnr, ref.trn
+    hv = np.column_stack([_f(h, m) for m in rm]) if len(hday) else np.zeros((0, len(rm)))
     om, ow, ev = _decayed(np.asarray(h["runner_id"], np.int64), hday, hseq, hv,
                           np.asarray(t["runner_id"], np.int64), tday, RNR_DECAYS)
     for j, dc in enumerate(RNR_DECAYS):
-        for c, m in enumerate(RNR_MEAS):
-            feats[f"vsm__rnr__{m}__{dc}"] = om[:, j, c].astype(np.float64)
-    feats["vsm__rnr__n__all"] = ow[:, RNR_DECAYS.index("all"), RNR_MEAS.index("res_win")].astype(np.float64)
+        for c, m in enumerate(rm):
+            feats[f"{x}__rnr__{m}__{dc}"] = om[:, j, c].astype(np.float64)
+    feats[f"{x}__rnr__n__all"] = ow[:, RNR_DECAYS.index("all"), rm.index("res_win")].astype(np.float64)
     last = np.full((len(tday), 1), -1, np.int64)
     K.last_k(ev[0], ev[2], ev[3], 1, last)
-    for m in ("lnpn", "steam"):
-        x = hv[:, RNR_MEAS.index(m)]
-        feats[f"vsm__rnr__{m}__last"] = np.where(last[:, 0] >= 0, x[np.maximum(last[:, 0], 0)] if len(x) else np.nan,
+    for m in ref.last:
+        y = hv[:, rm.index(m)]
+        feats[f"{x}__rnr__{m}__last"] = np.where(last[:, 0] >= 0, y[np.maximum(last[:, 0], 0)] if len(y) else np.nan,
                                                  np.nan)
-    hv_t = np.column_stack([_f(h, m) for m in TRN_MEAS]) if len(hday) else np.zeros((0, len(TRN_MEAS)))
+    hv_t = np.column_stack([_f(h, m) for m in tm]) if len(hday) else np.zeros((0, len(tm)))
     om, _, _ = _decayed(_key(_f(h, "trainer_id")), hday, hseq, hv_t, _key(_f(t, "trainer_id")), tday, TRN_DECAYS)
     for j, dc in enumerate(TRN_DECAYS):
-        for c, m in enumerate(TRN_MEAS):
-            x = om[:, j, c].astype(np.float64)
-            feats[f"vsm__trn__{m}__{dc}"] = np.where(_key(_f(t, "trainer_id")) == -1, np.nan, x)
+        for c, m in enumerate(tm):
+            y = om[:, j, c].astype(np.float64)
+            feats[f"{x}__trn__{m}__{dc}"] = np.where(_key(_f(t, "trainer_id")) == -1, np.nan, y)
     return t, feats
 
 
 # ---------------------------------------------------------------- entry points
 
 def tables():
-    return [CUR_TBL, VSM_TBL]
+    return [CUR_TBL, VSM_TBL, VSM60_TBL]
 
 
 def _names(tbl):
-    return CUR_FEATURES if tbl == CUR_TBL else vsm_names()
+    return CUR_FEATURES if tbl == CUR_TBL else vsm_names(tbl)
 
 
 def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, views=None):
@@ -295,7 +327,7 @@ def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=No
         ids = {"source": d["source"], "race_id": d["race_id"],
                "runner_id": d["runner_id"]}
     else:
-        t, feats = compute_vsm(con, events, runs, race_ids, views)
+        t, feats = compute_vsm(con, events, runs, race_ids, views, tbl)
         ids = {"source": t["source"], "race_id": t["race_id"], "runner_id": t["runner_id"]}
     if len(ids["race_id"]) == 0:
         return ({}, {}, []) if not on_chunk else (None, None, [])
