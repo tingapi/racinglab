@@ -131,6 +131,8 @@ class Group:
     chunks: int = 4
     since_2014: bool = False     # long careers: 'all' never fully warms up (PILOT.md)
     counts: bool = True          # output n per key x decay (off where another group already has the same counts)
+    means: bool = True           # output the shrunk mean per key x measure x decay
+    sums: tuple = ()             # (key, measure, decay) -> the decayed sum (volume x level; E20 round 2)
 
 
 RNR, TRK, DST, TRP, GRD = "runner_id", "venue_id", "distance_m", "start_pos", "grade_raw"
@@ -263,8 +265,10 @@ def feature_names(group, keys, meas):
         for d in group.decays:
             if group.counts:
                 out.append((f"{k.name}__run__n__{d}", k, "run", "n", d))
-            out += [(f"{k.name}__{m}__mean__{d}", k, m, "mean", d) for m in meas if m != "run"]
+            if group.means:
+                out += [(f"{k.name}__{m}__mean__{d}", k, m, "mean", d) for m in meas if m != "run"]
     knames, mset = {k.name for k in keys}, set(meas)
+    out += [(f"{kn}__{m}__sum__{d}", None, m, "sum", d) for kn, m, d in group.sums if kn in knames and m in mset]
     out += [(f"{kn}__{m}__sd__{d}", None, m, "sd", d) for kn, m, d in group.sd if kn in knames and m in mset]
     out += [(f"{kn}__{m}__delta__{s}_{l}", None, m, "delta", f"{s}-{l}") for kn, m, s, l in group.deltas
             if kn in knames and m in mset]
@@ -314,7 +318,7 @@ def compute_group(con, group, events, runs, race_ids=None, caps=frozenset(), on_
             ow = np.empty_like(om)
             osd = np.empty_like(om)
             K.decayed(*ev, hv, hl_days, hl_runs, np.ascontiguousarray(prior), SHRINK_K, om, ow, osd)
-            res[k.name] = (om, ow, osd)
+            res[k.name] = (om, ow, osd, prior)
         feats = {}
         mi, di = {m: i for i, m in enumerate(meas)}, {d: i for i, d in enumerate(group.decays)}
         for name, k, m, agg, d in names:
@@ -325,6 +329,12 @@ def compute_group(con, group, events, runs, race_ids=None, caps=frozenset(), on_
         for kn, m, d in group.sd:
             if kn in res and m in mi:
                 feats[f"{kn}__{m}__sd__{d}"] = res[kn][2][:, di[d], mi[m]]
+        for kn, m, d in group.sums:
+            if kn in res and m in mi:   # mean = (sum + k prior) / (w + k), so sum = mean (w + k) - k prior
+                om, ow, _, pr = res[kn]
+                j, c = di[d], mi[m]
+                feats[f"{kn}__{m}__sum__{d}"] = (om[:, j, c].astype(np.float64) * (ow[:, j, c] + SHRINK_K)
+                                                 - SHRINK_K * pr[:, j, c]).astype(np.float32)
         for kn, m, s, l in group.deltas:
             if kn in res and m in mi:
                 feats[f"{kn}__{m}__delta__{s}_{l}"] = res[kn][0][:, di[s], mi[m]] - res[kn][0][:, di[l], mi[m]]
@@ -351,12 +361,13 @@ def catalog_entries(group, caps):
     out = []
     for name, k, m, agg, d in feature_names(group, keys, meas):
         kname = name.split("__")[0]
+        what = "decayed sum" if agg == "sum" else agg
         kobj = next(x for x in group.keys if x.name == kname)
         need = tuple(sorted(set(key_caps(kobj)) | set(MEASURES[m][1])))
         out.append(dict(name=name, family={"sd": "consistency", "delta": "delta"}.get(agg, group.family),
                         key=kname, measure=m, agg=agg, decay=d, capabilities=need,
                         since_2014=group.since_2014 and d == "all",
-                        description=f"{agg} of {m} over past {group.history} runs matching key {kname}, decay {d}"))
+                        description=f"{what} of {m} over past {group.history} runs matching key {kname}, decay {d}"))
     return out
 
 

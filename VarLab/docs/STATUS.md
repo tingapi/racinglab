@@ -1,5 +1,17 @@
 # Status
 
+## 2026-12-24: store 0.6 live (legacy ports round 2, blocks 1 and 2)
+
+- Store 0.5 plus feat.vsm_short (36), beh_trn_s (6), beh_rnr_s (6): 1,831 features in 49 tables, DBLab build 52. Store 0.5 kept as outputs/varlab_store05.duckdb. E1 groups gain decayed sums (Group.sums, `__sum__`).
+- Answer to ModelLab: docs/requests/MODELLAB_legacy_ports_2.md; names in docs/DECISIONS.md. VarLab's check (tools/legacy_ports2/check.py, LightGBM over step 6 + 71 ports): block 1 -0.0005 panel / -0.0001 walk-forward; block 2 +0.0004 / +0.0007; mup short -0.0004 / +0.0007 (not built); pairwise ratings +0.0003 / +0.0009 (to build, store 0.7).
+- ModelLab's past-prices test (store 0.5): the off set beats the 60 s set (+0.0003 / +0.0004); the 60 s sets add nothing. They stay published until the human decides.
+- Checks: full suite on the live 0.6, 273 passed (33 min).
+- Next, to be agreed: store 0.7, the daily pairwise ratings (plan, not started):
+  - E5 table `massey_s`: massey_s__{nfp, bhd}__{hl7d, hl90d} and massey_s__meetings__{hl7d, hl90d} (6). Per day D, a Massey solve over pairs of runners that took part in races of [D - window, D) (56 days for hl7d, 450 for hl90d), weights 0.5^(age / hl), ridge 1e-3, centred over runners met, NULL if none; E5's sign (higher = worse NFP / more behind). Settings as tested, not tuned.
+  - Speed (research: 6 s a day, about 8 h for 2014-2026): solve only the runners active in the window, and run day blocks in E5's worker pool (cold start per block, warm within). Time one month first; expected under an hour.
+  - Tests: two-dog closed form, a dog that has not run moving when its opponent runs again, nothing from day D, block start against warm start, asat.check, and the store columns against rate_short.parquet (2017-2019).
+  - Built in place on a copy of 0.6; ModelLab told through a note.
+
 ## 2026-12-24: store 0.5 live (price roles; the same data as VarLabLegacy 0.2)
 
 - Full rebuild from DBLab build 52 (contract 2.2, data to 2026-12-23) with the screens VarLabLegacy forked (f471289): 1,783 features in 46 tables. Store 0.4 kept as outputs/varlab_store04.duckdb, its benchmark files as outputs/benchmark_store04/.

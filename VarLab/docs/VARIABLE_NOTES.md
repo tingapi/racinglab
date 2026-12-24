@@ -203,6 +203,9 @@ SP is set at the off, so it can be a model target or baseline but never an input
      but it still beats m060 (winner log p, fully priced races, 2017-19: +0.0077 nats per race where suspended,
      +0.0096 at log_end).
   3. **Movement** (how a past race's price moved before the off): named points, e.g. m120 -> m060, m060 -> off.
+  ModelLab's test on store 0.5 (2026-12-24, `ModelLab/reports/past_prices.md`): the off set beats the 60 s set
+  by +0.0003 nats per race on the panel (3/3 years) and +0.0004 walk-forward (2/2); the 60 s set adds nothing over the
+  off set (-0.0002 / -0.0005); the movement measures carry the off set's panel gain (+0.0006, 3/3).
   - Exchange prices only: the bookmaker SP is not mixed in (the human, 2026-12-24).
 - **Functions:** `market.as_at(con, day, lead_s, race_ids)` gives what a variable may see (past + current up to L);
   `current_race`, `past` and `full` (harness only) are the parts.
@@ -298,3 +301,24 @@ check shows (the human, 2026-12-23). Each idea comes from VarLabLegacy's columns
 - Not built: the track-day adjustment (speed_par v2's projection allowance already corrects a meeting by its
   runners' incoming ratings); grade groups, the 3-year lookback, mixed price points, weight (the request's "not to
   port").
+
+## Legacy ports, round 2 (feat.vsm_short, beh_trn_s, beh_rnr_s; 2026-12-24; E20)
+Built on ModelLab's second request (`ModelLab/docs/requests/VARLAB_legacy_ports_2.md`, blocks 1 and 2) and published
+whatever VarLab's check shows (the human). `varlab.features.e20`; sums come from E1's `Group.sums`.
+- **Decayed sums (E1, `__sum__`):** E1's decayed mean is (X + k prior) / (W + k), X the decayed sum of the measure and
+  W of the weights, so X = mean (W + k) - k prior. A sum grows with how often the key ran recently; the mean does not.
+- **Market surprise at short decays (`vsm_short`, block 1):** `vsm_scope`'s per-race surprise (won - win mid
+  probability at the off, valid markets only) for trn, trn_trp, trn_trk, trn_trk_dst at half-lives of 7, 14 and 30
+  days: `res_win` (shrunk to 0, k = 10), `res_win_sum` (decayed sum, prior 0) and `n` (decayed count of valid races).
+- **Metres behind (`beh_trn_s`, `beh_rnr_s`, block 2):** `behind_lnc` as in `beh_trn` / `beh_rnr`. Trainer and
+  trainer x track as decayed sums only (7, 14, 30 days); runner, runner x track, runner x track x distance as decayed
+  means at 7 and 14 days. The rank form of behind was not built: it reproduces NFP.
+- **VarLab's check** (`tools/legacy_ports2/check.py`; LightGBM, gain in nats per race over step 6 + the 71 E20 ports,
+  2017-2019; panel = leave one year out, walk-forward = 2018 from 2017 and 2019 from 2017-18): `vsm_short` -0.0005
+  panel (2017 and 2019 worse), -0.0001 walk-forward; behind +0.0004 panel (2 of 3 years), +0.0007 walk-forward (2 of
+  2, 95% interval above 0); both -0.0005 / +0.0003. Fit-to-fit noise in these LightGBM fits is about 0.0003.
+- **Block 3 (matchups and ratings at short decays), tested, not built in this round:** `mup` at 7 and 30 days
+  -0.0004 panel / +0.0007 walk-forward (the schemes disagree: not built). Daily Massey ratings over pairs on NFP and
+  on behind differences, at a 7-day half-life (56-day window) and a 90-day one (450 days) (`tools/legacy_ports2/research.py`):
+  +0.0003 panel (2 of 3) / +0.0009 walk-forward (2 of 2, interval above 0); both schemes gain, so it is to be built
+  (store 0.7). Block 4 (race quality at a track): not now.

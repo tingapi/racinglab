@@ -41,12 +41,14 @@ from . import e1, e6
 DAY0 = e1.DAY0
 RNR, TRK, DST, TRP, GRD, TRN = "runner_id", "venue_id", "distance_m", "start_pos", "grade_raw", "trainer_id"
 RACE = "race_kind = 'race'"
-AGE_TBL, VSM_TBL, VSM60_TBL = "age_rnr", "vsm_scope", "vsm_scope_m060"
+AGE_TBL, VSM_TBL, VSM60_TBL, VSMS_TBL = "age_rnr", "vsm_scope", "vsm_scope_m060", "vsm_short"
 LEAD = 60
 PAST_POINT = e6.PAST_POINT        # 'off': a past result against the market's last word
 # table -> (prefix, reference point): the off (looking back) and the past race's 60 s price (a pre-off view; the
 # human 2026-12-24: both published, ModelLab chooses)
-VSM_REFS = {VSM_TBL: ("vsmv", PAST_POINT), VSM60_TBL: ("vsmv60", e6.POINT)}
+VSM_REFS = {VSM_TBL: ("vsmv", PAST_POINT), VSM60_TBL: ("vsmv60", e6.POINT), VSMS_TBL: ("vsmv", PAST_POINT)}
+# round 2: short decays at the trainer scopes, with the decayed sum (volume x surprise) and count beside the mean
+SHORT_KEYS, SHORT_DECAYS = ("trn_trk_dst", "trn_trk", "trn", "trn_trp"), ("hl7d", "hl14d", "hl30d")
 BOOK_TOL = 0.02                     # per runner
 
 
@@ -80,6 +82,15 @@ GROUPS = [
     e1.Group("beh_rnr", "behind", RNR, RACE,
              keys=(K_RNR, K_TRK, e1.Key("rnr_trk_dst", (RNR, TRK, DST), "rnr_trk")), measures=("run", "behind_lnc"),
              decays=("hl30d", "hl120d", "hl365d", "hl4r"), counts=False),
+    # round 2 (ModelLab's VARLAB_legacy_ports_2.md, 2026-12-24): the trainer's decayed sums (many runners beaten far
+    # is not one runner beaten far) and the runner's short decays
+    e1.Group("beh_trn_s", "behind", TRN, RACE,
+             keys=(e1.Key("trn", (TRN,)), e1.Key("trn_trk", (TRN, TRK), "trn")), measures=("run", "behind_lnc"),
+             decays=("hl7d", "hl14d", "hl30d"), counts=False, means=False,
+             sums=tuple((k, "behind_lnc", d) for k in ("trn", "trn_trk") for d in ("hl7d", "hl14d", "hl30d"))),
+    e1.Group("beh_rnr_s", "behind", RNR, RACE,
+             keys=(K_RNR, K_TRK, e1.Key("rnr_trk_dst", (RNR, TRK, DST), "rnr_trk")), measures=("run", "behind_lnc"),
+             decays=("hl7d", "hl14d"), counts=False),
 ]
 GROUP_BY_TBL = {g.tbl: g for g in GROUPS}
 # names in these groups that would repeat an existing feature are not built (none: checked by test_e20)
@@ -202,6 +213,15 @@ def vsm_names(tbl=VSM_TBL):
     x, pt = VSM_REFS[tbl]
     at = "the off" if pt == "off" else pt
     out = {}
+    if tbl == VSMS_TBL:
+        for k in SHORT_KEYS:
+            for dc in SHORT_DECAYS:
+                out[f"{x}__{k}__res_win__{dc}"] = (f"past races at key {k} against a valid market ({at}, 2% per "
+                                                   f"runner book check): won - p, decayed mean ({dc}) shrunk to 0, "
+                                                   f"k = {VSM_K[k]:g}")
+                out[f"{x}__{k}__res_win_sum__{dc}"] = f"as res_win: the decayed sum of won - p ({dc}, not shrunk)"
+                out[f"{x}__{k}__n__{dc}"] = f"past races at key {k} with a valid market at {at}: decayed count ({dc})"
+        return out
     for k in VSM_KEYS:
         for dc in VSM_DECAYS:
             out[f"{x}__{k}__res_win__{dc}"] = (f"past races at key {k} against a valid market ({at}, 2% per runner "
@@ -229,19 +249,27 @@ def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None, tbl=V
     hday, hseq = np.asarray(h["day"], np.int64), np.asarray(h["event_seq"], np.int64)
     hv = e6._f(h, "res_win")[:, None] if len(hday) else np.zeros((0, 1))
     tday = np.asarray(t["day"], np.int64)
-    dec = [e1.DECAYS[x] for x in VSM_DECAYS]
+    short = tbl == VSMS_TBL
+    keys, decays = (SHORT_KEYS, SHORT_DECAYS) if short else (tuple(VSM_KEYS), VSM_DECAYS)
+    dec = [e1.DECAYS[x] for x in decays]
     hl_d, hl_r = np.array([x.days for x in dec]), np.array([x.runs for x in dec])
     shrink = shrink or VSM_K
     feats = {}
-    for k in VSM_KEYS:
+    for k in keys:
         tkey = np.asarray(t[f"k_{k}"], np.int64)
         ev = K.stream(np.asarray(h[f"k_{k}"], np.int64), hday, hseq, tkey, tday)
         nt = len(tday)
         om, ow, osd = (np.empty((nt, len(dec), 1), np.float32) for _ in range(3))
         K.decayed(*ev, hv, hl_d, hl_r, np.zeros((nt, len(dec), 1), np.float32), float(shrink[k]), om, ow, osd)
         miss = tkey == -1
-        for j, dc in enumerate(VSM_DECAYS):
+        for j, dc in enumerate(decays):
             feats[f"{x}__{k}__res_win__{dc}"] = np.where(miss, np.nan, om[:, j, 0].astype(np.float64))
+            if short:   # prior 0: sum = mean (w + k)
+                w = ow[:, j, 0].astype(np.float64)
+                feats[f"{x}__{k}__res_win_sum__{dc}"] = np.where(miss, np.nan, om[:, j, 0] * (w + float(shrink[k])))
+                feats[f"{x}__{k}__n__{dc}"] = np.where(miss, np.nan, w)
+        if short:
+            continue
         feats[f"{x}__{k}__n__all"] = np.where(miss, np.nan, ow[:, VSM_DECAYS.index("all"), 0].astype(np.float64))
     return t, feats
 
@@ -249,7 +277,7 @@ def compute_vsm(con, events, runs, race_ids=None, views=None, shrink=None, tbl=V
 # ---------------------------------------------------------------- entry points
 
 def tables():
-    return [AGE_TBL] + [g.tbl for g in GROUPS] + [VSM_TBL, VSM60_TBL]
+    return [AGE_TBL] + [g.tbl for g in GROUPS] + [VSM_TBL, VSM60_TBL, VSMS_TBL]
 
 
 def _empty(on_chunk, skipped=()):

@@ -79,6 +79,41 @@ def test_book_check_per_runner():
     assert m60["vsmv60__rnr__n__all"][0] == 0.0 and "vsmv__rnr__n__all" not in m60
 
 
+def test_short_market_mean_sum_and_count():
+    """vsm_short (round 2): the 7-, 14- and 30-day mean (shrunk, k = 10), the decayed sum and the decayed count."""
+    con = duckdb.connect()
+    f = _market_case(con, [2.0, 3.0, 5.8], [2.1, 3.2, 6.2], 3, tbl=e20.VSMS_TBL)
+    p = (2 / 4.1) / sum(2 / (b + la) for b, la in zip([2.0, 3.0, 5.8], [2.1, 3.2, 6.2]))
+    for dc, hl in (("hl7d", 7), ("hl14d", 14), ("hl30d", 30)):
+        w = 2 ** (-1 / hl)                                        # one past race, one day earlier
+        # trainer x trap 1: only runner 1 (trap 1), who won the past race: won - p = 1 - p
+        assert f[f"vsmv__trn_trp__n__{dc}"][0] == pytest.approx(w, rel=1e-5)
+        assert f[f"vsmv__trn_trp__res_win_sum__{dc}"][0] == pytest.approx((1 - p) * w, rel=1e-4)
+        assert f[f"vsmv__trn_trp__res_win__{dc}"][0] == pytest.approx((1 - p) * w / (w + 10), rel=1e-4)
+        assert f[f"vsmv__trn__n__{dc}"][0] == pytest.approx(3 * w, rel=1e-5)   # the trainer: all three runners
+        assert f[f"vsmv__trn__res_win_sum__{dc}"][0] == pytest.approx(0.0, abs=1e-6)   # one winner, p sums to 1
+    assert "vsmv__rnr__res_win__hl7d" not in f                    # trainer scopes only
+
+
+def test_trainer_behind_sums_by_hand(gbgb):
+    """beh_trn_s (round 2): the trainer's decayed sum of behind_lnc over earlier days' races, by hand."""
+    caps = frozenset(canonical.supplied(gbgb))
+    ids, f, _ = e20.compute(gbgb, "beh_trn_s", "canon.event", "meas.feat", caps=caps)
+    for key, trk in (("trn", ""), ("trn_trk", " AND he.venue_id = t.venue_id")):   # trn_trk: its prior is trn's mean
+        got = {(int(r), int(d)): f[f"{key}__behind_lnc__sum__hl7d"][i]
+               for i, (r, d) in enumerate(zip(ids["race_id"], ids["runner_id"]))}
+        want = dict(((r, d), v) for r, d, v in gbgb.execute(f"""
+            SELECT t.race_id, t.runner_id, sum(h.behind_lnc * pow(2, -(t.race_date - h.race_date) / 7.0))
+            FROM canon.event t LEFT JOIN ({e20.runs_sql('meas.feat')} h JOIN canon.event he USING (race_id, runner_id))
+                 ON he.trainer_id = t.trainer_id{trk} AND h.race_date < t.race_date AND h.race_kind = 'race'
+                 AND h.behind_lnc IS NOT NULL
+            WHERE t.race_kind = 'race' GROUP BY 1, 2""").fetchall())
+        assert set(got) == set(want) and any(v is not None for v in want.values())
+        for k, v in want.items():
+            assert got[k] == pytest.approx(v or 0.0, abs=1e-5), (key, k)
+    assert not any("__mean__" in n for n in f)                    # sums only: the means are in beh_trn
+
+
 def test_names_are_new(gbgb):
     build.build(gbgb, log=lambda *a: None)
     cat = gbgb.execute("SELECT tbl, name FROM feat.catalog").fetchall()
