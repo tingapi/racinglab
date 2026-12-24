@@ -29,6 +29,15 @@ Monday M uses runs of days before M only, and serves every race of that week.
 
 Weekly solves are independent of each other, so a long build runs the weeks in worker processes (WORKERS); a
 short run (the as-at harness) runs them in this process. The results are the same either way.
+
+  massey_s  daily Massey at short half-lives (ModelLab's legacy ports round 2, block 3; store 0.7, 2026-12-24): for
+          each race day D, (M + MASSEY_S_RIDGE) r = p over pairs of runners that took part in races of days
+          [D - window, D) (no weekly rule: every earlier day, nothing of D), weights 0.5^((D - day) / hl), on NFP
+          differences and on behind_lnc differences (E20's capped metres behind, ln(1 + m) minus the race mean).
+          Solved over the runners met in the window only (the rest are uncoupled and stay 0), centred over them;
+          NULL for a runner not met. Higher = worse NFP / further behind, as massey. Day blocks run in worker
+          processes, each block cold-started and warm-started day to day within it (same values to the CG
+          tolerance). Settings as tested in tools/legacy_ports2 (not tuned).
 """
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -38,10 +47,14 @@ from numba import njit
 from scipy.sparse import coo_matrix, csr_matrix, diags
 from scipy.sparse.linalg import cg
 
-from . import e1
+from . import e1, e20
 
 DAY0 = e1.DAY0
-ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL = "elo", "massey", "lsq", "prk"
+ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL, MASSEY_S_TBL = "elo", "massey", "lsq", "prk", "massey_s"
+MASSEY_S = {"hl7d": (56, 7.0), "hl90d": (450, 90.0)}          # decay -> (window days, half-life days)
+MASSEY_S_RIDGE, MASSEY_S_RTOL, MASSEY_S_ITERS = 1e-3, 1e-6, 300
+MASSEY_S_BLOCK = 28                                           # race days per worker task
+MASSEY_S_MEAS = ("nfp", "bhd")
 R0, RD0, RD_MIN = 1500.0, 350.0, 30.0
 C_PER_DAY = float(np.sqrt((RD0 ** 2 - 50.0 ** 2) / 730.0))   # RD back to RD0 after about two years off
 TRIAL_W = 0.5
@@ -472,6 +485,119 @@ PRK_FEATURES = {
 }
 
 
+# ---------------------------------------------------------------- daily short-decay Massey (massey_s)
+
+MASSEY_S_FEATURES = {
+    **{f"massey_s__{m}__{dc}": f"daily Massey rating on {'NFP' if m == 'nfp' else 'behind_lnc (capped metres behind)'}"
+                               f" differences over pairs met, half-life {hl:g} d, window {win} d (higher = worse)"
+       for dc, (win, hl) in MASSEY_S.items() for m in MASSEY_S_MEAS},
+    **{f"massey_s__meetings__{dc}": f"decayed meetings behind the daily Massey ratings, half-life {hl:g} d"
+       for dc, (win, hl) in MASSEY_S.items()},
+}
+
+
+def _massey_s_block(task):
+    """One block of race days: task = (days, t_day, t_pl, n, pday, pi, pj, {meas: d}); pairs sorted by day and
+    covering [days[0] - longest window, days[-1]). Returns {feature: values} aligned with t_day / t_pl."""
+    days, t_day, t_pl, n, pday, pi, pj, dv = task
+    out = {k: np.full(len(t_day), np.nan) for k in MASSEY_S_FEATURES}
+    x0 = {(dc, m): np.zeros(n) for dc in MASSEY_S for m in dv}
+    for d in days:
+        td = np.flatnonzero(t_day == d)
+        tp = t_pl[td]
+        for dc, (win, hl) in MASSEY_S.items():
+            a, b = np.searchsorted(pday, d - win), np.searchsorted(pday, d)
+            if b <= a:
+                out[f"massey_s__meetings__{dc}"][td] = 0.0
+                continue
+            w = 0.5 ** ((d - pday[a:b]) / hl)
+            ii, jj = pi[a:b], pj[a:b]
+            deg = np.bincount(ii, w, n) + np.bincount(jj, w, n)
+            act = np.flatnonzero(deg > 0)                             # runners met in the window
+            loc = np.full(n, -1)
+            loc[act] = np.arange(len(act))
+            li, lj, k = loc[ii], loc[jj], len(act)
+            dg = deg[act] + MASSEY_S_RIDGE
+            M = coo_matrix((np.concatenate([-w, -w]), (np.concatenate([li, lj]), np.concatenate([lj, li]))),
+                           shape=(k, k)).tocsr() + diags(dg)
+            P = diags(1.0 / dg)                                       # Jacobi preconditioner
+            tl = loc[tp]
+            met = tl >= 0
+            for m, v in dv.items():
+                vs = v[a:b]
+                wd = np.where(np.isnan(vs), 0.0, w * np.nan_to_num(vs))
+                rhs = np.bincount(li, wd, k) - np.bincount(lj, wd, k)
+                xs = x0[(dc, m)]
+                x, _ = cg(M, rhs, x0=xs[act], rtol=MASSEY_S_RTOL, maxiter=MASSEY_S_ITERS, M=P)
+                xs[:] = 0.0
+                xs[act] = x
+                xc = x - x.mean()
+                out[f"massey_s__{m}__{dc}"][td] = np.where(met, xc[np.maximum(tl, 0)], np.nan)
+            out[f"massey_s__meetings__{dc}"][td] = deg[tp]
+    return out
+
+
+def _short_pairs(con, runs, lo, hi):
+    """Pairs met in races of days [lo, hi), runners that took part: (i, j, day, d_nfp, d_bhd), i < j, by day."""
+    return con.execute(f"""
+        WITH r AS (SELECT race_id, runner_id, race_date, nfp, behind_lnc FROM {e20.runs_sql(runs)}
+                   WHERE race_kind = 'race' AND nfp IS NOT NULL AND (race_date - {DAY0}) >= {lo}
+                     AND (race_date - {DAY0}) < {hi})
+        SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
+               a.nfp - b.nfp AS d_nfp, a.behind_lnc - b.behind_lnc AS d_bhd
+        FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
+        ORDER BY day""").fetchnumpy()
+
+
+def compute_massey_s(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, log=None):
+    t = _targets(con, events, race_ids)
+    if len(t["race_id"]) == 0:
+        return ({}, {}, []) if not on_chunk else (None, None, [])
+    t_day = np.asarray(t["day"], np.int64)
+    days = np.unique(t_day)
+    wmax = max(win for win, _ in MASSEY_S.values())
+    p = _short_pairs(con, runs, int(days.min()) - wmax, int(days.max()))
+    players, inv = np.unique(np.concatenate([np.asarray(p["i"]), np.asarray(p["j"]), np.asarray(t["runner_id"])]),
+                             return_inverse=True)
+    n_p, n = len(p["i"]), len(players)
+    pi, pj, t_pl = inv[:n_p].astype(np.int32), inv[n_p:2 * n_p].astype(np.int32), inv[2 * n_p:]
+    pday = np.asarray(p["day"], np.int64)
+    dv = {"nfp": _np(p["d_nfp"]).astype(np.float64), "bhd": _np(p["d_bhd"]).astype(np.float64)}
+    blocks = [days[k:k + MASSEY_S_BLOCK] for k in range(0, len(days), MASSEY_S_BLOCK)]
+
+    def tasks():
+        for bd in blocks:
+            a, b = np.searchsorted(pday, bd[0] - wmax), np.searchsorted(pday, bd[-1])
+            sel = (t_day >= bd[0]) & (t_day <= bd[-1])
+            yield bd, t_day[sel], t_pl[sel], n, pday[a:b], pi[a:b], pj[a:b], {m: v[a:b] for m, v in dv.items()}
+
+    def results():
+        if len(blocks) < 4 or WORKERS <= 1:
+            yield from map(_massey_s_block, tasks())
+            return
+        with ProcessPoolExecutor(max_workers=WORKERS) as ex:   # at most 2 x WORKERS blocks in flight
+            pending = []
+            for task in tasks():
+                pending.append(ex.submit(_massey_s_block, task))
+                if len(pending) >= 2 * WORKERS:
+                    yield pending.pop(0).result()
+            for f in pending:
+                yield f.result()
+
+    out = {k: np.full(len(t_day), np.nan) for k in MASSEY_S_FEATURES}
+    for k, (bd, r) in enumerate(zip(blocks, results())):
+        sel = (t_day >= bd[0]) & (t_day <= bd[-1])
+        for f, v in r.items():
+            out[f][sel] = v
+        if log and k % 13 == 12:
+            log(f"  massey_s block {k + 1} / {len(blocks)}")
+    ids = {"source": t["source"], "race_id": t["race_id"], "runner_id": t["runner_id"]}
+    if on_chunk:
+        on_chunk(ids, out)
+        return None, None, []
+    return ids, out, []
+
+
 LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds behind the winner (negated)' if y == 'bhd' else 'the speed vs par'}: {part}"
                 for y in ("bhd", "speed_par") for part in ("rnr", "sire", "dam", "trap", "total")}
 
@@ -479,16 +605,18 @@ LSQ_FEATURES = {f"lsq__{y}__{part}": f"run-rating least squares on {'seconds beh
 # ---------------------------------------------------------------- entry points
 
 def tables():
-    return [ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL]
+    return [ELO_TBL, MASSEY_TBL, LSQ_TBL, PRK_TBL, MASSEY_S_TBL]
 
 
 def compute(con, tbl, events, runs, race_ids=None, caps=frozenset(), on_chunk=None):
-    fn = {ELO_TBL: compute_elo, MASSEY_TBL: compute_massey, LSQ_TBL: compute_lsq, PRK_TBL: compute_prk}[tbl]
+    fn = {ELO_TBL: compute_elo, MASSEY_TBL: compute_massey, LSQ_TBL: compute_lsq, PRK_TBL: compute_prk,
+          MASSEY_S_TBL: compute_massey_s}[tbl]
     return fn(con, events, runs, race_ids, caps, on_chunk)
 
 
 def catalog(tbl, caps):
-    feats = {ELO_TBL: ELO_FEATURES, MASSEY_TBL: MASSEY_FEATURES, LSQ_TBL: LSQ_FEATURES, PRK_TBL: PRK_FEATURES}[tbl]
+    feats = {ELO_TBL: ELO_FEATURES, MASSEY_TBL: MASSEY_FEATURES, LSQ_TBL: LSQ_FEATURES, PRK_TBL: PRK_FEATURES,
+             MASSEY_S_TBL: MASSEY_S_FEATURES}[tbl]
     need = {LSQ_TBL: ("start", "conn.sire", "conn.dam")}.get(tbl, ())
     return [dict(name=n, family="ratings", key="rnr", agg="solve", description=d, capabilities=need)
             for n, d in feats.items()]

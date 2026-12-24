@@ -132,6 +132,17 @@ The conventions every VarLab variable follows. The register of individual variab
   runners on this uneven schedule (1% hold 63% of the mass, converged), so `prk__keener_pg` is weak (0.008).
 - **Weekly solves run in parallel** (worker processes, `e5.WORKERS`; one process for short runs such as the harness;
   results identical, tested). Build: lsq 424 s (was 9,049 s), prk 269 s.
+- **Daily short-decay Massey** (`massey_s`, 2026-12-24, store 0.7; ModelLab's legacy ports round 2, block 3): for each
+  race day D, (M + 0.001 I) r = p over pairs of runners that took part in races of days [D - window, D): every
+  earlier day, nothing of D (no weekly rule). Weights 0.5^((D - day) / hl): half-life 7 days with a 56-day window
+  (`hl7d`), 90 days with 450 (`hl90d`). Right-hand sides: NFP differences (`nfp`) and E20's `behind_lnc` differences
+  (`bhd`). Solved over the runners met in the window only (the rest are uncoupled and stay 0), Jacobi-preconditioned
+  CG to 1e-6, centred over those runners; NULL for a runner not met; `meetings` = the decayed meetings (0 if none).
+  Higher = worse finishing / further behind, as `massey`. A runner's rating moves when its past opponents run again,
+  even if it has not (tested). Day blocks of 28 run in worker processes, each cold-started then warm-started day to
+  day (same values to the CG tolerance, tested). Build 346 s. Settings as tested in `tools/legacy_ports2` (not
+  tuned); the store's 2017-2019 values equal the research columns (correlation 1.0000000; max difference 0.004,
+  where the research solves, unpreconditioned and capped at 300 iterations, had stopped short).
 
 ## Market (feat.mkt_m060, vsm; 2026-12-13; docs/PILOT.md step 6)
 - `varlab.features.e6`, reading the exchange views only through `varlab.market`. Built for decision lead 60 s; a
@@ -320,5 +331,5 @@ whatever VarLab's check shows (the human). `varlab.features.e20`; sums come from
 - **Block 3 (matchups and ratings at short decays), tested, not built in this round:** `mup` at 7 and 30 days
   -0.0004 panel / +0.0007 walk-forward (the schemes disagree: not built). Daily Massey ratings over pairs on NFP and
   on behind differences, at a 7-day half-life (56-day window) and a 90-day one (450 days) (`tools/legacy_ports2/research.py`):
-  +0.0003 panel (2 of 3) / +0.0009 walk-forward (2 of 2, interval above 0); both schemes gain, so it is to be built
-  (store 0.7). Block 4 (race quality at a track): not now.
+  +0.0003 panel (2 of 3) / +0.0009 walk-forward (2 of 2, interval above 0); both schemes gain: built as E5's
+  `massey_s` (store 0.7, see Ratings). Block 4 (race quality at a track): not now.

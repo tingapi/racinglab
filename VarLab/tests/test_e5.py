@@ -5,7 +5,7 @@ import duckdb
 import numpy as np
 import pytest
 
-from varlab import asat, canonical, comments, speed_par, geometry, measures
+from varlab import asat, canonical, comments, config, speed_par, geometry, measures
 from varlab.features import build, e5
 from conftest import TROTS, build_gbgb
 
@@ -154,6 +154,86 @@ def test_parallel_weeks_equal_serial(monkeypatch):
             np.testing.assert_allclose(par[k], serial[t][k], equal_nan=True)
 
 
+def _short_con(rows):
+    """canon.event-like `ev` and a meas.feat-like `runs` with E20's inputs, from (race, runner, day, nfp, time_s);
+    nfp None = a target entry (no result)."""
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE ev (source VARCHAR, race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR)""")
+    con.execute("""CREATE TABLE runs (race_id BIGINT, runner_id BIGINT, race_date DATE, race_kind VARCHAR, nfp DOUBLE,
+                   distance_m DOUBLE, cap_time_s DOUBLE, cap_early_s DOUBLE, late_s DOUBLE)""")
+    d0 = dt.date(2024, 1, 1)
+    for race, rnr, day, nfp, ts in rows:
+        dd = d0 + dt.timedelta(days=day)
+        con.execute("INSERT INTO ev VALUES ('s', ?, ?, ?, 'race')", [race, rnr, dd])
+        if nfp is not None:
+            con.execute("INSERT INTO runs VALUES (?, ?, ?, 'race', ?, 480, ?, 5.0, ?)", [race, rnr, dd, nfp, ts, ts - 5.0])
+    return con
+
+
+def _short(con, targets):
+    ids, f, _ = e5.compute_massey_s(con, "ev", "runs", targets)
+    return {(int(r), int(u)): {k: float(v[i]) for k, v in f.items()} for i, (r, u) in
+            enumerate(zip(ids["race_id"], ids["runner_id"]))}
+
+
+def test_massey_short_two_dogs_by_hand():
+    # day 0: dog 1 wins, dog 2 second, 0.3 s behind; target race 9 on day 1 with dogs 1, 2 and 3 (never met)
+    con = _short_con([(1, 1, 0, 1, 30.0), (1, 2, 0, 2, 30.3), (9, 1, 1, None, None), (9, 2, 1, None, None),
+                      (9, 3, 1, None, None)])
+    f = _short(con, [9])
+    bl = np.log(1 + 480 * (1 - 30.0 / 30.3))
+    for dc, (_, hl) in e5.MASSEY_S.items():
+        w = 0.5 ** (1 / hl)
+        x1 = w * -1.0 / (2 * w + e5.MASSEY_S_RIDGE)            # pair (1, 2): d_nfp = 1 - 2, x2 = -x1
+        assert f[(9, 1)][f"massey_s__nfp__{dc}"] == pytest.approx(x1, rel=1e-5)
+        assert f[(9, 2)][f"massey_s__nfp__{dc}"] == pytest.approx(-x1, rel=1e-5)
+        assert f[(9, 1)][f"massey_s__bhd__{dc}"] == pytest.approx(w * -bl / (2 * w + e5.MASSEY_S_RIDGE), rel=1e-5)
+        assert f[(9, 1)][f"massey_s__meetings__{dc}"] == pytest.approx(w)
+        assert np.isnan(f[(9, 3)][f"massey_s__nfp__{dc}"]) and f[(9, 3)][f"massey_s__meetings__{dc}"] == 0
+
+
+def test_massey_short_moves_a_dog_that_has_not_run():
+    # day 0: dog 1 beats dog 2; day 5: dog 2 beats dog 3 by far. Dog 1 does not run again; target on day 7.
+    rows = [(1, 1, 0, 1, 30.0), (1, 2, 0, 2, 30.2), (2, 2, 5, 1, 30.0), (2, 3, 5, 6, 31.5),
+            (9, 1, 7, None, None), (9, 4, 7, None, None)]
+    with_b = _short(_short_con(rows), [9])
+    without_b = _short(_short_con([r for r in rows if r[0] != 2]), [9])
+    for dc in e5.MASSEY_S:
+        for m in e5.MASSEY_S_MEAS:
+            a, b = with_b[(9, 1)][f"massey_s__{m}__{dc}"], without_b[(9, 1)][f"massey_s__{m}__{dc}"]
+            assert a < b - 1e-3                                  # dog 1 beat a dog that beat dog 3: rated better
+
+
+def test_massey_short_ignores_its_own_day():
+    rows = [(1, 1, 0, 1, 30.0), (1, 2, 0, 2, 30.2), (9, 1, 7, None, None), (9, 2, 7, None, None)]
+    same_day = [(8, 2, 7, 1, 29.0), (8, 1, 7, 2, 30.0)]          # another race on the target's day
+    a, b = _short(_short_con(rows), [9]), _short(_short_con(rows + same_day), [9])
+    for k in a[(9, 1)]:
+        assert a[(9, 1)][k] == b[(9, 1)][k]
+
+
+def test_massey_short_blocks_equal_one_run(monkeypatch):
+    rng = np.random.default_rng(3)
+    rows, race = [], 0
+    for day in range(0, 120, 2):
+        for _ in range(2):
+            race += 1
+            dogs = rng.choice(20, 5, replace=False) + 1
+            ts = 30 + rng.random(5)
+            rows += [(race, int(d), day, int(k + 1), float(t)) for k, (d, t) in enumerate(zip(dogs[np.argsort(ts)], np.sort(ts)))]
+    rows += [(1000 + day, d, day + 1, None, None) for day in range(10, 120, 6) for d in (1, 2, 3)]
+    con = _short_con(rows)
+    targets = [1000 + day for day in range(10, 120, 6)]
+    monkeypatch.setattr(e5, "MASSEY_S_BLOCK", 10 ** 6)
+    one = e5.compute_massey_s(con, "ev", "runs", targets)[1]
+    monkeypatch.setattr(e5, "MASSEY_S_BLOCK", 3)
+    monkeypatch.setattr(e5, "WORKERS", 2)                       # 7 blocks: the worker pool
+    par = e5.compute_massey_s(con, "ev", "runs", targets)[1]
+    for k in one:
+        np.testing.assert_allclose(par[k], one[k], atol=1e-5, equal_nan=True)
+        assert np.isfinite(one[k]).mean() > 0.9
+
+
 def _prepare(con):
     measures.build(con, log=lambda *a: None)
     geometry.build(con, log=lambda *a: None)
@@ -176,3 +256,27 @@ def test_as_at_on_synthetic_trots(trots, tbl):
     _prepare(trots)
     caps = frozenset(canonical.supplied(trots))
     assert asat.check(trots, e5.harness_fn(tbl, caps), "canon.event", [902, 903, 904], runs="meas.feat") == []
+
+
+def test_massey_short_as_at_on_live():
+    """Integration: one real race on a selection-year day (needs the store built)."""
+    if not (config.VARLAB_DB.exists() and config.SRC_DB.exists()):
+        pytest.skip("not built")
+    try:
+        con = duckdb.connect(str(config.VARLAB_DB), read_only=True)
+    except duckdb.Error as e:
+        pytest.skip(str(e))
+    try:
+        con.execute(f"ATTACH '{config.SRC_DB.as_posix()}' AS src (READ_ONLY)")
+    except duckdb.Error as e:
+        con.close()
+        pytest.skip(str(e))
+    try:
+        rid = con.execute("""SELECT race_id FROM canon.event WHERE race_date = DATE '2018-06-14' AND race_kind = 'race'
+                             ORDER BY event_seq DESC LIMIT 1""").fetchone()[0]
+        fn = e5.harness_fn(e5.MASSEY_S_TBL, frozenset(canonical.supplied(con)))
+        rows = fn(con, asat.full_inputs(con, "canon.event", "meas.feat"), [rid])
+        assert rows and any(any(v is not None for v in r[2:]) for r in rows)
+        assert asat.check(con, fn, "canon.event", [rid], runs="meas.feat") == []
+    finally:
+        con.close()
