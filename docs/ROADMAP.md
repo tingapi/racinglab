@@ -1,72 +1,56 @@
 # Roadmap
 
-Phases from `docs/PLAN_2026-12-09.md` §5. Each phase ends at a gate the human approves. One chat per folder.
+Rewritten 2026-12-24 from each component's `docs/STATUS.md` (the earlier phase table and the P0 runbook are in git
+history and `docs/PLAN_2026-12-09.md`). Each phase ends at a gate the human approves. One chat per folder; this file
+is kept by the root chat.
 
-| Phase | Where | What | Status |
-|---|---|---|---|
-| P0 | repo root | monorepo restructure, root `CLAUDE.md`, this roadmap, per-folder settings; 17 tests green after the move | done: A–C 2026-12-10, D 2026-12-11 (junction removed); last check: the 12 Dec 06:00 run on the new path |
-| P1 | VarLab | canonical schema + `dblab_gbgb` adapter + synthetic second source -> feature engine + store + contract -> families 1–5 | not started |
-| V1 | VarLabLegacy | fork VarLab's DBLab base (attach, contract, canon.event, market, as-at harness, store) | done 2026-12-14 (gate approved) |
-| V2 | VarLabLegacy | inventory Cyber, copy manifest, copy the variable-generation code unchanged | done 2026-12-14 (gate approved) |
-| V3 | VarLabLegacy | map legacy MySQL fields to DBLab (read-only MySQL probe), coverage; convert the code to DBLab names, as-at feeding | done 2026-12-14 (gates V3a, V3b approved) |
-| P2 | ModelLab | targets, feature cards, win conditional logit (walk-forward), SP baseline; starts once family 1 exists | not started |
-| V4 | VarLabLegacy | full build into `varlablegacy.duckdb` (VarLab's store layout), as-at harness per family | done 2026-12-15 (gate approved): 818 variables, 2014-01..2026-11 |
-| V5 | VarLabLegacy, then ModelLab | hand-over: contracts index; ModelLab adds the store to its inputs | VarLabLegacy's part done 2026-12-15 (store 0.1); store 0.2 2026-12-24 (VarLab's data screens, Q4), `VarLabLegacy/docs/STORE.md`; ModelLab's part next |
-| P4 | DBLab, then ModelLab | Betfair history + market contract, then backtest v1 | exchange prices from tracker LiveData loaded in DBLab (contract 2.0); market contract next |
-| P5 | ModelLab | 2nd/3rd finishing models, place and forecast/tricast evaluation | not started |
-| P6 | DBLab + VarLab | first real second source (US GH or OZ trots), a new adapter only | not started |
-| P7 | later | production path: pre-race cards, live features | not started |
+## The structure (the human, 2026-12-24)
 
-## Status per component
+| Component | Job | Lifetime |
+|---|---|---|
+| RacingLab (root) | the umbrella: layout, cross-cutting rules, contracts index, this roadmap | permanent |
+| DBLab | source data: the GBGB and exchange history, then GBGB and Betfair going forward; publishes `model.*` | permanent |
+| VarLab | standard (not model-based) variables, and the data-quality screens that keep garbage out of them | permanent |
+| VarLabLegacy | the legacy variables, rebuilt with the legacy code on DBLab's data, to compare variable quality only | throw-away: frozen once porting closes |
+| ModelLab | (1) complex variables, models fitted on earlier years that feed the final model; (2) the final model of the probabilities | permanent |
 
-- **DBLab:** `E:\Claude\RacingLab\DBLab` (holds `data/` and `.venv`, runs the 06:00 job). Contract 2.0 (exchange
-  prices, B5–B8).
-- **VarLab:** stage 1 done (attach, contract check, `base.event`, as-at harness), plus exchange prices under the day
-  and decision-point as-at rules (2026-12-11). See `VarLab/docs/STATUS.md`.
-- **VarLabLegacy:** created 2026-12-14; replaces LegacyCalc and gates L1 / L2 (`docs/DECISIONS.md`). V1-V4 done; store
-  0.1 published 2026-12-15 (818 legacy variables, 2014-01..2026-11). See `VarLabLegacy/docs/STATUS.md`.
-- **ModelLab:** folder skeleton only (rules, docs, settings); no code until P2.
+Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 
-## Finishing P0: rename to RacingLab, move DBLab in (runbook)
+## Where each component is (2026-12-24)
 
-Decided 2026-12-09 (see `docs/DECISIONS.md`): one repo, renamed RacingLab, with DBLab, VarLab and ModelLab as sibling
-folders. **Done (2026-12-11):** parts A–D. The repo is `tingapi/racinglab` at `E:\Claude\RacingLab`; DBLab's one
-working copy is `E:\Claude\RacingLab\DBLab`; the scheduled task, VarLab's paths and DBLab's `.venv` use it, and the
-junction `E:\Claude\DBLab` is removed. Left: confirm the 12 Dec 06:00 run (part D step 5). The runbook below is kept
-as a record.
+- **DBLab:** stable. The daily lite update runs at 06:00 (build 52, contract 2.2: results 2014 on, exchange prices
+  from 2017 on). Ongoing: dog-name review. No `docs/STATUS.md` yet (requested, `DBLab/docs/requests/ROOT_status.md`).
+- **VarLab:** store 0.6 (1,831 standard features in 49 tables, DBLab build 52; `VarLab/docs/STORE.md`). Data-quality
+  screens since store 0.4. **Not yet in line with the field rule** (root `CLAUDE.md`; to-do in `VarLab/docs/STATUS.md`).
+  Complex research (PLW, SEG, REC, place2, the GRU network; the optimal-model report, LightGBM 0.1703 on the
+  2017-2019 panel) sits in `VarLab/tools` and moves to ModelLab (phase C).
+- **VarLabLegacy:** store 0.2 published (818 variables, 2014-01..2026-11, VarLab's screens). Waits on ModelLab.
+- **ModelLab:** replicates VarLab's benchmark race by race (clogit and LightGBM); assesses legacy value and VarLab's
+  ports. Porting round 1 recovered +0.0009 panel / +0.0005 walk-forward of the legacy gain; round 2 (store 0.6) is
+  being assessed. No complex variables or final model yet; 2020 onward untouched.
 
-**Part A, the human, any time:** on GitHub, rename `tingapi/varlab` to `tingapi/racinglab` (Settings -> Repository
-name). The deploy key stays attached; GitHub redirects the old name.
+## Order of work
 
-**Part B, the human, when DBLab is idle:**
-1. No DBLab chat working, no Betfair load running, and not between 05:45 and 06:30 (the daily job).
-2. Close VS Code. In Explorer, rename `E:\Claude\VarLab` to `E:\Claude\RacingLab`.
-3. Reopen VS Code at `E:\Claude\RacingLab`. Start a new chat there and ask it to "finish P0 per docs/ROADMAP.md".
+| # | Phase | Where | What | Status |
+|---|---|---|---|---|
+| 1 | L2 | ModelLab | assess VarLab's round-2 ports (store 0.6), `reports/legacy_ports_2.md` | running 2026-12-24 |
+| 2 | S7 | VarLab | store 0.7: a **full rebuild** that applies the field rule (took-part fields, no non-runner rows), plus the planned daily pairwise (Massey) ratings | to agree; not "in place on a copy of 0.6" |
+| 3 | L3 | ModelLab, then the human | final legacy-gap measurement on VarLab 0.7 against VarLabLegacy 0.2; close porting by a stop rule agreed beforehand (proposed: the remaining legacy gain walk-forward under +0.0003, or its interval includes zero); otherwise one more targeted round | not started |
+| 4 | V6 | VarLabLegacy | freeze: store 0.2 (or a field-rule check) kept as a reference, no further work | after L3 |
+| 5 | C | VarLab, then ModelLab | move the complex variables: VarLab publishes the run-level inputs they need (today internal: `meas.*`); ModelLab rebuilds PLW, SEG, REC, place2 and the GRU network under the field rule and as-at rules, and must reproduce VarLab's optimal-model ladder before VarLab's `tools` copies retire | not started |
+| 6 | P2 | ModelLab | the final model: walk-forward selection on 2017-2019, then the first look at 2020 onward | not started |
+| 7 | P4 | ModelLab (DBLab for data) | staking backtests on executable exchange prices | not started; Betfair history before 2017 open with DBLab |
+| 8 | P5 | ModelLab | 2nd / 3rd place, forecast / tricast models (place2 is the start) | not started |
+| 9 | P6 | DBLab + VarLab | a first second source (US GH or OZ trots), a new adapter only | later |
+| 10 | P7 | all | production: pre-race cards, live features and probabilities | later |
 
-**Part C, Claude, in the new root chat.** Check each step before going on; stop and report on any surprise.
-1. **Idle check:** DBLab's database can be opened read-only; no python process runs from DBLab; not near 06:00.
-2. **Remote:** `git remote set-url origin git@github-varlab:tingapi/racinglab.git`, then `git ls-remote origin`.
-3. **Move DBLab in:**
-   - remove the junction `RacingLab\DBLab` with `rmdir` (this leaves its target untouched);
-   - move `E:\Claude\DBLab` to `E:\Claude\RacingLab\DBLab` (same drive: a rename, including `data/` and `.venv`);
-   - create the junction `E:\Claude\DBLab` -> `E:\Claude\RacingLab\DBLab`. This is temporary, so the scheduled task,
-     DBLab's `.venv` and VarLab's `SRC_DB` path keep working unchanged.
-4. **Check:** `git status` lists DBLab's pending files, plain `git` works from inside `DBLab/`, and `data/` and
-   `.venv` are ignored.
-5. **VarLab:** re-run `pip install -e .[test]` in `VarLab/` (the editable install holds the old path), then
-   `pytest -q`: expect 17 passed.
-6. **Docs:**
-   - replace `E:\Claude\VarLab` / `tingapi/varlab` with the new names in `CLAUDE.md`, `VarLab/CLAUDE.md` and this file;
-   - add `DBLab/CLAUDE.md` (component rules, pointer to the root file);
-   - move Claude Code's memory folder for this project to the new path.
-7. **Commit:** commit the layout and docs. DBLab's own work in progress (the Betfair loader, contract 1.1) is
-   committed separately, once the human or the DBLab chat agrees it. Push, then check `origin/main`.
+## Done
 
-**Part D, Claude, after C works for a day (one 06:00 run):** finish the move by re-pointing everything to the new path.
-1. Point the scheduled task "GBGB daily update" at `E:\Claude\RacingLab\DBLab` (both the command and "Start in").
-2. Change VarLab's default `SRC_DB` and `DATA_NOTES` paths in `config.py`, and in `CLAUDE.md`.
-3. Recreate DBLab's `.venv` in place from a `pip freeze` of the old one (its launchers hold absolute paths).
-4. Remove the junction `E:\Claude\DBLab`.
-5. Check the next 06:00 run succeeds.
-
-From then on: one chat per folder, at `E:\Claude\RacingLab\DBLab`, `...\VarLab`, `...\VarLabLegacy` and `...\ModelLab`.
+- P0 (2026-12-10..12): monorepo `tingapi/racinglab`, DBLab moved in, the scheduled task on the new path.
+- P1 in substance (VarLab, 2026-12-12..24): canonical schema, `dblab_gbgb` adapter, engine, store and catalog,
+  families E1-E20, screens; stores 0.1-0.6. Consumer rules: `VarLab/docs/STORE.md`.
+- V1-V5 (VarLabLegacy, 2026-12-14..24): fork, copy, mapping, full build, hand-over; stores 0.1, 0.2.
+- ModelLab parts A and B (2026-12-19..21): input layer; the benchmark replication; the legacy assessment and
+  porting rounds 1-2 (2026-12-21..24).
+- DBLab: contract 2.0 exchange prices (2026-12-10), 2.1 track geometry and hare, 2.2 owner source; values as
+  published, screening is VarLab's (2026-12-23).

@@ -13,10 +13,10 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 
 | Folder | Role | Publishes |
 |---|---|---|
-| `DBLab/` | sources -> cleaned DuckDB (GBGB now, Betfair next) | `model.*` views + `model.contract` |
-| `VarLab/` | canonical schema, source adapters, feature engine, feature store | canonical + features contracts (P1) |
-| `VarLabLegacy/` | the legacy variable code (ported in Migrate\Cyber) fed from DBLab; VarLab's store layout; replaces the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `feat.catalog`) |
-| `ModelLab/` | targets, feature assessment, models, backtests | reports only |
+| `DBLab/` | sources -> cleaned DuckDB: GBGB results and exchange prices, history then daily | `model.*` views + `model.contract` |
+| `VarLab/` | standard (not model-based) variables: canonical schema, adapters, data-quality screens, feature engine, store | `varlab.duckdb` (`canon.*`, `feat.*`, `feat.contract`) |
+| `VarLabLegacy/` | throw-away: the legacy variable code (ported in Migrate\Cyber) on DBLab's data, to compare variable quality; frozen once porting closes; replaced the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `legacy.contract`) |
+| `ModelLab/` | (1) complex variables (models fitted on earlier years), (2) the final model; feature assessment, backtests | reports (complex variables to be published when built) |
 
 - **Dependency direction is one way.** A component reads only the **published contract** of the component upstream
   (versioned views or files, checked first). It never reads another component's internals, and never writes to
@@ -28,9 +28,8 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 
 | Contract | Owner | Where | Current |
 |---|---|---|---|
-| `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.x (VarLab supports major 2 only) |
-| `canonical.contract` | VarLab | to be defined in P1 (`VarLab/docs/CANONICAL.md`) | none yet |
-| `features.catalog` | VarLab | to be defined in P1 | none yet |
+| `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.2 (readers accept major 2 only) |
+| VarLab store (`canon.*`, `feat.*`, `feat.catalog`) | VarLab | `VarLab\outputs\varlab.duckdb`; check `feat.contract` first; rules in `VarLab\docs\STORE.md`, `CANONICAL.md` | 0.6 (2026-12-24; data 2014-01..2026-12-23; 1,831 features; canonical 0.1) |
 | `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout; check `legacy.contract` first; rules in `VarLabLegacy\docs\STORE.md` | 0.2 (2026-12-24; data 2014-01..2026-11; VarLab's data screens) |
 
 ## DBLab holds live data

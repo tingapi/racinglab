@@ -37,3 +37,15 @@ One dated line per decision, newest last. Component decisions live in each compo
   counted in a field and never opponents, for today's race as for past races. Supersedes VarLab's 2026-12-12 / 13
   'today's field = all declared runners'. Rule in the root `CLAUDE.md`; VarLab's code and store are brought in line
   from a VarLab chat (`VarLab/docs/STATUS.md`).
+
+- 2026-12-24: Structure (the human): DBLab sources the data; VarLab builds the standard (not model-based) variables and
+  the data-quality screens; VarLabLegacy is throw-away, frozen once porting closes; ModelLab has two jobs, (1) the
+  complex variables and (2) the final model. Supersedes ModelLab's 2026-12-19 line that complex features stay out
+  until revisited. VarLab builds no new complex variables; its complex research in `VarLab/tools` moves to ModelLab
+  (ROADMAP phase C). Dependencies unchanged: DBLab -> VarLab / VarLabLegacy -> ModelLab.
+- 2026-12-24: Standard and complex (the human approved recording this line): a **complex** variable is a learned
+  predictor of the race outcome, a model fitted on earlier years whose output is a win / place index or probability
+  (PLW, SEG, REC, place2, the GRU network, any stacking). A **standard** variable measures the dog or its connections
+  and is recomputed as-at from past runs, including ratings and filters whose few settings are tuned on the warm-up
+  years (speed_par, the Bayesian speed rating, event rates, Massey / Glicko, the collateral rating). Unclear cases
+  go to the human.

@@ -4,6 +4,10 @@ ModelLab turns features into assessed predictors, fitted models and backtests: t
 finishing-order models, staking backtests. The repo-root `CLAUDE.md` (component map, isolation, contracts) applies
 too.
 
+Two jobs (root `docs/DECISIONS.md`, 2026-12-24): (1) the **complex** variables, models fitted on earlier years that
+feed the final model (PLW, SEG, REC, place2, the GRU network, now research in `VarLab/tools`; ROADMAP phase C);
+(2) the **final model** of the probabilities. This supersedes the 2026-12-19 line that complex features stay out.
+
 ## Inputs: contracts only
 
 - VarLab's feature store and catalog (`varlab.*`, later `legacy.*`), once VarLab publishes its contract (P1).
