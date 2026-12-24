@@ -89,7 +89,7 @@ Signs from the correlation with winning over 2017-2019.
 | Measure | Meaning | Confidence |
 |---|---|---|
 | `nfp` | normalised finish position, -0.5 last to +0.5 winner | given; sign confirmed (higher wins) |
-| `nap` | normalised away position: as nfp, at the first crossing of the finish line | given; range -0.5..+0.5. Values outside it are errors (given): 15 rows in 2017-2019, sent to VarLabLegacy (`docs/requests/VARLABLEGACY_nap_range.md`) |
+| `nap` | normalised away position: as nfp, at the first crossing of the finish line | given; range -0.5..+0.5. Values outside it are errors (given): 15 rows in 2017-2019 in store 0.1, float32 underflow, NaN from store 0.2 (section 5) |
 | `nhp` | normalised home position: the runner's rank in the race on home time (the time from the away point to the finish), -0.5..+0.5; the dog that ran the home section fastest is at the good end | given |
 | `nglrp` | normalised gain-loss runner position: the runner's rank in the race on positions gained or lost between the away point and the finish | given (exact formula needs the legacy code) |
 | `ntp` | normalised trap (`low_ru_ntp`: drawn on the inside?) | guess |
@@ -172,6 +172,7 @@ against the store where its inputs allow. As before: for understanding the histo
 weight leaves float32's normal range after 882 days. So a mean resting only on runs 882-1,095 days old is rounding
 noise. That gives 97 out-of-range values in the store and about 0.1% of `hr_rw7_mea_ru_nap` unreliable; half-lives of
 14 days or more are safe. It also explains ModelLab's 0.02% of `rw7` mismatches, where ModelLab's float64 values are
-the true means. Until VarLabLegacy's store 0.2 makes these NaN, treat out-of-range values of `hr_rw7_mea_ru_nap`,
-`hgr_rw7_mea_ru_nap` and `hgkt_rw7_mea_ru_nglrp` as missing. Runs without a sectional are mostly races under 300 m
-(DBLab asked to confirm).
+the true means. VarLabLegacy's store 0.2 (2026-12-24) makes a 7-day mean resting only on underflowed weights NaN.
+Checked by ModelLab on 0.2: no value of `hr_rw7_mea_ru_nap`, `hgr_rw7_mea_ru_nap` or `hgkt_rw7_mea_ru_nglrp` lies
+outside +-0.5 beyond float32 rounding (7 values at 0.50000006, none higher; 97 out of range in 0.1). No workaround is
+needed from store 0.2 on. Runs without a sectional are mostly races under 300 m (DBLab asked to confirm).

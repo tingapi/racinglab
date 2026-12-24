@@ -51,6 +51,16 @@
   `NAP_RANGE_ANSWER.md`); checked (normcapmetresbehind 99.5-99.98%, entropyrating 100%, floorspeed 97.8-99.9%) and
   recorded in `docs/LEGACY_DEFINITIONS.md` section 5. The nap range is float32 underflow in legacy's 7-day means;
   until store 0.2, treat out-of-range values of three rw7 mean columns as missing.
+  VarLabLegacy store 0.2 published 2026-12-24 (contract OK: built 14:36, VarLab's screens f471289, DBLab 2.2 builds
+  51-52, 3,966,902 rows): the three rw7 means have no value outside +-0.5 beyond float32 rounding, so the workaround
+  is retired. ModelLab's legacy matrices (`outputs/legacy_assessment`, `legacy_porting`, `legacy_ports`) still hold
+  store 0.1's columns; not yet rerun on 0.2.
+  VarLab store 0.5 (2026-12-24, past prices at the off, a 60 s set beside them): benchmark re-matched (clogit
+  MATCH, LightGBM within 1.3e-11; same 662,588 rows as 0.4; reference made from an earlier 0.5 build, loaded with
+  --allow-drift). VarLab's suggested test (`reports/past_prices.md`, `src/modellab/bench/prices.py`; base = step 6
+  without its four vsm columns + 53 non-market ports): off set over the 60 s set +0.0003 panel (3/3) / +0.0004
+  walk-forward (2/2); 60 s adds nothing over the off set (-0.0002 / -0.0005); movement carries the off set's panel
+  gain (+0.0006, 3/3). Base + the 52 off columns beats step 6 + 71 ports by +0.0003 / +0.0003 (3/3, 2/2).
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
 

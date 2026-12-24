@@ -520,13 +520,13 @@ def followup_report():
 LGB = OUTPUTS / "legacy_lgbm"
 
 
-def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False, add=None, out=None):
+def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False, add=None, out=None, drop=None):
     """Baseline and baseline + legacy block with LightGBM as the benchmark's (bench/varlab_lgbm.py): the baseline's
     columns in LightGBM's order, then the block's legacy columns raw (NULL = missing); the Betfair start and VarLab's
     validation races per fold. Blocks: ALL, each family, COMBO, and the in-fold top 25 / 50 of all (the clogit
     follow-up's picks for that baseline and fold). Results are appended to LGB/races.parquet (rerun blocks replace).
     add: extra columns {name: array over the benchmark rows} (e.g. rebuilt legacy columns) that `extra` blocks can
-    name; out: the results folder (default LGB)."""
+    name; out: the results folder (default LGB); drop: baseline columns to leave out of every fit."""
     from .. import lgbm
     from . import varlab_lgbm as vg
     d, meta, names, X, _ = vg.filled_X()
@@ -547,7 +547,8 @@ def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False
     old_i = pd.read_parquet(LGB / "importance.parquet") if (LGB / "importance.parquet").exists() else None
     rows, imp, timing = [], [], {}
     for base in baselines:
-        bidx = [names.index(c) for c in lcols[lcols.step == base].sort_values("order").column]
+        bidx = [names.index(c) for c in lcols[lcols.step == base].sort_values("order").column
+                if c not in set(drop or ())]
         for (scheme, ty), train in FITS.items():
             tr, te = np.isin(year, train), year == ty
             tri, tei = np.flatnonzero(tr), np.flatnonzero(te)
