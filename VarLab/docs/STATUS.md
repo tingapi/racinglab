@@ -5,7 +5,7 @@
 - Store 0.6 plus feat.massey_s (6): 1,837 features in 50 tables, DBLab build 52. Store 0.6 kept as outputs/varlab_store06.duckdb. Note to ModelLab: docs/requests/MODELLAB_store07_massey_s.md.
 - E5 compute_massey_s: daily solves over the runners met in the window, Jacobi preconditioner (2.2 s a day, was 6 s; every solve converges), 28-day blocks in worker processes with bounded queueing. Build 346 s.
 - Checks: E5 tests 23 (two dogs by hand, a dog that has not run moves, same day ignored, blocks = one run, synthetic as-at gbgb / trots, live as-at); store vs research columns 2017-2019: correlation 1.0000000, NULLs identical, max difference 0.004 (research solves stopped short); full suite on the live 0.7: 280 passed, none skipped (36 min).
-- Next: store 0.8, the field-rule rebuild (root note docs/requests/VARLAB_store07_08.md; scope in the 2026-12-23 entry). Agreed (the human): no refits of PLW, SEG, REC, place2 or the GRU network (ModelLab's, phase C); the name stays 0.8 (STORE.md to say a minor version may change meanings while the major is 0). Open: whether 0.8 publishes meas.* and the GRU's lag inputs for phase C.
+- Next: store 0.8, the field-rule rebuild (root note docs/requests/VARLAB_store07_08.md; scope in the 2026-12-23 entry). Agreed (the human): no refits of PLW, SEG, REC, place2 or the GRU network (ModelLab's, phase C); the name stays 0.8 (STORE.md to say a minor version may change meanings while the major is 0). 0.8 also publishes meas.feat and meas.speed_par for phase C (the human); not the GRU's lag arrays, not cmp.*.
 
 ## 2026-12-24: store 0.6 live (legacy ports round 2, blocks 1 and 2)
 
