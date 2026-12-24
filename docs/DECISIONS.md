@@ -49,3 +49,8 @@ One dated line per decision, newest last. Component decisions live in each compo
   and is recomputed as-at from past runs, including ratings and filters whose few settings are tuned on the warm-up
   years (speed_par, the Bayesian speed rating, event rates, Massey / Glicko, the collateral rating). Unclear cases
   go to the human.
+- 2026-12-24: Porting stop rule (the human): legacy porting closes when, on VarLab's store 0.8, the 818 legacy
+  variables add under +0.0003 per race walk-forward over VarLab's set, or that gain's interval includes zero;
+  otherwise one more targeted round. VarLabLegacy is then frozen.
+- 2026-12-24: The field-rule rebuild is VarLab's store 0.8, started after 0.7 (the daily pairwise ratings) is done
+  (the human). The final legacy-gap measurement uses 0.8.
