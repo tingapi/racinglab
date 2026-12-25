@@ -5,7 +5,7 @@ import datetime as dt
 import duckdb
 import pytest
 
-from varlab import canonical, config, contract, source, sources
+from varlab import canonical, config, contract, quality, source, sources
 
 D = dt.date(2025, 6, 1)
 
@@ -103,10 +103,14 @@ def synthetic(tmp_path):
     con.close()
 
 
-def build_gbgb(con, table="canon.event", before_ts=None):
-    """canon.event from the synthetic DBLab source (contract check skipped: tests check it separately)."""
-    return canonical.build(con, sources.get("dblab_gbgb"), table=table, before_ts=before_ts, check=False,
-                           log=lambda *a: None)
+def build_gbgb(con, table="canon.event", before_ts=None, screen=True):
+    """canon.event from the synthetic DBLab source (contract check skipped: tests check it separately), screened as
+    the pipeline does (varlab.quality: Q0 leaves the field, the dogs that took part)."""
+    out = canonical.build(con, sources.get("dblab_gbgb"), table=table, before_ts=before_ts, check=False,
+                          log=lambda *a: None)
+    if screen and table == "canon.event":
+        quality.screen(con, table, log=lambda *a: None)
+    return out
 
 
 # ---- synthetic second source: trots-like, its own schema (src.trot.*) ----

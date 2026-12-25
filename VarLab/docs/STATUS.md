@@ -1,5 +1,21 @@
 # Status
 
+## 2026-12-25: store 0.8 live (the field rule)
+
+- Full rebuild into a fresh file from DBLab build 53 (contract 2.2, data to 2026-12-24), 2.5 h; then swapped in as outputs/varlab.duckdb (0.7 kept as outputs/varlab_store07.duckdb). feat.contract 0.8: 1,837 features in 50 tables. canon.event holds the field only (ran, dnf, disqualified in a race that counted): 4,836,237 entries, 3,983,920 race rows in every feat table (feat.h2h: 6 fewer, the one-runner races). meas.feat (94 columns) and meas.speed_par (52) hold field runs only.
+- Against 0.7 on 20,000 common races (outputs/reports/store08_vs_07.csv): 423 of 1,837 features differ: field-relative ones in about 10% of rows (the races with a non-runner); E12 trainer form and E13 grade levels widely but slightly (past fields); cc__wt_dev 3%; history speed / lap features by at most 0.003 (lap fit on the field); own-run features unchanged.
+- Live as-at tests exposed float noise (not leakage): behind_lnc's race mean and the E5 pair order were not repeatable; fixed (e20, e5) and the nine affected tables rebuilt (52 min). Full suite on 0.8: 285 passed (test_live_canon_matches_model_run now checks canon.event_raw = model.run, canon.event = the field, the rest flagged Q0).
+- Benchmark (outputs/benchmark/, 0.7's in outputs/benchmark_store07/): same 111,656 races; step 6 conditional logit 0.160129 / 0.158746 (0.7: 0.160103 / 0.158730), LightGBM 0.160317 / 0.160646 (0.160298 / 0.160246). BENCHMARK.md updated.
+- Note to ModelLab: docs/requests/MODELLAB_store08_field.md. Next: ModelLab rebuilds its frames on 0.8 (phase C).
+
+## 2026-12-25: store 0.8 code done, build next (docs/PLAN_STORE08.md)
+
+- Screen Q0 (quality.py): entries not in the field leave canon.event (kept in canon.event_raw, qa.flag); the other rules see the field only; n_declared dropped from canon.event. e6: today's and past markets normalised over the field only (a guard: DBLab keeps no non-runner prices, B6; 0 of 56,848 non-runners priced at 60 s since 2017). Field wording in e4, e6, e7, e9-e12, e20 and their catalog descriptions; E10's neighbour is the nearest occupied trap.
+- Tests: test fixtures now screen canon.event as the pipeline does (the walkover race leaves history by Q6: two E8 hand values updated); new tests/test_field.py (the store with non-runners, a void race and a priced non-runner equals the store without them, table by table; unscreened it does not); Q0 tests in test_quality. Non-live suite 258 passed.
+- Decision B: E9 and E10 OUTCOME refits move -0.18% / -0.31%: constants kept.
+- Docs: STORE (run-level tables meas.feat / meas.speed_par, the version wording), VARIABLE_NOTES, DATA_QUALITY (Q0), CANONICAL.
+- Next: the full build in a fresh file (outputs/varlab_store08.duckdb), then the checks and the benchmark.
+
 ## 2026-12-24: store 0.7 live (daily short-decay Massey ratings)
 
 - Store 0.6 plus feat.massey_s (6): 1,837 features in 50 tables, DBLab build 52. Store 0.6 kept as outputs/varlab_store06.duckdb. Note to ModelLab: docs/requests/MODELLAB_store07_massey_s.md.

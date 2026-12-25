@@ -2,7 +2,7 @@
 12 events, how often the dog has done it against what was expected of it, shrunk to the average by the evidence.
 
 For each event and each race run, the outcome y (0 / 1) and an expected rate e for a dog in that spot:
-  win, top3       e = 1 / runners, 3 / runners (field events; runners = took part, today = declared);
+  win, top3       e = 1 / runners, 3 / runners (field events; runners = took part, today too);
   the others      e = the base rate of the run's track x distance x trap over the 365 days before its day, shrunk to
                   the track x distance rate (K1 runs), itself shrunk to the all-tracks rate (trap events).
 Per dog, the counts A = sum y and E = sum e over its race runs (2+ took part) on days before the race day, decayed
@@ -14,7 +14,7 @@ Events and what they need: win, top3 (core); led_early (first at the first timin
 measured early time as E10's VALID); break_slow, break_quick, tr_any, tr_early, tr_severe, line_rails, line_wide,
 fin_strong, fin_weak (the comment flags of meas.feat; comments, runs with a parsed comment). Features per event:
 br__{event}__ae, __sd, __p, __exp (E, the expected count behind the rate); for win, top3, led_early, break_slow also
-__share (p / the declared field's sum of p) and __rank (1 = highest p in the field).
+__share (p / the field's sum of p) and __rank (1 = highest p in the field).
 
 a and h per event (PARAMS) are fitted by fit() on FIT (2014 burn-in), by the Bernoulli log-likelihood of every run's
 outcome given p from the runs before its day, and kept as constants; refit when the comment flags, the early ranks or
@@ -71,8 +71,8 @@ def _features():
         out[f"br__{k}__p"] = f"chance the dog {w} today: today's expected rate x br__{k}__ae (at most 0.995)"
         out[f"br__{k}__exp"] = f"expected count E behind br__{k}__ae (decayed): the evidence"
         if k in FIELD_REL:
-            out[f"br__{k}__share"] = f"br__{k}__p / the declared field's sum of it"
-            out[f"br__{k}__rank"] = f"rank of br__{k}__p in the declared field (1 = highest)"
+            out[f"br__{k}__share"] = f"br__{k}__p / the field's sum of it"
+            out[f"br__{k}__rank"] = f"rank of br__{k}__p in the field (1 = highest)"
     return out
 
 
@@ -198,7 +198,7 @@ def base_sql(runs, events, trap):
 
 def load(con, runs="meas.feat", events="canon.event", race_ids=None, evs_list=None):
     """Rows sorted by (dog, day): race runs (2+ took part: outcome, expected, valid per event) and the race entries of
-    `events` (race_ids or all) as targets (expected for today's spot, field = every declared entry)."""
+    `events` (race_ids or all) as targets (expected for today's spot, field = the runners that took part)."""
     evl = list(EVENTS if evs_list is None else evs_list)
     field = [k for k in evl if k in FIELD]
     trap = [k for k in evl if k in TRAP]

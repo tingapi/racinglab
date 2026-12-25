@@ -3,7 +3,7 @@ import pytest
 
 from conftest import TROTS, build_gbgb
 
-from varlab import asat, canonical, config
+from varlab import asat, canonical, config, quality
 
 
 def _events(con):
@@ -41,7 +41,8 @@ def test_truncated_keeps_full_event_seq(synthetic):
 
 
 def test_live_canon_matches_model_run():
-    """Integration: outputs/varlab.duckdb canon.event has one row per model.run row (run build-canon first)."""
+    """Integration: canon.event_raw has one row per model.run row, and canon.event one per entry of it in the field
+    (screen Q0: took part in a race that counted), the rest flagged Q0 (run build-canon first)."""
     if not (config.VARLAB_DB.exists() and config.SRC_DB.exists()):
         pytest.skip("build-canon not run yet")
     try:
@@ -62,10 +63,20 @@ def test_live_canon_matches_model_run():
         if built_from != now:
             pytest.skip(f"canon.event built from source build {built_from}, source is now {now}: rebuild")
         diff = con.execute("""SELECT count(*) FROM (
-            (SELECT race_id, runner_id FROM canon.event EXCEPT ALL SELECT race_id, dog_id FROM src.model.run)
+            (SELECT race_id, runner_id FROM canon.event_raw EXCEPT ALL SELECT race_id, dog_id FROM src.model.run)
             UNION ALL
-            (SELECT race_id, dog_id FROM src.model.run EXCEPT ALL SELECT race_id, runner_id FROM canon.event))""").fetchone()[0]
+            (SELECT race_id, dog_id FROM src.model.run EXCEPT ALL SELECT race_id, runner_id FROM canon.event_raw))"""
+                           ).fetchone()[0]
         assert diff == 0
+        field = f"SELECT race_id, runner_id FROM canon.event_raw WHERE {quality.IN_FIELD}"
+        diff = con.execute(f"""SELECT count(*) FROM (
+            (SELECT race_id, runner_id FROM canon.event EXCEPT ALL {field})
+            UNION ALL
+            ({field} EXCEPT ALL SELECT race_id, runner_id FROM canon.event))""").fetchone()[0]
+        assert diff == 0
+        n_raw, n_ev, n_q0 = con.execute("""SELECT (SELECT count(*) FROM canon.event_raw), (SELECT count(*) FROM canon.event),
+            (SELECT count(*) FROM qa.flag WHERE rule = 'Q0')""").fetchone()
+        assert n_raw - n_ev == n_q0
     finally:
         con.close()
 
@@ -73,7 +84,7 @@ def test_live_canon_matches_model_run():
 # ---- canonical schema: validation, capabilities, a second source ----
 
 def test_gbgb_canonical_columns_and_capabilities(synthetic):
-    build_gbgb(synthetic)
+    build_gbgb(synthetic, screen=False)                 # the canonical layer itself (the screen drops n_declared)
     cols = [r[0] for r in synthetic.execute("DESCRIBE canon.event").fetchall()]
     assert cols[:len(canonical.NAMES)] == canonical.NAMES  # canonical first, in order
     assert all(c.startswith("x_") for c in cols[len(canonical.NAMES):])

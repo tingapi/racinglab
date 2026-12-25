@@ -16,8 +16,8 @@ BORN = dt.date(2015, 6, 1)
 
 
 def row(race, dog, day, pos, t, *, kind="race", status="ran", early=5.0, dist=480.0, w=30.0, born=BORN, sex="d",
-        trap=None, going=0.0, dh=False, btn=1.0):
-    return (race, dog, D0 + dt.timedelta(days=day), race * 10, kind, "resulted", status, pos, dh, t, early, dist, w,
+        trap=None, going=0.0, dh=False, btn=1.0, rstatus="resulted"):
+    return (race, dog, D0 + dt.timedelta(days=day), race * 10, kind, rstatus, status, pos, dh, t, early, dist, w,
             born, sex, trap or dog, going, btn, 1)
 
 
@@ -167,23 +167,37 @@ def test_track_distance_time_check_is_as_at():
     assert (30, None, "Q3c") in f and not any(q == "Q3c" and r != 30 for r, _, q in f)
 
 
-def test_sectional_and_finish_time_rules_cover_every_entry():
-    """VarLabLegacy's report: sectionals of 0 and sectionals longer than the finish time, also on void and
-    disqualified entries; and finish times of 0."""
+def test_sectional_and_finish_time_rules_cover_every_entry_of_the_field():
+    """VarLabLegacy's report: sectionals of 0 and sectionals longer than the finish time, also on disqualified
+    entries; and finish times of 0. Void entries are not in the field (Q0), so no other rule sees them."""
     rows = good(1, 0) + [row(1, 7, 0, None, 28.0, status="void", early=0.0),
-                         row(1, 8, 0, None, 24.8, status="void", early=24.8),
+                         row(1, 8, 0, 4, 24.8, status="dnf", early=24.8),
                          row(1, 9, 0, None, 0.0, status="disqualified", early=5.1)]
     con = table(rows)
     f = flagged(con)
-    assert {(1, 7, "Q8"), (1, 8, "Q8"), (1, 9, "Q8f")} <= f and (1, 9, "Q8") not in f
+    assert {(1, 7, "Q0"), (1, 8, "Q8"), (1, 9, "Q8f")} <= f and (1, 9, "Q8") not in f
+    assert not any(d == 7 and q != "Q0" for _, d, q in f)
     Q.flags(con, "ev", "fl", temp=True)
     got = dict((d, (t, e)) for d, t, e in con.execute(
         f"SELECT runner_id, finish_time_s, early_time_s FROM ({Q.screened_sql('ev', 'fl')}) WHERE runner_id >= 7").fetchall())
-    assert got == {7: (28.0, None), 8: (24.8, None), 9: (None, 5.1)}
+    assert got == {8: (24.8, None), 9: (None, 5.1)}
 
 
-def test_weight_and_age_rules_cover_non_runners():
-    """Field features (e.g. the age rank) read every declared entry, so Q1 and Q5 do too."""
-    rows = good(1, 0) + [row(1, 9, 0, None, None, status="non_runner", w=0.0, born=dt.date(2018, 3, 1))]
-    f = flagged(table(rows))
-    assert {(1, 9, "Q1"), (1, 9, "Q5")} <= f and not any(q not in ("Q1", "Q5") for _, _, q in f)
+def test_field_screen_removes_entries_that_did_not_take_part():
+    """Q0 (the human, 2026-12-25): non-runner and void entries, and every entry of a void or no-result race, leave
+    canon.event (kept in the raw table and qa.flag); the other rules see only the field."""
+    rows = (good(1, 0) + [row(1, 9, 0, None, None, status="non_runner", w=0.0, born=dt.date(2018, 3, 1))]
+            + good(2, 1, rstatus="void") + [row(2, 8, 1, None, None, status="dnf", rstatus="void")]
+            + [row(3, d, 2, None, None, status="non_runner", rstatus="no_result") for d in (1, 2)]
+            + good(4, 3, kind="trial") + [row(4, 7, 3, None, None, kind="trial", status="void", early=0.0)])
+    con = table(rows)
+    f = flagged(con)
+    q0 = {(r, d) for r, d, q in f if q == "Q0"}
+    assert q0 == {(1, 9), (2, 1), (2, 2), (2, 3), (2, 8), (3, 1), (3, 2), (4, 7)}
+    assert not any(q != "Q0" for r, d, q in f if (r, d) in q0 or r in (2, 3))   # no other rule sees them
+    con.execute("ALTER TABLE ev ADD COLUMN n_declared INTEGER")
+    Q.flags(con, "ev", "fl", temp=True)
+    sc = con.execute(f"SELECT * FROM ({Q.screened_sql('ev', 'fl', con)})").df()
+    assert sorted(zip(sc.race_id, sc.runner_id)) == [(1, 1), (1, 2), (1, 3), (4, 1), (4, 2), (4, 3)]
+    assert "n_declared" not in sc.columns
+    assert con.execute("SELECT count(*) FROM ev").fetchone()[0] == len(rows)       # the raw table keeps them all

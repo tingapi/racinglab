@@ -1,7 +1,7 @@
 """E4 field-relative families (docs/PILOT.md step 4): race shape, head to head, match-up.
 
-Today's field is every declared runner of the race (a withdrawal after declaration is a result, so it cannot be
-removed as-at; DATA_NOTES R2). Inputs about today's runners are their stored as-at features (feat.*: computed only
+Today's field is the runners that took part (root CLAUDE.md; store 0.8): canon.event holds only them (screen Q0;
+a non-runner is withdrawn before the off, so the field is known before it; DATA_NOTES R2). Inputs about today's runners are their stored as-at features (feat.*: computed only
 from earlier days, each verified by the harness), so these families only combine them within the race; the harness
 checks that they read nothing else of today's race (results).
 

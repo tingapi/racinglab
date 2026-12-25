@@ -1,8 +1,8 @@
 """E7 within-race transforms (docs/PILOT.md step 7) of the core features (features/core_set.py, chosen by
 features.core.select).
 
-For each core feature x and each race, over today's field (all declared runners, as in step 4; a later withdrawal
-is a result, so it cannot shape the field), using the runners where x is known:
+For each core feature x and each race, over today's field (the runners that took part, as in step 4: canon.event
+after screen Q0), using the runners where x is known:
   trf_rank__x  percentile rank in the field, 0 = lowest, 1 = highest (ties averaged; 0.5 when only one is known)
   trf_dm__x    x - the field mean
   trf_z__x     (x - the field mean) / the field sd (NULL when fewer than two are known or the sd is 0)
@@ -16,7 +16,7 @@ from . import core_set, e1, e4, e5, e6
 TBL = "trf"
 CHUNKS = 8
 KINDS = ("rank", "dm", "z")
-FIELD_WHERE = "race_kind = 'race'"            # every declared entry of the race (not entry_status: a result)
+FIELD_WHERE = "race_kind = 'race'"            # every entry of the race: canon.event holds only the field (Q0)
 MODULES = (e1, e4, e5, e6)
 
 

@@ -8,7 +8,7 @@ Model, per dog, day by day over its clean runs (clean_run) of the trouble-correc
   new dog  a ~ N(M0, P0); phi (the dog's consistency) starts at 1 with the weight of NU0 runs and is learned from
            the dog's own prediction errors (a += 1/2, b += phi e^2 / 2V, phi = b / a)
 Non-clean runs carry no information. A target runner on day D gets the state from runs of earlier days only (the
-as-at rule); the target rows are today's declared entries (never entry_status, a result).
+as-at rule); the target rows are today's field, the runners that took part (canon.event after screen Q0).
 
 Race probabilities: the runners' next runs taken as independent N(mu_i, sd_pred_i^2) (higher = faster):
 P(i beats j) = Phi((mu_i - mu_j) / sqrt(sd_i^2 + sd_j^2)); P(win), P(top 2), P(top 3) by a Gauss-Hermite integral
@@ -45,7 +45,7 @@ FEATURES = {
     "bys__sd_noise": "the dog's run-to-run noise s.d. in a race (its consistency), learned from its residuals",
     "bys__sd_pred": "predictive s.d. of the next race run: sqrt(sd_post^2 + sd_noise^2)",
     "bys__n_runs": "clean runs (races and trials) behind the rating",
-    "bys__p_win": "P(fastest of the declared field), independent normal runs",
+    "bys__p_win": "P(fastest of the field), independent normal runs",
     "bys__log_p_win": "log of bys__p_win",
     "bys__p_top2": "P(in the first two), as above",
     "bys__p_top3": "P(in the first three), as above",
@@ -226,8 +226,8 @@ def sd_out(sd_pred, outcome=None):
 
 
 def fit_outcome(con, events="canon.event", runs="meas.feat", params=None, log=print):
-    """lam, tau maximising the mean log p_win of FIT's race winners (p_win over the declared field, renormalised over
-    the runners that took part; races with one winner). Returns (outcome, info)."""
+    """lam, tau maximising the mean log p_win of FIT's race winners (p_win over the field, the runners that took
+    part; races with one winner). Returns (outcome, info)."""
     from scipy.optimize import minimize
     d = load(con, runs, events)
     r = run(d, params or PARAMS)

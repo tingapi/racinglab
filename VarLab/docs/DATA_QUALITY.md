@@ -20,11 +20,12 @@ the human on 2026-12-23 (`docs/DECISIONS.md`). Code: `src/varlab/quality.py`; te
 
 ## Rules (thresholds in `varlab.quality`)
 
-Rules apply to the runs that took part, except Q1 and Q5, which apply to every declared entry (field
-features such as the age rank use non-runners too).
+Q0 runs first and removes every entry that is not in the field. The other rules see only the entries Q0 keeps
+(store 0.8; until 0.7 Q1, Q5 and Q8 also screened every declared entry, because field features read non-runners).
 
 | Rule | Level | Check | Action |
 |---|---|---|---|
+| Q0 | entry | not in the field: a non-runner or void entry, or any entry of a void or no-result race (the human, 2026-12-25; root `CLAUDE.md`, the field rule) | **row removed** from `canon.event`; it stays in `canon.event_raw` and `qa.flag` |
 | Q1 | entry | weight outside 18-45 kg (0 = not given) | weight blank |
 | Q1b | run | weight more than 4 kg from the median of the dog's last 3 valid weights, the latest within 60 days | weight blank |
 | Q2 | race | distance outside 200-1,100 m (0 = not given; hand-slip trials of 60-150 m) | distance blank (no speed or par; times relative to the race and places kept) |

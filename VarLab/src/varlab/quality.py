@@ -7,7 +7,10 @@ its structure is broken); as-at (a rule reads only the run's own race and the do
 recorded in qa.flag and counted per build.
 
 screen(con) runs after canonical.build: the as-published table is kept as canon.event_raw, qa.flag lists every
-flag, and canon.event is rewritten with the screened values and a column qa_time ('ok', or 'invalid': the run's
+flag, and canon.event is rewritten with the screened values and a column qa_time. Q0 (the field, the human,
+2026-12-25) runs first: an entry that did not take part in a race that counted (a non-runner or void entry, or any
+entry of a void or no-result race) is removed from canon.event (kept in canon.event_raw and qa.flag); the other rules
+see only the entries Q0 keeps, so canon.event is the field (root CLAUDE.md). The rest of qa_time ('ok', or 'invalid': the run's
 times are not credible, so it has no time measures at all; a slow run is not invalid, it simply has no time, which
 meas.run reads as well beaten). market_screen(con) writes qa.market: one row per (race, exchange, market, point)
 snapshot with its book check (built by varlab.market.build_screen); varlab.market serves only the snapshots
@@ -30,11 +33,15 @@ PRICE_LO, PRICE_HI = 1.01, 1000.0           # M2
 SP_RATIO = 5.0                              # M3 (flag only)
 
 TOOK_PART = "('ran', 'dnf', 'disqualified')"
+NO_FIELD_RACE = "('void', 'no_result')"   # Q0: race statuses with no field
+IN_FIELD = f"entry_status IN {TOOK_PART} AND coalesce(race_status, '') NOT IN {NO_FIELD_RACE}"
 
 # rule -> (level, action, description); action: the field blanked, 'times' (qa_time invalid), 'race' (left out of
-# history: race_status 'qa_excluded'), or 'flag' (recorded only)
+# history: race_status 'qa_excluded'), 'row' (the entry removed), or 'flag' (recorded only)
 RULES = {
-    "Q1": ("run", "weight_kg", f"(any entry) weight outside {WEIGHT_LO:g}-{WEIGHT_HI:g} kg (0 = not given)"),
+    "Q0": ("run", "row", "did not take part in a race that counted (non-runner or void entry, or a void or "
+                         "no-result race): removed, kept in canon.event_raw"),
+    "Q1": ("run", "weight_kg", f"weight outside {WEIGHT_LO:g}-{WEIGHT_HI:g} kg (0 = not given)"),
     "Q1b": ("run", "weight_kg", f"weight more than {WEIGHT_JUMP_KG:g} kg from the median of the dog's last 3 valid "
                                 f"weights, the latest within {WEIGHT_JUMP_DAYS} days"),
     "Q2": ("race", "distance_m", f"distance outside {DIST_LO:g}-{DIST_HI:g} m (0 = not given; short hand-slip trials)"),
@@ -44,12 +51,12 @@ RULES = {
     "Q3c": ("race", "times", f"winning time over {TD_FAST:.0%} faster or {TD_SLOW:.0%} slower than the median winning "
                              f"time of the earlier {TD_DAYS} days' races of the same kind at the track and distance "
                              f"(at least {TD_MIN_RACES})"),
-    "Q5": ("run", "born_month", "(any entry) age at the race under 14 months or over 8 years (or born after the race)"),
+    "Q5": ("run", "born_month", "age at the race under 14 months or over 8 years (or born after the race)"),
     "Q6": ("race", "race", "resulted race with no winner, two winners without a dead heat, under 2 runners, or a trap "
                            "used twice"),
     "Q7": ("race", "times", f"a finisher placed ahead of another but timed over {TIME_ORDER_TOL:g} s slower"),
-    "Q8": ("run", "early_time_s", "(any entry) early (sectional) time <= 0 or >= the finish time"),
-    "Q8f": ("run", "finish_time_s", "(any entry) finish time <= 0"),
+    "Q8": ("run", "early_time_s", "early (sectional) time <= 0 or >= the finish time"),
+    "Q8f": ("run", "finish_time_s", "finish time <= 0"),
     "Q9": ("run", "flag", "the dog ran earlier the same day"),
     "Q10": ("run", "flag", "sex differs from the dog's previous run"),
     "Q11": ("race", "going_value", f"going outside {GOING_LO:g} .. {GOING_HI:g}"),
@@ -58,8 +65,9 @@ RULES = {
 
 FLAG_SQL = f"""
 CREATE OR REPLACE {{temp}} TABLE {{flags}} AS
-WITH e AS (SELECT * FROM {{src}}),
-tp AS (SELECT * FROM e WHERE entry_status IN {TOOK_PART}),
+WITH a AS (SELECT * FROM {{src}}),
+e AS (SELECT * FROM a WHERE {IN_FIELD}),   -- the other rules see the field only
+tp AS (SELECT * FROM e),
 spd AS (SELECT race_id, runner_id, distance_m / finish_time_s AS v FROM tp
         WHERE entry_status = 'ran' AND finish_time_s > 0 AND distance_m BETWEEN {DIST_LO} AND {DIST_HI}),
 rspd AS (SELECT race_id, median(v) AS mv FROM spd GROUP BY 1),
@@ -90,7 +98,8 @@ st AS (SELECT race_id, any_value(race_kind) AS kind,
 seqd AS (SELECT race_id, runner_id, race_date, sex,
                 lag(race_date) OVER d AS pdate, lag(sex) OVER d AS psex
          FROM tp WINDOW d AS (PARTITION BY runner_id ORDER BY event_seq))
-SELECT race_id, runner_id, 'Q1' AS rule, weight_kg AS value FROM e
+SELECT race_id, runner_id, 'Q0' AS rule, NULL::DOUBLE AS value FROM a WHERE NOT coalesce({IN_FIELD}, FALSE)
+UNION ALL SELECT race_id, runner_id, 'Q1', weight_kg FROM e
   WHERE weight_kg IS NOT NULL AND NOT (weight_kg BETWEEN {WEIGHT_LO} AND {WEIGHT_HI})
 UNION ALL SELECT race_id, runner_id, 'Q1b', weight_kg - mw FROM wv
   WHERE mw IS NOT NULL AND race_date - lastd <= {WEIGHT_JUMP_DAYS} AND abs(weight_kg - mw) > {WEIGHT_JUMP_KG}
@@ -126,13 +135,15 @@ def flags(con, src="canon.event", out="qa.flag", temp=False):
     return out
 
 
-def screened_sql(src, flag_table):
-    """`src`'s columns with the screened values, plus qa_time."""
+def screened_sql(src, flag_table, con=None):
+    """`src`'s columns with the screened values, plus qa_time; Q0 rows removed."""
     by_col = {}
     for r, (_, act, _) in RULES.items():
-        if act not in ("times", "race", "flag"):
+        if act not in ("times", "race", "flag", "row"):
             by_col.setdefault(act, []).append(r)
     repl = ", ".join(f"CASE WHEN list_has_any(_q, {rs!r}) THEN NULL ELSE {c} END AS {c}" for c, rs in by_col.items())
+    cols = {r[0] for r in con.execute(f"DESCRIBE {src}").fetchall()} if con is not None else set()
+    drop = ", n_declared" if "n_declared" in cols else ""   # a declaration count means nothing (Q0)
     return f"""
         WITH f AS (SELECT * FROM {flag_table}),
         fr AS (SELECT race_id, runner_id, list(rule) AS q FROM f WHERE runner_id IS NOT NULL GROUP BY 1, 2),
@@ -140,10 +151,10 @@ def screened_sql(src, flag_table):
         j AS (SELECT e.*, coalesce(fr.q, []::VARCHAR[]) || coalesce(fc.q, []::VARCHAR[]) AS _q FROM {src} e
               LEFT JOIN fr ON fr.race_id = e.race_id AND fr.runner_id = e.runner_id
               LEFT JOIN fc ON fc.race_id = e.race_id)
-        SELECT * EXCLUDE (_q) REPLACE ({repl},
+        SELECT * EXCLUDE (_q{drop}) REPLACE ({repl},
                CASE WHEN list_has_any(_q, ['Q6']) THEN 'qa_excluded' ELSE race_status END AS race_status),
                CASE WHEN list_has_any(_q, ['Q3', 'Q3b', 'Q3c', 'Q7']) THEN 'invalid' ELSE 'ok' END AS qa_time
-        FROM j"""
+        FROM j WHERE NOT list_has_any(_q, ['Q0'])"""
 
 
 def screen(con, table="canon.event", log=print):
@@ -157,7 +168,7 @@ def screen(con, table="canon.event", log=print):
     else:
         con.execute(f"CREATE OR REPLACE TABLE {raw} AS SELECT * FROM {table}")
     flags(con, raw, "qa.flag")
-    con.execute(f"CREATE OR REPLACE TABLE {table} AS {screened_sql(raw, 'qa.flag')} ORDER BY event_seq, start_pos, runner_id")
+    con.execute(f"CREATE OR REPLACE TABLE {table} AS {screened_sql(raw, 'qa.flag', con)} ORDER BY event_seq, start_pos, runner_id")
     for rule, n in counts(con, "qa.flag"):
         log(f"  {rule:4s} {n:>8,}  {RULES[rule][2]}")
     log(f"{table}: screened ({time.time() - t0:,.0f}s); as published in {raw}")

@@ -31,7 +31,7 @@ FEATURES = {
                  "the race day; 0 = as rated)",
     "btf__form_sd": "posterior s.d. of btf__form (how sure the trainer's form is)",
     "btf__runs": "surprises behind btf__form",
-    "btf__form_rel": "btf__form less the declared field's mean of it",
+    "btf__form_rel": "btf__form less the field's mean of it",
     "btf__ae_win": "trainer's wins against E9 p_win, Gamma-Poisson shrunk ((a + wins) / (a + sum p_win), decayed)",
     "btf__ae_win_sd": "s.d. of btf__ae_win",
     "btf__exp_win": "sum of E9 p_win behind btf__ae_win (decayed): the evidence",

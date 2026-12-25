@@ -381,7 +381,7 @@ def _pairs(con, runs, lo, hi):
         SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
                a.nfp - b.nfp AS d_nfp, a.speed_par - b.speed_par AS d_speed_par
         FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
-        ORDER BY day""").fetchnumpy()
+        ORDER BY day, a.race_id, i, j""").fetchnumpy()   # a fixed order: the sums and the solves then repeat exactly
 
 
 def _keener_h(x):
@@ -546,7 +546,7 @@ def _short_pairs(con, runs, lo, hi):
         SELECT a.runner_id AS i, b.runner_id AS j, (a.race_date - {DAY0})::INTEGER AS day,
                a.nfp - b.nfp AS d_nfp, a.behind_lnc - b.behind_lnc AS d_bhd
         FROM r a JOIN r b ON a.race_id = b.race_id AND a.runner_id < b.runner_id
-        ORDER BY day""").fetchnumpy()
+        ORDER BY day, a.race_id, i, j""").fetchnumpy()   # a fixed order: the sums and the solves then repeat exactly
 
 
 def compute_massey_s(con, events, runs, race_ids=None, caps=frozenset(), on_chunk=None, log=None):

@@ -47,7 +47,9 @@ but NULL (validated), and a feature needing that group is skipped and reported.
 An adapter (`canonical.Adapter`) gives a SELECT of every canonical column except `event_seq`, the capability groups it
 supplies (with notes), a build id and an optional contract check. `canonical.build` checks the source, ranks
 `event_seq`, and validates: every column with its type, extras prefixed `x_`, enum values, NULL columns for undeclared
-groups, `source` on every row, one row per `(race_id, runner_id)`.
+groups, `source` on every row, one row per `(race_id, runner_id)`. The canonical table holds every declared entry;
+the screen (`varlab.quality`, `docs/DATA_QUALITY.md`) keeps it as `canon.event_raw` and rewrites `canon.event` with
+the field only (rule Q0: entries that took part in races that counted) and without `n_declared` (store 0.8).
 
 | Adapter | Where | Supplies |
 |---|---|---|

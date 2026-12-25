@@ -43,10 +43,11 @@ def test_plan_follows_cross_set():
 
 
 def test_connections_leave_the_dog_out(gbgb):
-    # race 5 (day 2): trainer 1's earlier runs are dogs 1, 2, 3 x 2 each; each runner sees the other dogs' 4
+    # race 5 (day 2): trainer 1's earlier race runs are races 2 (dogs 1, 2, 3) and 4 (dogs 1, 2); the walkover race 3
+    # is out of history (screen Q6). Dog 1 sees the other dogs' 3, dog 3 the other dogs' 4
     rows = gbgb.execute("""SELECT runner_id, "oth_trn__run__n__all" FROM feat.xs_trn WHERE race_id = 5
                            ORDER BY runner_id""").fetchall()
-    assert [r[1] for r in rows] == [4.0, 4.0]
+    assert [r[1] for r in rows] == [3.0, 4.0]
 
 
 def test_catalog_matches_tables(gbgb):
@@ -69,7 +70,7 @@ def test_own_runs_left_in_is_caught_as_a_change(gbgb, monkeypatch):
     orig = L.compute_nodes
     monkeypatch.setattr(L, "compute_nodes", lambda *a, **k: orig(*a, **{**k, "exclude_self": False}))
     _, g, _ = e8.compute(gbgb, "xs_trn", "canon.event", "meas.feat", [5], caps)
-    assert list(f["oth_trn__run__n__all"]) == [4.0, 4.0] and list(g["oth_trn__run__n__all"]) == [6.0, 6.0]
+    assert list(f["oth_trn__run__n__all"]) == [3.0, 4.0] and list(g["oth_trn__run__n__all"]) == [5.0, 5.0]
 
 
 def test_as_at_on_synthetic_trots(trots):

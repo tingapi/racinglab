@@ -13,11 +13,11 @@
             m120 -> m060, late money m060 -> off, the whole move m120 -> off. Decayed means per runner and per
             trainer; the last priced run.
 
-Probabilities: q = 2 / (back + lay) where both prices exist, else 1 / back or 1 / lay; normalised over the runners
-priced at that point (DATA_NOTES B7: a missing price is not a drifting dog). The place market is normalised to k
-places, k = the rounded sum of its raw q. Features are NULL where the race is not priced.
-Caveat (DBLab, B6): prices are kept only for runners that ran, so a dog withdrawn after 60 s has no m060 price.
-Withdrawals at that stage are rare; the model scores runners only.
+Probabilities: q = 2 / (back + lay) where both prices exist, else 1 / back or 1 / lay; normalised over the field's
+runners priced at that point (DATA_NOTES B7: a missing price is not a drifting dog). The field is the runners that
+took part (root CLAUDE.md; store 0.8): a price of any other dog is never read, today's race or past. The place
+market is normalised to k places, k = the rounded sum of its raw q. Features are NULL where the race is not priced.
+DBLab keeps prices only for runners that ran (B6), so the field restriction is a guard (tests/test_field.py).
 """
 import numpy as np
 
@@ -77,7 +77,7 @@ WITH t AS (SELECT source, race_id, runner_id, start_pos FROM {events} WHERE race
 tr AS (SELECT DISTINCT race_id FROM t),
 w AS (SELECT race_id, dog_id AS runner_id, point, back0, lay0, coalesce(back0_vol, 0) + coalesce(lay0_vol, 0) AS depth,
              {q} AS q
-      FROM {price} WHERE exchange = 'BF' AND market = 'WIN' AND {cur} AND race_id IN (SELECT race_id FROM tr)),
+      FROM {price} WHERE exchange = 'BF' AND market = 'WIN' AND {cur} AND (race_id, dog_id) IN (SELECT race_id, runner_id FROM t)),   -- the field only
 wn AS (SELECT *, q / sum(q) OVER (PARTITION BY race_id, point) AS p FROM w WHERE q IS NOT NULL),
 wp AS (SELECT race_id, runner_id, {path_cols},
               max(p) FILTER (WHERE point = '{pt}') AS p,
@@ -86,9 +86,9 @@ wp AS (SELECT race_id, runner_id, {path_cols},
               max(depth) FILTER (WHERE point = '{pt}') AS depth, max(q) FILTER (WHERE point = '{pt}') AS q
        FROM wn GROUP BY 1, 2),
 pl AS (SELECT race_id, dog_id AS runner_id, {q} AS q FROM {price}
-       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{pt}' AND {cur} AND race_id IN (SELECT race_id FROM tr)),
+       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{pt}' AND {cur} AND (race_id, dog_id) IN (SELECT race_id, runner_id FROM t)),
 bd AS (SELECT race_id, dog_id AS runner_id, {q} AS q FROM {price}
-       WHERE exchange = 'BD' AND market = 'WIN' AND point = '{pt}' AND {cur} AND race_id IN (SELECT race_id FROM tr)),
+       WHERE exchange = 'BD' AND market = 'WIN' AND point = '{pt}' AND {cur} AND (race_id, dog_id) IN (SELECT race_id, runner_id FROM t)),
 mk AS (SELECT race_id, max(matched) AS matched FROM {mkt}
        WHERE exchange = 'BF' AND market = 'WIN' AND point = '{pt}' AND {cur} AND race_id IN (SELECT race_id FROM tr)
        GROUP BY 1),
@@ -204,8 +204,10 @@ def compute_current(con, events, race_ids=None, views=None):
 # ---------------------------------------------------------------- past races against their market
 
 PAST_SQL = """
-WITH w AS (SELECT race_id, dog_id AS runner_id, point, {q} AS q FROM {price}
-           WHERE exchange = 'BF' AND market = 'WIN' AND point IN ('m120', '{pt}', '{off}')),
+WITH fld AS (SELECT race_id, runner_id FROM {runs} WHERE race_kind = 'race'),   -- the field: runners that took part
+w AS (SELECT race_id, dog_id AS runner_id, point, {q} AS q FROM {price}
+           WHERE exchange = 'BF' AND market = 'WIN' AND point IN ('m120', '{pt}', '{off}')
+             AND (race_id, dog_id) IN (SELECT race_id, runner_id FROM fld)),
 wn AS (SELECT race_id, runner_id, point, q / sum(q) OVER (PARTITION BY race_id, point) AS p,
               count(*) OVER (PARTITION BY race_id, point) AS n FROM w WHERE q IS NOT NULL),
 -- p, n: the off (the reference for a past result); p60, p120: the moves before it
@@ -214,7 +216,8 @@ wp AS (SELECT race_id, runner_id, max(p) FILTER (WHERE point = '{off}') AS p, ma
        FROM wn GROUP BY 1, 2),
 wr AS (SELECT *, rank() OVER (PARTITION BY race_id ORDER BY p DESC) AS rk FROM wp WHERE p IS NOT NULL),
 pl AS (SELECT race_id, dog_id AS runner_id, {q} AS q FROM {price}
-       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{off}'),
+       WHERE exchange = 'BF' AND market = 'PLACE' AND point = '{off}'
+         AND (race_id, dog_id) IN (SELECT race_id, runner_id FROM fld)),
 pk AS (SELECT race_id, runner_id, q / sum(q) OVER (PARTITION BY race_id) * round(sum(q) OVER (PARTITION BY race_id)) AS pp,
               round(sum(q) OVER (PARTITION BY race_id)) AS k FROM pl WHERE q IS NOT NULL)
 SELECT (r.race_date - {day0})::INTEGER AS day, r.event_seq, r.runner_id, e.trainer_id,

@@ -3,9 +3,9 @@ ideas from VarLabLegacy's columns that carry value over VarLab's step 6, each de
 on request, whatever VarLab's own check shows (the human, 2026-12-23: docs/DECISIONS.md).
 
   age_rnr    age (birth month from canon.event; capability runner_state). Fixed attributes and the dates of the
-             dog's earlier races only. Field = the race's declared entries (never entry_status, a result).
+             dog's earlier races only. Field = the runners that took part (canon.event after Q0).
                age__years       age at the race in years, from the first of the birth month
-               age__rank        0.5 youngest ... -0.5 oldest in the declared field (ties averaged; 2+ with an age)
+               age__rank        0.5 youngest ... -0.5 oldest in the field (ties averaged; 2+ with an age)
                age__vs_med      age minus the field's median age (years)
                age__debut       age at the first race (years); today's age for a debut
                age__career      days since the first race (0 for a debut)
@@ -31,7 +31,7 @@ on request, whatever VarLab's own check shows (the human, 2026-12-23: docs/DECIS
              runner and the trainer (beside vsm's unchecked ones); 365 days and no decay; counts.
 
 As-at: past races only from earlier days (the engine's stream order, rule 1); the race-relative values (ranks,
-centring) use only their own race. Nothing reads today's race except its declared field and fixed attributes.
+centring) use only their own race. Nothing reads today's race except its field and fixed attributes.
 """
 import numpy as np
 
@@ -57,7 +57,8 @@ def runs_sql(runs):
     return f"""(SELECT b.*,
         CASE WHEN cap_early_s IS NOT NULL AND n_e >= 2 THEN 0.5 - (r_e - 1) / (n_e - 1) END AS early_nr,
         CASE WHEN late_s IS NOT NULL AND n_l >= 2 THEN 0.5 - (r_l - 1) / (n_l - 1) END AS late_nr,
-        CASE WHEN bl IS NOT NULL AND n_b >= 2 THEN bl - avg(bl) OVER (PARTITION BY race_id) END AS behind_lnc
+        CASE WHEN bl IS NOT NULL AND n_b >= 2
+             THEN bl - avg(bl::DECIMAL(18, 12)) OVER (PARTITION BY race_id) END AS behind_lnc   -- exact sum: repeatable
       FROM (SELECT a.*,
             count(cap_early_s) OVER (PARTITION BY race_id) AS n_e,
             rank() OVER (PARTITION BY race_id, cap_early_s IS NULL ORDER BY cap_early_s)
@@ -100,8 +101,8 @@ GROUP_BY_TBL = {g.tbl: g for g in GROUPS}
 
 AGE_FEATURES = {
     "age__years": "age at the race in years, from the first of the birth month",
-    "age__rank": "age rank in the declared field: 0.5 youngest ... -0.5 oldest (ties averaged)",
-    "age__vs_med": "age minus the declared field's median age (years)",
+    "age__rank": "age rank in the field: 0.5 youngest ... -0.5 oldest (ties averaged)",
+    "age__vs_med": "age minus the field's median age (years)",
     "age__debut": "age at the first race (years); today's age for a debut",
     "age__career": "days since the first race (0 for a debut)",
     "age__first_trk": "age when it first raced at today's track (years; NULL if it never has)",

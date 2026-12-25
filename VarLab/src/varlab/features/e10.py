@@ -18,10 +18,10 @@ track x distance x trap (a runner's early_speed_par less its race's mean, races 
 before its day, shrunk by K0 runs. The filter reads the figure less its allowance; the race-day prediction adds the
 allowance of the runner's trap that day.
 
-Race features over the declared field (never entry_status, a result), each runner's early figure taken as an
+Race features over the field (the runners that took part; canon.event after screen Q0), each runner's early figure taken as an
 independent N(mu, (lam sd_pred)^2), lam fitted by fit_lam() on 2015-2016 early leaders:
   p_lead (first at the first timing point), log_p_lead, p_top2, p_beat_mean, p_beat_min, mu_rank, mu_gap (as E9), and
-  against the nearest declared trap inside and outside: p_beat_in, p_beat_out, p_clear (faster away than both),
+  against the nearest occupied trap inside and outside: p_beat_in, p_beat_out, p_clear (faster away than both),
   gap_in, gap_out (mu less the neighbour's). No neighbour: p 1, gap 0.
 
 The seven settings (PARAMS) and lam (OUTCOME) are fitted on FIT (2014 burn-in) and kept as constants, like E9's.
@@ -54,15 +54,15 @@ FEATURES = {
     "bep__sd_noise": "the dog's run-to-run noise scale of its early figure in a race (t runs)",
     "bep__sd_pred": "predictive scale of the next early figure: sqrt(sd_post^2 + sd_noise^2)",
     "bep__n_runs": "clean runs with an early time (races and trials) behind the rating",
-    "bep__p_lead": "P(first at the first timing point) in the declared field",
+    "bep__p_lead": "P(first at the first timing point) in the field",
     "bep__log_p_lead": "log of bep__p_lead",
     "bep__p_top2": "P(in the first two at the first timing point)",
     "bep__p_beat_mean": "mean P(faster away) against each rival",
     "bep__p_beat_min": "lowest P(faster away) against any rival",
     "bep__mu_rank": "rank of bep__mu in the field (1 = fastest away)",
     "bep__mu_gap": "bep__mu less the best rival's",
-    "bep__p_beat_in": "P(faster away than the nearest declared trap inside); 1 if none",
-    "bep__p_beat_out": "P(faster away than the nearest declared trap outside); 1 if none",
+    "bep__p_beat_in": "P(faster away than the nearest occupied trap inside); 1 if none",
+    "bep__p_beat_out": "P(faster away than the nearest occupied trap outside); 1 if none",
     "bep__p_clear": "P(faster away than both trap neighbours)",
     "bep__gap_in": "bep__mu less the inside neighbour's; 0 if none",
     "bep__gap_out": "bep__mu less the outside neighbour's; 0 if none",

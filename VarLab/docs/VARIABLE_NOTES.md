@@ -15,6 +15,13 @@ The conventions every VarLab variable follows. The register of individual variab
 - **Added columns:** `event_ts`, `event_seq`, `event_ts_estimated` (ordering, see below); `src_build_id`, the build it
   came from; `source`.
 - **Every variable starts from this table** and reads canonical columns only, never `x_*` extras.
+- **It holds the field only (store 0.8, the human, 2026-12-25):** the entries that took part (ran, dnf,
+  disqualified) in races that counted. The screen's first rule, Q0 (`docs/DATA_QUALITY.md`), removes non-runners,
+  void entries and every entry of a void or no-result race. They stay in `canon.event_raw` (the as-published record)
+  and `qa.flag`. So every field, field size, mean, rank, share, normalisation and opponent is over the runners that
+  took part, today's race included (root `CLAUDE.md`). `n_declared` is only in `canon.event_raw`. Supersedes the
+  declared field of 2026-12-12 / 13. As-at: a non-runner is withdrawn before the off, so the field is known before
+  it; `entry_status` itself is still a result, blanked by the harness for the race being predicted.
 
 ## meas.run: run measures (2026-12-12)
 - **One row per run that took part** (`ran`, `dnf`, `disqualified`) in a resulted race, trials included
@@ -101,8 +108,8 @@ The conventions every VarLab variable follows. The register of individual variab
   speed_par), not alone.
 
 ## Field-relative features (feat.shp, h2h, mup; 2026-12-12; docs/PILOT.md step 4)
-- `varlab.features.e4`. Today's field = all declared runners of the race (entry status is a result: a withdrawal
-  after declaration cannot be removed as-at). Inputs about today's runners are their stored as-at features (feat.*),
+- `varlab.features.e4`. Today's field = the runners that took part (`canon.event` after Q0; store 0.8; it was
+  every declared runner until 0.7). Inputs about today's runners are their stored as-at features (feat.*),
   combined within the race; the harness checks nothing else of today's race is read.
 - Past pairs: runners that took part in the same past race (races only); `beat` = higher NFP. Head to head: key
   (me, opponent) over today's opponents, aggregated per runner. Match-up: key me over all past opponents, with the
@@ -245,7 +252,7 @@ SP is set at the off, so it can be a model target or baseline but never an input
 - `varlab.features.e7` on the core subset `features/core_set.py` (chosen by `varlab.features.core.select`: screened
   gain >= 0.002, greedy by gain with within-race |corr| <= 0.85; tables shp, h2h and mkt_m060 left out as already
   field-relative). Re-run the selection only on purpose: the list is frozen so builds are reproducible.
-- Field = all declared entries of today's race (never entry_status). Over the runners where x is known:
+- Field = the runners that took part (`canon.event` after Q0; store 0.8). Over the runners where x is known:
   `trf_rank__x` percentile (0 lowest, 1 highest, ties averaged, 0.5 if one known), `trf_dm__x` x - field mean,
   `trf_z__x` (x - mean) / sample sd (NULL if fewer than two known or sd 0). Missing x stays missing.
 - As-at: the harness recomputes every core input with its own module from the truncated inputs, then transforms.
@@ -256,7 +263,7 @@ SP is set at the off, so it can be a model target or baseline but never an input
   Expected: 1 / runners (win), 3 / runners (top3); otherwise the 365-day track x distance x trap base rate before the
   day, shrunk to the track x distance and all-tracks rates. Events by capability: win, top3 (core); led_early
   (sectionals); 9 comment flags (comments); a missing group skips only its events (feat.skipped). Field share and rank
-  over the declared field for win, top3, led_early, break_slow. a and half-life per event fitted on 2015-2016
+  over the field for win, top3, led_early, break_slow. a and half-life per event fitted on 2015-2016
   (`e11.fit`), kept as `e11.PARAMS`.
 - `varlab.features.e12` (`btf__*`, conn.trainer): a filter per trainer on its runners' E9 surprises
   (z = (figure - mu) / sd_pred, E9 recomputed inside), t runs; and the trainer's wins against E9 p_win, shrunk as
@@ -291,7 +298,7 @@ SP is set at the off, so it can be a model target or baseline but never an input
 Built on ModelLab's request (`ModelLab/docs/requests/VARLAB_legacy_ports.md`) and published whatever VarLab's own
 check shows (the human, 2026-12-23). Each idea comes from VarLabLegacy's columns but is designed here; `varlab.features.e20`.
 - **Age (`age_rnr`, capability runner_state):** `age__years` from the first of the birth month; `age__rank` 0.5
-  youngest ... -0.5 oldest and `age__vs_med` (years) over the declared field; `age__debut` (today's age for a
+  youngest ... -0.5 oldest and `age__vs_med` (years) over the field; `age__debut` (today's age for a
   debut), `age__career` (days since the first race, 0 for a debut), `age__first_trk`, `age__first_trk_dst` (age at
   the first race at today's track / track and distance; NULL if none). Only races of earlier days count.
 - **Pace in rank form (`pace_rank`):** per past race, 0.5 - (rank - 1) / (n - 1) over the runners with a capped time
