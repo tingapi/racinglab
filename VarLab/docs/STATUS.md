@@ -1,5 +1,12 @@
 # Status
 
+## 2026-12-25: store 0.9 live (weight, E21)
+
+- Store 0.8 plus four tables built in place on a copy (same data, DBLab build 53; 160 s): wt_field (11), wt_change (6), wt_rel (16), wt_brd (24); 1,894 features in 54 tables. Store 0.8 kept as outputs/varlab_store08.duckdb. Note to ModelLab: docs/requests/MODELLAB_store09_weight.md. Definitions: VARIABLE_NOTES, Weight; code src/varlab/features/e21.py (E1 groups over e21.runs_sql's per-run weight measures, plus own field and running min / max kernels).
+- Checks: tests/test_e21.py (per-run measures, field kernel and min / max kernel by hand, last weight on synthetic, names, as-at synthetic and live for all four); full suite on 0.9: 298 passed, none skipped (42 min). Coverage 95-100% over 2017-2019.
+- VarLab's check (tools/weight_ports/check.py; outputs/reports/weight_ports/): no gain over step 6 + 71 ports: wt_field -0.0002 / -0.0003, wt_change -0.0002 / -0.0003, wt_rel -0.0003 / -0.0003, wt_brd +0.0001 / -0.0004, all four -0.0002 / -0.0003 (panel / walk-forward; every interval spans 0). ModelLab's legacy theme gained +0.0009 / +0.0008: not reproduced; ModelLab to compare the columns on the same rows. Benchmark unchanged (no fixed column reads E21).
+- Incident: a leftover background shell from an earlier session truncated src/varlab/features/e11.py (22:44); restored from HEAD (git show), E11 tests pass.
+
 ## 2026-12-25: store 0.8 live (the field rule)
 
 - Full rebuild into a fresh file from DBLab build 53 (contract 2.2, data to 2026-12-24), 2.5 h; then swapped in as outputs/varlab.duckdb (0.7 kept as outputs/varlab_store07.duckdb). feat.contract 0.8: 1,837 features in 50 tables. canon.event holds the field only (ran, dnf, disqualified in a race that counted): 4,836,237 entries, 3,983,920 race rows in every feat table (feat.h2h: 6 fewer, the one-runner races). meas.feat (94 columns) and meas.speed_par (52) hold field runs only.

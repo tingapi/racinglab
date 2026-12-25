@@ -146,7 +146,7 @@ def test_catalog_matches_tables(gbgb):
         cols = {r[0] for r in gbgb.execute(f"DESCRIBE feat.{tbl}").fetchall()} - {"source", "race_id", "runner_id"}
         assert cols == {n for t, n in cat if t == tbl}, tbl
     n = gbgb.execute("SELECT count(*) FROM feat.catalog").fetchone()[0]
-    assert n == 1837                                  # 1581 + E11 56 + E12 7 + E13 27 + E20 71 + vsm move 5 + 60 s sets 36 + round 2 48 + massey_s 6
+    assert n == 1894                                  # 1581 + E11 56 + E12 7 + E13 27 + E20 71 + vsm move 5 + 60 s sets 36 + round 2 48 + massey_s 6 + E21 weight 57
 
 
 @pytest.mark.parametrize("tbl", ["hist_rnr", "seq_rnr", "conn_trn"])

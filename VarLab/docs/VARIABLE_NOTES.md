@@ -340,3 +340,26 @@ whatever VarLab's check shows (the human). `varlab.features.e20`; sums come from
   on behind differences, at a 7-day half-life (56-day window) and a 90-day one (450 days) (`tools/legacy_ports2/research.py`):
   +0.0003 panel (2 of 3) / +0.0009 walk-forward (2 of 2, interval above 0); both schemes gain: built as E5's
   `massey_s` (store 0.7, see Ratings). Block 4 (race quality at a track): not now.
+
+## Weight (feat.wt_field, wt_change, wt_rel, wt_brd; 2026-12-25; E21)
+Built on ModelLab's third request (`ModelLab/docs/requests/VARLAB_weight_ports.md`) and published whatever VarLab's
+check shows (the human). `varlab.features.e21`; the decayed means and sums are E1 groups over the run rows with the
+E21 measures (`e21.runs_sql`), the minima / maxima and the field forms are E21's own kernels.
+- **Weights:** canon.event's screened weights only (Q1 18-45 kg, Q1b jumps; blank otherwise). Today's weight is a
+  result and never read: the dog's weight is from its earlier days (races and trials).
+- **Per-run measures (each from its own race):** `wt_delta`, kg change from the dog's previous weighing (races and
+  trials); `wt_rel`, weight / the race's median weight - 1, and `fld_wt`, the race's median weight (races with 2+
+  weighed runners that took part). Priors (2014-2016): +0.012 kg, +0.0044, 29.735 kg.
+- **`wt_field` (11):** the dog's last weight and its 30-day decayed mean weight (not shrunk), each against today's
+  field (the runners that take part): minus the other runners' mean, / the field median - 1, minus the other runners'
+  mean weighted by 1 / |trap difference|, and rank (0.5 heaviest .. -0.5 lightest, ties averaged); NULL with fewer
+  than 2 weights. Plus the two weights (kg) and the field median of the last weights.
+- **`wt_change` (6):** `rnr_wt__wt_delta__{mean, sum}__{hl7d, hl30d, hl120d}` (races and trials).
+- **`wt_rel` (16):** decayed means (120, 365 days, all) of `wt_rel` and `fld_wt` for runner and runner x distance;
+  minimum and maximum `wt_rel` over all past races.
+- **`wt_brd` (24):** the same for sire, sire x distance and dam (their offspring's past races).
+- **VarLab's check** (`tools/weight_ports/check.py`; LightGBM over step 6 + the 71 E20 ports, as ModelLab measured the
+  legacy theme): `wt_field` -0.0002 panel / -0.0003 walk-forward, `wt_change` -0.0002 / -0.0003, `wt_rel` -0.0003 /
+  -0.0003, `wt_brd` +0.0001 / -0.0004, all four -0.0002 / -0.0003; every interval spans 0 (se about 0.00025; noise
+  0.0003). No gain, as the earlier weight-against-the-field check (tools/weight, 2026-12-17) found; ModelLab's legacy
+  weight theme gained +0.0009 / +0.0008 on VarLabLegacy store 0.2, so what carries it is not reproduced here.

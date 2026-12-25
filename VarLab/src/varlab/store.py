@@ -9,7 +9,7 @@ import pyarrow as pa
 
 SCHEMA = "feat"
 SELECTION = ("2017-01-01", "2019-12-31")   # docs/PILOT.md "Timeframe"
-STORE_VERSION = "0.8"    # docs/STORE.md: while the major is 0 a minor may change meanings; major 1 when they settle
+STORE_VERSION = "0.9"    # docs/STORE.md: while the major is 0 a minor may change meanings; major 1 when they settle
 DECISION_LEAD_S = 60     # the current race's exchange prices are those 60 s before the off (feat.mkt_m060)
 
 CATALOG_DDL = f"""
