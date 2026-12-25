@@ -18,53 +18,55 @@ is the dogs that took part (ran, dnf or disqualified), today's race included. It
   column's meaning.
 - **Not published:** the GRU's lag arrays and the `cmp.*` tables.
 
-## The design: the field is chosen in one place
+## The design: non-runners are screened out (the human, 2026-12-25)
 
-**The finding:** every feature module takes its targets and today's field from its `events` argument.
-- `build.build` passes `canon.event`, which holds every declared entry, so each module sees non-runners as field
-  members and as target rows.
+**The finding:** every feature module takes its targets and today's field from its `events` argument, which is
+`canon.event`.
+- Today `canon.event` holds every declared entry, so each module sees non-runners as field members and as target
+  rows.
 - Past history is already clean: the run measures (`meas.run`, `meas.feat`, `meas.speed_par`) hold only runners that
   took part, in resulted races.
 
-**The proposal:** a new table, `canon.runner`, holding the entries of `canon.event` where both:
-- `entry_status` is `ran`, `dnf` or `disqualified`; and
-- `race_status` is `resulted` or `qa_excluded`.
+**The decision:** non-runners are removed by a screen, in the same way as weights of 0 and other nonsense values.
+- `quality.screen` already keeps the table as published in `canon.event_raw`, lists every flag in `qa.flag`, and
+  writes the screened table to `canon.event`.
+- A new first rule, **Q0 (field)**, flags every entry that did not take part in a race that counted:
+  - `entry_status` is `non_runner` or `void`; or
+  - `race_status` is `void` or `no_result`. A no-result race has only non-runners; a void race has no result.
+- **The difference from the other rules:** they blank a value, but Q0 removes the row. Its entries stay only in
+  `canon.event_raw` (the untouched as-published record, kept whole for audit) and in `qa.flag` (rule Q0).
+- **The other rules** run on the remaining entries. Their flags and counts then refer to the field only.
+- Entries in `qa_excluded` races that took part (21) stay, as now: Q6 keeps them out of history but leaves them as
+  targets.
+- There is **no `canon.runner`** and no second table: the build, the fits, the as-at harness and ModelLab all read
+  `canon.event`, which now holds only the field.
+- `n_declared` is dropped from `canon.event`; it stays in `canon.event_raw`.
 
-It covers races and trials, and has the same columns. It is built right after the screen, in `quality.screen`, so
-the screened values are what it holds.
-
-**How the build changes:**
-- `build.build`, the fits and the as-at harness all use `events = "canon.runner"`.
-- Each module's field, its target rows, and every count, mean, rank, share and normalisation then follow the rule
-  with no change to the module's code. That covers e4 `shp` / `h2h` / `mup`, e7 `FIELD_WHERE`, e9's target rows,
-  e10, e11, e12, e13, e20 and lattice.
-- Declared non-runners never reach a feature.
+**What this does to the features:**
+- Each module's field, its target rows, and every count, mean, rank, share and normalisation follow the rule with no
+  change to the module's code. That covers e4 `shp` / `h2h` / `mup`, e7 `FIELD_WHERE`, e9's target rows, e10, e11,
+  e12, e13, e20 and lattice.
+- E10's "nearest trap inside / outside" becomes the nearest occupied trap. A non-runner's trap is empty on the night.
 
 **Why it is as-at safe:**
 - Whether a runner is in the field is known before the off. Non-runners are withdrawn before the race. A dog that
   finishes dnf or is disqualified started, so it took part.
-- The harness still blanks `entry_status` for today's race, because it is a result. The row set is chosen before any
-  feature code runs, so no feature can read it.
-- The harness and the synthetic tests run on `canon.runner` the same way.
+- The harness still blanks `entry_status` for today's race, because it is a result. The row set is fixed by the
+  screen before any feature code runs, so no feature can read it.
 - For production (P7), the field becomes the declared runners less the withdrawals known at the decision time. That
   is noted, not built now.
 
 **Size of the change:**
-- `feat.*` goes from 4,077,048 rows to 3,983,465.
+- `canon.event`'s race rows and every `feat.*` table go from 4,077,048 rows to 3,983,465.
 - The 93,583 rows that go:
   - 78,655 non-runners (in resulted, no-result, void and qa_excluded races);
   - 14,890 void entries;
   - 38 dnf entries in void races.
-- 21 entries in `qa_excluded` races stay, as now.
+- Trial entries that did not count go the same way. Trials are never targets, and the run measures already left
+  them out.
 
-## Decisions needed from the human
+## Decision needed from the human
 
-- **A. Does `canon.event` keep the non-runner rows?**
-  - **Recommended: yes.** It is the canonical record of the source: declarations and statuses, with the screens run
-    on every entry. No feature reads it once `canon.runner` exists.
-  - **Alternative:** drop them from `canon.event` too. This is stricter, but the screens' counts and `qa.flag` would
-    lose those entries.
-  - In both cases STORE.md says that the field and the target rows are `canon.runner`.
 - **B. The fitted settings of E9-E13** (fitted once on 2015-2016).
   - Some objectives use today's field: E9's `OUTCOME` (p_win, already renormalised over the runners that took
     part), E10's `lam`, and the race-level fits in E11 and E12. Step 1 below confirms which.
@@ -76,13 +78,16 @@ the screened values are what it holds.
 
 **1. Code, about 3-4 h**
 
-- **canonical / quality:**
-  - `canon.runner`, built in `quality.screen`, plus a cli step;
-  - `canonical.result_columns` unchanged.
+- **quality:**
+  - rule Q0 in `quality.flags` and `RULES`;
+  - `screened_sql` drops Q0 rows;
+  - the other rules flag only entries Q0 keeps;
+  - `n_declared` is left out of `canon.event`;
+  - DATA_QUALITY's counts are redone.
 - **build, asat and the fits:**
-  - the default `events = "canon.runner"`;
-  - `report.py` and `core.py` keep scoring from `canon.event` (they already score only runners that took part);
-  - check which E9-E13 fits read today's field (decision B).
+  - unchanged: they read `canon.event`;
+  - check which E9-E13 fits read today's field (decision B);
+  - `report.py` and `core.py` scoring is unchanged: it already scores only runners that took part.
 - **The feature modules:**
   - no logic change is expected, but each is read for anything that adds a field member back, such as a join to
     `canon.event` or `n_declared`;
@@ -97,28 +102,30 @@ the screened values are what it holds.
   - the rule that a column change needs a version and a note;
   - an entry in the contract.
 - **Tests:**
-  - the conftest helpers build `canon.runner`;
   - rewrite the tests that assume declared fields (conftest, test_measures and test_quality mention non-runners);
-  - new tests: no non-runner row in `feat.*`; field counts equal the runners that took part; a synthetic race with a
-    non-runner gives the same features as the race without it; `canon.runner` against `canon.event`.
+  - new tests: Q0 removes non-runners, void entries and void or no-result races, and they stay in `canon.event_raw`
+    and `qa.flag`;
+  - no non-runner row in `canon.event` or `feat.*`;
+  - field counts equal the runners that took part;
+  - a synthetic race with a non-runner gives the same features as the race without it.
 - **Docs:**
   - VARIABLE_NOTES: every "declared field" passage;
-  - DATA_QUALITY: Q1 and Q5 still screen every entry, but the field is `canon.runner`;
-  - CANONICAL (`canon.runner`);
+  - DATA_QUALITY: Q0, with the other rules' counts on the field;
+  - CANONICAL (`canon.event` holds the field; `n_declared` only in `event_raw`);
   - STORE (0.8, the run tables, the version wording);
   - DECISIONS and STATUS.
 
 **2. Full build in a fresh file, about 2.5-3 h**
 
 - Built from DBLab's live build: check `model.contract` first.
-- The steps: canon, screen and `canon.runner`, the m060 market, measures, geometry, speed_par, comments, then every
+- The steps: canon, the screen (with Q0), the m060 market, measures, geometry, speed_par, comments, then every
   feature table, including `massey_s`.
 - Not during DBLab's 06:00 update, and logged with `python -u`.
 - 0.7 is kept as `outputs/varlab_store07.duckdb`.
 
 **3. Checks, about 1.5 h**
 
-- No `feat.*` row for a non-runner, and every table's row count equals `canon.runner`'s race rows.
+- No `canon.event` or `feat.*` row for a non-runner, and every table's row count equals `canon.event`'s race rows.
 - Field counts equal the runners that took part, race by race.
 - The as-at harness on every changed table, synthetic and live.
 - The full suite on the live 0.8.
