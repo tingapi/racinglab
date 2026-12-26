@@ -523,13 +523,14 @@ def followup_report():
 LGB = OUTPUTS / "legacy_lgbm"
 
 
-def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False, add=None, out=None, drop=None):
+def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False, add=None, out=None, drop=None, params=None):
     """Baseline and baseline + legacy block with LightGBM as the benchmark's (bench/varlab_lgbm.py): the baseline's
     columns in LightGBM's order, then the block's legacy columns raw (NULL = missing); the Betfair start and VarLab's
     validation races per fold. Blocks: ALL, each family, COMBO, and the in-fold top 25 / 50 of all (the clogit
     follow-up's picks for that baseline and fold). Results are appended to LGB/races.parquet (rerun blocks replace).
     add: extra columns {name: array over the benchmark rows} (e.g. rebuilt legacy columns) that `extra` blocks can
-    name; out: the results folder (default LGB); drop: baseline columns to leave out of every fit."""
+    name; out: the results folder (default LGB); drop: baseline columns to leave out of every fit; params: extra
+    LightGBM parameters for every fit (e.g. {"seed": 1})."""
     from .. import lgbm
     from . import varlab_lgbm as vg
     d, meta, names, X, _ = vg.filled_X()
@@ -576,7 +577,7 @@ def lgbm_run(sets=None, baselines=BASELINES, threads=8, extra=None, resume=False
                     continue
                 t0 = time.time()
                 Xtr = np.hstack([X[np.ix_(tri, bidx)], L[np.ix_(tri, lidx)]])      # only the block's columns
-                f = lgbm.fit(Xtr, won[tr], race_id[tr], bf[tr], valid, {"num_threads": threads})
+                f = lgbm.fit(Xtr, won[tr], race_id[tr], bf[tr], valid, {"num_threads": threads, **(params or {})})
                 del Xtr
                 Xte = np.hstack([X[np.ix_(tei, bidx)], L[np.ix_(tei, lidx)]])
                 ll = lgbm.race_ll(lgbm.predict(f, Xte, bf[te]), won[te], st_te)

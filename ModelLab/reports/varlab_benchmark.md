@@ -1,10 +1,10 @@
 # ModelLab replication of VarLab's pre-complex benchmark
 
-Made 2026-12-25 21:51 by `modellab bench-varlab` (src/modellab/bench/varlab.py), from VarLab's published spec (`VarLab/docs/BENCHMARK.md`) and store only. Compared race by race with `VarLab/outputs/benchmark/`.
+Made 2026-12-26 10:19 by `modellab bench-varlab` (src/modellab/bench/varlab.py), from VarLab's published spec (`VarLab/docs/BENCHMARK.md`) and store only. Compared race by race with `VarLab/outputs/benchmark/`.
 
-- VarLab store 0.8, built 2026-12-25T19:50:34.588567, DBLab contract 2.2 build 53; data loaded 2026-12-25T21:37:40.
+- VarLab store 0.9, built 2026-12-25T21:56:36.107769, DBLab contract 2.2 build 53; data loaded 2026-12-26T10:05:37.
 - Rows 662,588, races 111,656; feature rows missing from a table: 0.
-- Contract drift since the reference was made: none.
+- Contract drift since the reference was made: {'built_at': ['2026-12-25 19:50:34.588567', '2026-12-25T21:56:36.107769'], 'store_version': ['0.8', '0.9'], 'tables': ['50', 54], 'variables': ['1837', 1894]}.
 
 **Verdict: MATCH** (target: every race's log P(winner) within 1e-06).
 
@@ -62,4 +62,4 @@ Made 2026-12-25 21:51 by `modellab bench-varlab` (src/modellab/bench/varlab.py),
 - Coefficients, max abs difference: 2.7e-08; standardisation mean / sd, max relative difference: 0.0e+00 / 0.0e+00.
 - E9-E13 fills: 13 columns (VarLab 13), max abs difference 0.0e+00, null counts differ in 0.
 - `years.csv` (rounded to 1e-6), max difference: 5.0e-07.
-- Fit times (s), step:train years: {'0:2018-2019': 0.9, '0:2017-2019': 0.6, '0:2017-2018': 0.6, '0:2017': 0.3, '2:2018-2019': 38.0, '2:2017-2019': 29.8, '2:2017-2018': 31.9, '2:2017': 11.4, '3:2018-2019': 52.5, '3:2017-2019': 41.8, '3:2017-2018': 38.8, '3:2017': 12.8, '4:2018-2019': 48.9, '4:2017-2019': 38.4, '4:2017-2018': 38.2, '4:2017': 14.1, '5:2018-2019': 61.2, '5:2017-2019': 51.7, '5:2017-2018': 50.3, '5:2017': 18.8, '6:2018-2019': 59.9, '6:2017-2019': 48.7, '6:2017-2018': 46.8, '6:2017': 17.9}.
+- Fit times (s), step:train years: {'0:2018-2019': 0.8, '0:2017-2019': 0.6, '0:2017-2018': 0.7, '0:2017': 0.3, '2:2018-2019': 37.7, '2:2017-2019': 29.2, '2:2017-2018': 29.2, '2:2017': 11.6, '3:2018-2019': 51.0, '3:2017-2019': 40.4, '3:2017-2018': 38.5, '3:2017': 12.9, '4:2018-2019': 50.6, '4:2017-2019': 39.0, '4:2017-2018': 38.7, '4:2017': 14.2, '5:2018-2019': 62.7, '5:2017-2019': 52.1, '5:2017-2018': 51.3, '5:2017': 20.0, '6:2018-2019': 64.9, '6:2017-2019': 51.4, '6:2017-2018': 56.8, '6:2017': 19.4}.

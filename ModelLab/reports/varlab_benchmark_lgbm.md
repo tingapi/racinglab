@@ -1,8 +1,8 @@
 # ModelLab replication of VarLab's pre-complex benchmark: LightGBM
 
-Made 2026-12-25 22:09 by `modellab bench-varlab lgbm-run|lgbm-compare` (src/modellab/lgbm.py, src/modellab/bench/varlab_lgbm.py), from `VarLab/docs/BENCHMARK.md` section 9 and the published store only. Compared race by race with `VarLab/outputs/benchmark/lgbm/`.
+Made 2026-12-26 10:34 by `modellab bench-varlab lgbm-run|lgbm-compare` (src/modellab/lgbm.py, src/modellab/bench/varlab_lgbm.py), from `VarLab/docs/BENCHMARK.md` section 9 and the published store only. Compared race by race with `VarLab/outputs/benchmark/lgbm/`.
 
-- VarLab store 0.8, built 2026-12-25T19:50:34.588567, DBLab build 53; rows 662,588, races 111,656.
+- VarLab store 0.9, built 2026-12-25T21:56:36.107769, DBLab build 53; rows 662,588, races 111,656.
 - LightGBM 4.7.0, 32 threads.
 
 **Verdict: MATCH** (target: every race's log P(winner) within 1e-06).
@@ -59,7 +59,7 @@ Made 2026-12-25 22:09 by `modellab bench-varlab lgbm-run|lgbm-compare` (src/mode
 - Betfair start coefficient, max abs difference: 4.4e-16.
 - Fold columns whose best iteration / rounds differ: 0 / 0; fitting or validation race counts differ: 0.
 - Gain importance, max relative difference: 0.0e+00.
-- Fit times (s): {'panel:0:2017': 5.3, 'panel:0:2018': 4.5, 'panel:0:2019': 4.5, 'walkforward:0:2018': 3.3, 'walkforward:0:2019': 4.5, 'panel:2:2017': 30.4, 'panel:2:2018': 29.0, 'panel:2:2019': 29.6, 'walkforward:2:2018': 10.2, 'walkforward:2:2019': 29.5, 'panel:3:2017': 35.3, 'panel:3:2018': 24.9, 'panel:3:2019': 25.7, 'walkforward:3:2018': 10.6, 'walkforward:3:2019': 25.6, 'panel:4:2017': 49.6, 'panel:4:2018': 26.1, 'panel:4:2019': 47.7, 'walkforward:4:2018': 17.5, 'walkforward:4:2019': 63.9, 'panel:5:2017': 73.5, 'panel:5:2018': 61.6, 'panel:5:2019': 66.5, 'walkforward:5:2018': 22.0, 'walkforward:5:2019': 67.3, 'panel:6:2017': 91.6, 'panel:6:2018': 65.2, 'panel:6:2019': 61.4, 'walkforward:6:2018': 17.2, 'walkforward:6:2019': 46.7}.
+- Fit times (s): {'panel:0:2017': 5.7, 'panel:0:2018': 4.9, 'panel:0:2019': 4.7, 'walkforward:0:2018': 3.5, 'walkforward:0:2019': 4.7, 'panel:2:2017': 31.0, 'panel:2:2018': 29.2, 'panel:2:2019': 30.6, 'walkforward:2:2018': 10.6, 'walkforward:2:2019': 30.9, 'panel:3:2017': 35.9, 'panel:3:2018': 25.0, 'panel:3:2019': 26.2, 'walkforward:3:2018': 10.8, 'walkforward:3:2019': 26.8, 'panel:4:2017': 52.3, 'panel:4:2018': 26.6, 'panel:4:2019': 39.7, 'walkforward:4:2018': 12.5, 'walkforward:4:2019': 40.1, 'panel:5:2017': 53.9, 'panel:5:2018': 41.9, 'panel:5:2019': 51.3, 'walkforward:5:2018': 15.7, 'walkforward:5:2019': 56.7, 'panel:6:2017': 56.7, 'panel:6:2018': 42.8, 'panel:6:2019': 49.4, 'walkforward:6:2018': 18.3, 'walkforward:6:2019': 52.1}.
 
 ## Notes
 
