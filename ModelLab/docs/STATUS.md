@@ -61,8 +61,46 @@
   without its four vsm columns + 53 non-market ports): off set over the 60 s set +0.0003 panel (3/3) / +0.0004
   walk-forward (2/2); 60 s adds nothing over the off set (-0.0002 / -0.0005); movement carries the off set's panel
   gain (+0.0006, 3/3). Base + the 52 off columns beats step 6 + 71 ports by +0.0003 / +0.0003 (3/3, 2/2).
+  VarLab store 0.6 (2026-12-24) answers `docs/requests/VARLAB_legacy_ports_2.md` (blocks 1-2: 48 features; benchmark
+  and past-price columns identical to 0.5). Assessed over the current best (`reports/legacy_ports_2.md`,
+  `src/modellab/bench/ports2.py`): block 1 (market surprise, short decays) -0.0001 / -0.0002, nothing; block 2
+  (behind, short decays and sums) +0.0003 panel (3/3) / +0.0001 (2/2), beats the legacy behind theme (+0.0005, 3/3).
+  Legacy assessments being rerun on VarLabLegacy store 0.2 (the human, 2026-12-24; log
+  `outputs/legacy_rerun02/run.log`; store 0.1 results kept in each folder's `store01`).
+  VarLab store 0.7 (2026-12-24, `feat.massey_s`, completes block 3): benchmark data identical to 0.6. Assessed over
+  the current best + block 2 (`reports/massey_s.md`, `src/modellab/bench/massey.py`): +0.0002 / -0.0002, nothing.
+  Rerun on VarLabLegacy store 0.2 done 2026-12-25 (all legacy reports remade; the catalog R^2 in the follow-up is
+  blank: the cached VarLab catalog is on store 0.2's rows). All 818 legacy over step 6: LightGBM +0.0025 panel /
+  +0.0018 walk-forward (0.1: +0.0018 / +0.0016 here, +0.0010 / +0.0014 in the ports run); the 71 ports +0.0006 /
+  +0.0005, a quarter of it. Over step 6 + ports, weight now leads (+0.0009 / +0.0008, intervals above zero; was
+  -0.0005 / +0.0003), likely the weight screen; then layoff changes (+0.0006 / +0.0006).
+  Weight request written (the human, 2026-12-25): `docs/requests/VARLAB_weight_ports.md` (on hold 2026-12-26, the human): weight against
+  today's field (plain and trap-neighbour weighted), weight change at short and long decays, past relative weight,
+  breeding (lower priority). `prox` decoded: field mean weighted by 1 / trap distance (88.8%, LEGACY_DEFINITIONS).
   Grade test (LightGBM, step 6): legacy's grade groups not proven of value; no grade scope does as well or better
   (`reports/legacy_rebuild.md`); the human keeps the group code back unless that changes.
+- 2026-12-25: VarLab store 0.8 (the field rule: non-runner and void rows removed by screen Q0; 423 features change
+  meaning; `meas.feat`, `meas.speed_par` published; VarLab note `MODELLAB_store08_field.md`). ModelLab's code already
+  used only runners that took part and the race's row count as field size. Benchmark re-matched on 0.8 (the human):
+  same 111,656 races / 662,588 rows; clogit MATCH, LightGBM MATCH (max |ll| diff 1.1e-11). Step 6: clogit panel
+  0.160129, walk-forward 0.158746; LightGBM panel 0.160317, walk-forward 0.160646 (0.7: 0.160298 / 0.160246).
+  0.7 benchmark files kept in `outputs/varlab_benchmark/store07`. Every other cached frame (legacy, ports, past
+  prices, round 2, massey) is still from 0.7 or earlier and must be rebuilt before its results are used on 0.8.
+- 2026-12-26: current-best comparisons rerun on 0.8 (the human; 0.7 results in each folder's `store07/`; log
+  `outputs/legacy_rerun08/run.log`). The ranking moved by more than the usual noise:
+  - 71 ports over step 6: +0.0008 / +0.0002 (0.7: +0.0006 / +0.0005). All 818 legacy: +0.0021 / +0.0014.
+  - Off prices over the 60 s base: -0.0002 / -0.0000 (0.5: +0.0003 / +0.0004); the off set no longer helps.
+  - Round 2 block 2: +0.0005 / -0.0003 (0.7: +0.0003 / +0.0001). Block 1 still nothing.
+  - `massey_s` over the current best + block 2: +0.0002 / **+0.0009** (interval above zero; 0.7: +0.0002 / -0.0002).
+  - Weight theme over step 6 + ports: +0.0004 / +0.0001 (0.7: +0.0009 / +0.0008); the weight request's case
+    weakened; request put on hold (the human). Finishing +0.0006 / +0.0005 and layoff changes
+    +0.0004 / +0.0006 lead.
+  - Legacy assessments on 0.8 (clogit, follow-up, LightGBM baselines 2 and 6, porting themes) done 2026-12-26,
+    log `legacy_rerun08/legacy.log`; 0.7-based results in `legacy_assessment|legacy_followup|legacy_lgbm/store07`.
+    All 818 over step 6, LightGBM: +0.0021 / +0.0014 (0.7: +0.0025 / +0.0018). Each theme alone over step 6 is
+    now at or below zero walk-forward (0/2 or 1/2 years) except early pace (+0.0007 / +0.0003, 2/2); weight
+    +0.0003 / -0.0003. Clogit matchup and run ratings still gain both ways (+0.0005 / +0.0004, +0.0004 / +0.0004).
+    The regenerated reports have no hand-written Reading sections (the 0.7 ones were stale).
 
 **2026-12-21: VarLabLegacy assessment, clogit (store 0.1; superseded by the 0.2 rerun above).** `src/modellab/bench/legacy.py`,
 `modellab bench-legacy load|run|report|followup|followup-report`; reports `reports/legacy_assessment.md` and

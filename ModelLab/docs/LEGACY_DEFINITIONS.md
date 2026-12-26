@@ -176,3 +176,9 @@ the true means. VarLabLegacy's store 0.2 (2026-12-24) makes a 7-day mean resting
 Checked by ModelLab on 0.2: no value of `hr_rw7_mea_ru_nap`, `hgr_rw7_mea_ru_nap` or `hgkt_rw7_mea_ru_nglrp` lies
 outside +-0.5 beyond float32 rounding (7 values at 0.50000006, none higher; 97 out of range in 0.1). No workaround is
 needed from store 0.2 on. Runs without a sectional are mostly races under 300 m (DBLab asked to confirm).
+
+**`ru_prox_mea_<x>` (ModelLab, 2026-12-25):** for today's race, the dog's value of `<x>` minus the mean of the other
+runners' values, each weighted by 1 / |trap difference| (runners with no value left out). Checked on
+`ru_prox_mea_hr_rw30_mea_ru_weight_kg` with `<x>` rebuilt from ModelLab's unscreened history (DBLab build 46): 88.8%
+of values within 1e-3, correlation 0.993; the plain field mean gives 0.969, half-life weights in trap distance less.
+The remainder is likely the weight screen of store 0.2.

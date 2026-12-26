@@ -2,8 +2,9 @@
 
 - **From:** ModelLab. **To:** DBLab. **Date:** 2026-12-23.
 - **Status:** open.
-- **Urgency:** low. No ModelLab model uses weight; VarLab has been asked not to port legacy's weight ideas
-  (`docs/requests/VARLAB_legacy_ports.md`). It matters before anyone builds weight features.
+- **Urgency:** low. (2026-12-26: a weight request to VarLab, `docs/requests/VARLAB_weight_ports.md`, is on hold;
+  VarLab's screens already treat 0.0 kg as missing.) No ModelLab model uses weight beyond VarLab's `cc__wt_*`.
+  It matters before anyone builds weight features.
 - **Seen in:** DBLab build 46 (contract 2.2, data to 2026-12-21), read through `model.run` (ModelLab's cache,
   `outputs/legacy_rebuild/runs.parquet`).
 

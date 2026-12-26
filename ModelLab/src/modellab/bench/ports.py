@@ -20,6 +20,12 @@ from ..config import OUTPUTS, REPORTS
 from ..inputs import open_stores
 from . import varlab as bv
 
+
+def legacy_store():
+    """The VarLabLegacy store version the cached legacy columns were loaded from."""
+    m = json.loads((LEG / "data" / "meta.json").read_text(encoding="utf-8"))
+    return m["provenance"]["varlablegacy"]["store_version"]
+
 OUT = OUTPUTS / "legacy_ports"
 LEG = OUTPUTS / "legacy_assessment"
 LEG02 = LEG / "data_store02"                 # the store-0.2 copy the legacy columns are aligned to
@@ -170,9 +176,9 @@ def report():
          "",
          f"Made {datetime.now():%Y-%m-%d %H:%M} by `src/modellab/bench/ports.py`. VarLab store {prov['store_version']} "
          f"(built {prov['built_at']}, DBLab contract {prov['dblab_contract_version']}, build {prov['dblab_builds']}); "
-         f"{info['columns']} port features (VarLab DECISIONS 2026-12-23, E20). Benchmark rows of store 0.4 "
-         f"({r[(r.block == 'BASE')].race_id.nunique():,} races); the VarLabLegacy columns are store 0.1's, mapped onto "
-         "them by race and runner.",
+         f"{info['columns']} port features (VarLab DECISIONS 2026-12-23, E20). Benchmark rows "
+         f"({r[(r.block == 'BASE')].race_id.nunique():,} races); the VarLabLegacy columns are store {legacy_store()}'s, "
+         "joined by race and runner.",
          "",
          "LightGBM as VarLab's benchmark (BENCHMARK.md section 9) over step 6; panel 2017-2019 (leave one year out) "
          "and walk-forward 2018-2019; gain in nats per race, paired by race (95%), years better.",
@@ -227,7 +233,7 @@ def rank_report():
     rows.sort(key=lambda x: -x[2][0])
     L = ["# What is left: the legacy themes over step 6 + VarLab's ports", "",
          f"Made {datetime.now():%Y-%m-%d %H:%M} by `src/modellab/bench/ports.py` (rank_run, rank_report). As "
-         "`reports/legacy_ports.md`: store 0.4 benchmark rows, LightGBM over step 6, here with all 71 ports in the base; "
+         f"`reports/legacy_ports.md`: VarLabLegacy store {legacy_store()}, LightGBM over step 6, here with all 71 ports in the base; "
          "each theme's legacy columns added. Gain in nats per race, paired by race (95%); walk-forward = 2018 (trained "
          "on 2017) and 2019 (trained on 2017-2018). Share: the theme's share of the trees' gain with all ports and all "
          "818 legacy columns (mean of 4 fits).", "",

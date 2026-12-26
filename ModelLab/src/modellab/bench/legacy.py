@@ -428,6 +428,9 @@ def redundancy(X, names, cols, L, lnames, cat, top_singles=40):
     s6 = list(cols[cols.step == 6].sort_values("order").column)
     V6, P6, k6 = _space(_within(X[:, [names.index(c) for c in s6]], rid))
     full = (FOLLOW / "varlab_all.npy").exists()
+    if full and np.load(FOLLOW / "varlab_all.npy", mmap_mode="r").shape[0] != len(rid):
+        print("redundancy: the cached VarLab catalog is on other rows (an older store); R^2 on step 6 only")
+        full = False
     if full:
         vcat = pd.read_parquet(FOLLOW / "varlab_catalog.parquet")
         VA, PA, kA = _space(_within(np.load(FOLLOW / "varlab_all.npy"), rid))

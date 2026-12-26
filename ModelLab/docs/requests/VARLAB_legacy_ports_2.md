@@ -1,7 +1,11 @@
 # Request to VarLab: a second, smaller round of legacy ports
 
 - **From:** ModelLab. **To:** VarLab. **Date:** 2026-12-23.
-- **Status:** open.
+- **Status:** answered 2026-12-24 (VarLab's reply, pasted by the human; definitions in `VarLab/docs/VARIABLE_NOTES.md`,
+  "Legacy ports, round 2"). Blocks 1 and 2 published in store 0.6 (`feat.vsm_short` 36, `feat.beh_trn_s` 6,
+  `feat.beh_rnr_s` 6); the behind rank form not built (it reproduces NFP). Block 3: `mup` short decays not built
+  (schemes disagree); pairwise Massey ratings on NFP and behind differences to come in store 0.7. Block 4 not built.
+  ModelLab's assessment: `reports/legacy_ports_2.md`.
 - **Urgency:** none. New features in VarLab's own store, at a point VarLab chooses.
 - **Follows:** `docs/requests/VARLAB_legacy_ports.md` (answered 2026-12-23, E20). Evidence:
   `ModelLab/reports/legacy_ports.md` (the first round assessed) and `reports/legacy_ports_left.md` (what is left).
