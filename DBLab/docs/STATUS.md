@@ -8,15 +8,13 @@ Current state of DBLab, newest entry first. Rules are in `DATA_NOTES.md`, decisi
 
 - Contract **2.2** (415 columns pinned in `tests/model_contract_columns.csv`). Contract 2.3 (weights) was withdrawn
   on 2026-12-23: DBLab publishes values as GBGB gives them, and readers screen them (DECISIONS 2026-12-23).
-- Build **54**, 26 Dec 06:03, results to 24 Dec.
+- Build **55**, 26 Dec 10:34 (full rebuild for the Good Izzy merge), results to 24 Dec.
 - The daily update ("GBGB daily update", 06:00) ran cleanly on 24, 25 and 26 Dec: fetch errors 0, load errors 0,
   parse issues 0. Logs are in `data/logs/update_<date>_0600.log`.
 
-**Waiting on a person:**
-
-- One name pair to review, from the 26 Dec run: sire/dam "Good Izzy" vs "Good Lzzy" (score 88.9, littermates listed
-  under both names). To decide: fill `decision` in `review/candidates_new.csv`,
-  then `resolve-apply` and `build-core --mode full` (15 to 25 minutes).
+**Waiting on a person:** nothing. The one name pair from the 26 Dec run, sire/dam "Good Izzy" / "Good Lzzy", was
+decided `same` by the human (littermates Ballyhimikin Ava and Mia); merged in build 55. The merged dam displays as
+"Good Lzzy", the spelling on more entries (5 against 4).
 
 **Work in progress:** none. Everything is committed and pushed.
 
