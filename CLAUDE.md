@@ -20,7 +20,8 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 
 - **Dependency direction is one way.** A component reads only the **published contract** of the component upstream
   (versioned views or files, checked first). It never reads another component's internals, and never writes to
-  another component's folder.
+  another component's folder. One exception (2026-12-26, `docs/DECISIONS.md`): for phase C, ModelLab may read the
+  code in `VarLab/tools/{place, stack2, place2, nn}` read-only and copy it, with the source commit recorded.
 - **Each folder is self-contained:** its own `CLAUDE.md`, `pyproject.toml`, `.venv`, `tests/`,
   `docs/DECISIONS.md`, `docs/STATUS.md` and `.claude/settings.json` (isolation deny rules).
 

@@ -65,14 +65,9 @@ matching `cmp.*` columns to compare value by value.
 - When the human accepts: a note to VarLab that its `tools` copies of these five are retired (kept in git as a
   record, no further runs), and the ROADMAP row closed by the root chat.
 
-## Open: for the human, before ModelLab starts
+## Decided: reading VarLab's code (the human, 2026-12-26)
 
-**Reading VarLab's code.** ModelLab rebuilt VarLab's benchmark from VarLab's docs and published store alone. That
-was enough for a conditional logit and LightGBM, but the network (architecture, lag features, training loop,
-early stopping) is not fully specified in VarLab's docs. Two ways:
-
-- **(a) Recommended:** a dated exception in root `docs/DECISIONS.md`: ModelLab may read `VarLab/tools/{place, stack2,
-  place2, nn}` code **read-only** for phase C, and copy it into `ModelLab/src` with the source commit recorded;
-  never import from VarLab or read its data internals.
-- **(b)** VarLab writes a full spec of each model first (as BENCHMARK.md did), and ModelLab builds from the spec.
-  Slower; the spec may still miss details the code holds.
+Option (a), root `docs/DECISIONS.md` 2026-12-26: ModelLab may read the code in `VarLab/tools/{place, stack2, place2,
+nn}` **read-only** for phase C, and copy it into `ModelLab/src` with the VarLab commit it came from recorded. Never
+import from VarLab, never read VarLab's data internals (`cmp.*`, `meas.run`, ...), never write to `VarLab/`. The
+exception ends when phase C is accepted. (Not chosen: (b), VarLab writing a full spec of each model first.)

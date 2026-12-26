@@ -60,3 +60,7 @@ One dated line per decision, newest last. Component decisions live in each compo
   job meant to outlive the chat is recorded in the component's `docs/STATUS.md` (command, log, process id). After
   VarLab's incident of 2026-12-25 (a leftover shell from an earlier session truncated `e11.py`). Rule in the root
   `CLAUDE.md`.
+- 2026-12-26: Exception to 'never reads another component's internals', ModelLab only, for phase C (the human):
+  ModelLab may read the code in `VarLab/tools/{place, stack2, place2, nn}` read-only, and copy it into
+  `ModelLab/src` with the VarLab commit it came from recorded. It never imports from VarLab, never reads VarLab's
+  data internals (`cmp.*`, `meas.run`, ...) and never writes to `VarLab/`. Ends when phase C is accepted.
