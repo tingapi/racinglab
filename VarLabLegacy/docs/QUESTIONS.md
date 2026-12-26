@@ -3,6 +3,8 @@
 Questions the human wants to come back to. Each records what we do now, the alternative, and what would decide it.
 When one is decided, move it to `docs/DECISIONS.md` (dated) and mark it closed here.
 
+**Frozen 2026-12-26:** no questions open; Q1-Q4 were all decided before the freeze. No new ones are taken.
+
 ## Q1. Grade groups: keep legacy's, or move to an optimised grouping? (closed, decided 2026-12-23)
 
 - **Decided by the human (2026-12-23):** keep legacy's grade groups. VarLabLegacy replicates what the legacy system

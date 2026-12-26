@@ -101,3 +101,8 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   `outputs/varlablegacy_store01.duckdb`. `legacy.contract` gains a column `screens` (the rules' origin). A blank
   (screened) distance gives a missing distance group, which legacy's roll-up turns into the key 0 (legacy
   behaviour, kept); the state writer stores such mixed object keys as JSON text.
+- 2026-12-26: Frozen (the human; root `docs/DECISIONS.md` 2026-12-26, porting closed on ModelLab's stop-rule
+  measurement on VarLab store 0.9; `docs/requests/VARLABLEGACY_freeze.md`). Store 0.2 stays as published, a read-only
+  reference ModelLab may attach: no rebuilds, no new months, no new variables, no fork updates (VarLab's later
+  `quality.py` changes are not taken). The isolation exceptions (reading Cyber; Creds and the legacy MySQL for V3)
+  have ended; `.claude/settings.json` denies reading `E:\Claude\Migrate` again. New work needs a root decision.

@@ -1,5 +1,13 @@
 # Status
 
+**2026-12-26: frozen** (root decision 2026-12-26; ROADMAP V6). Store 0.2 (`outputs/varlablegacy.duckdb`,
+`legacy.contract` 0.2, data 2014-01-06..2026-11-30) is final: a read-only reference ModelLab may still attach. No
+rebuilds, new months or new variables. Open questions: none (Q1-Q4 all decided before the freeze; none open for
+ModelLab or VarLab). Background jobs: none started by this chat; every output is unchanged since the 0.2
+publication (2026-12-24 14:36). The process list and scheduled tasks were not checked (not permitted from this chat). Store 0.1 (`outputs/varlablegacy_store01.duckdb`, 11.9 GB) and the build state
+(`outputs/legacy_state/`, 1.6 GB) are kept until the human decides; nothing downstream reads them. The `_02` build
+file no longer exists (it became `varlablegacy.duckdb`).
+
 **2026-12-24: store 0.2 published.** `outputs/varlablegacy.duckdb` is store 0.2 (0.1 kept as
 `outputs/varlablegacy_store01.duckdb`); `legacy.contract`: 0.2, data 2014-01-06..2026-11-30, 818 variables, 10
 tables, 3,966,902 rows (0.1 less the 15 runs of the 3 races Q6 drops), lead 60, DBLab 2.2 builds 51,52, screens

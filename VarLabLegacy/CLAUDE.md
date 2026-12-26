@@ -1,5 +1,7 @@
 # CLAUDE.md — VarLabLegacy
 
+**Frozen since 2026-12-26** (root decision): store 0.2 is a read-only reference; no new work without a root decision.
+
 VarLabLegacy runs the **legacy variable calculations** (code ported in the migration project `E:\Claude\Migrate\Cyber`)
 on **DBLab's data** instead of the old MySQL database, and publishes a feature store with the same structure as
 VarLab's, so ModelLab can use both side by side.
@@ -13,7 +15,8 @@ Plan and phases (V1–V5, each ending at a gate the human approves): `docs/STATU
 
 ## Isolation (hard rules, with this component's exceptions)
 
-Exceptions (the human, 2026-12-14; recorded in the root `docs/DECISIONS.md`):
+Exceptions (the human, 2026-12-14; recorded in the root `docs/DECISIONS.md`). **Both ended with the freeze
+(2026-12-26)**; reading Cyber is denied again in `.claude/settings.json`. Kept for the record:
 
 - **Cyber, read-only, permanent.** `E:\Claude\Migrate\Cyber` may be read, to copy the variable-generation code and
   later fixes. Never write there. Copy only code that generates variables: no comparisons, golden or parity checks,

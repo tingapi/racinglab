@@ -3,6 +3,12 @@
     "deny": [
       "Edit(//E:/Claude/Migrate/**)",
       "Edit(//e/Claude/Migrate/**)",
+      "Read(//E:/Claude/Migrate/**)",
+      "Read(//e/Claude/Migrate/**)",
+      "Bash(*Claude/Migrate*)",
+      "Bash(*Claude\\Migrate*)",
+      "Bash(*newcalc*)",
+      "Bash(*srbetting*)",
       "Read(//E:/Claude/VariableFilter/**)",
       "Read(//e/Claude/VariableFilter/**)",
       "Edit(//E:/Claude/VariableFilter/**)",
