@@ -71,5 +71,8 @@ read `E:\Claude\VariableFilter` code and docs read-only for the comment comparis
   `docs/DECISIONS.md` and `docs/STATUS.md`, so a new chat can pick up without the conversation history.
 - Python 3.12+, current library versions, each component's own `.venv`. Data and outputs stay out of git.
 - Never print secrets. Never write outside this repo folder.
+- Background jobs (shells, builds, watchers): the chat that starts one stops it before the chat ends. A job meant to
+  outlive the chat (e.g. an overnight build) is recorded in the component's `docs/STATUS.md` with its command, log
+  and process id, and the next chat checks it. Never stop a job another chat or the human started (2026-12-26).
 - Git: commit when a piece of work is agreed; push only when the human asks. Remote: `origin` =
   `git@github-varlab:tingapi/racinglab.git` (repo-scoped deploy key; the SSH host alias keeps its old name).

@@ -49,7 +49,7 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 | 9 | P7 | all | production: pre-race cards, live features and probabilities | later |
 
 Housekeeping: ModelLab's `docs/STATUS.md` is one long entry headed 2026-12-22 (to split into dated entries);
-suggested (not yet a rule): each chat stops the background jobs it started before it ends (VarLab incident
+background jobs are stopped by the chat that started them (root rule 2026-12-26, after VarLab's incident of
 2026-12-25: a leftover shell truncated `e11.py`, restored).
 
 ## Done

@@ -56,3 +56,7 @@ One dated line per decision, newest last. Component decisions live in each compo
   otherwise one more targeted round. VarLabLegacy is then frozen.
 - 2026-12-24: The field-rule rebuild is VarLab's store 0.8, started after 0.7 (the daily pairwise ratings) is done
   (the human). The final legacy-gap measurement uses 0.8.
+- 2026-12-26: Background jobs (the human): the chat that starts a shell, build or watcher stops it before it ends; a
+  job meant to outlive the chat is recorded in the component's `docs/STATUS.md` (command, log, process id). After
+  VarLab's incident of 2026-12-25 (a leftover shell from an earlier session truncated `e11.py`). Rule in the root
+  `CLAUDE.md`.
