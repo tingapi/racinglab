@@ -29,7 +29,7 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 | Contract | Owner | Where | Current |
 |---|---|---|---|
 | `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.2 (readers accept major 2 only) |
-| VarLab store (`canon.*`, `feat.*`, `feat.catalog`) | VarLab | `VarLab\outputs\varlab.duckdb`; check `feat.contract` first; rules in `VarLab\docs\STORE.md`, `CANONICAL.md` | 0.6 (2026-12-24; data 2014-01..2026-12-23; 1,831 features; canonical 0.1) |
+| VarLab store (`canon.*`, `feat.*`, `feat.catalog`) | VarLab | `VarLab\outputs\varlab.duckdb`; check `feat.contract` first; rules in `VarLab\docs\STORE.md`, `CANONICAL.md` | 0.9 (2026-12-25; data 2014-01..2026-12-24; 1,894 features; field rule from 0.8; canonical 0.1) |
 | `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout; check `legacy.contract` first; rules in `VarLabLegacy\docs\STORE.md` | 0.2 (2026-12-24; data 2014-01..2026-11; VarLab's data screens) |
 
 ## DBLab holds live data
