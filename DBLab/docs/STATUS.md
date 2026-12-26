@@ -47,7 +47,7 @@ supplies. If it is dropped, P4 backtests start in 2017.
     about 23:02. Their "off" price is up to 22 hours early.
   - 2 races (1 Jul 2019, track 16) had logs that ended 16 to 19 minutes before the off.
   - 17 races (2017 to 2024) have a seconds-to-off counter that disagrees with the clock time of the loop.
-- Possible follow-up: one line in DATA_NOTES B8 describing this. No code change.
+- Recorded in DATA_NOTES B8 (2026-12-26). No code change.
 
 **Later, not requested:**
 

@@ -420,6 +420,11 @@ What DBLab does do, none of it a judgement on whether a value is believable:
   - NULL (662 races): no valid loop.
 - **Rule:** `*_off` flags are true only for `suspended`. The `off` rows in `model.bf_price` are kept for every basis; use `model.race_bf.bf_off_basis` to choose.
 - **`loop_secs` / `bf_off_secs`:** seconds before (+) or after (−) the scheduled off of the loop used. `bf_off_utc` is the clock time (UTC) at which those prices were requested.
+- **Outliers in `loop_secs` of the `off` point (checked 26 Dec 2026):** every `suspended` race lies between 240 s before and 179 s after the scheduled off. The full range (80,846 s before to 35,390 s after) comes from 34 `log_end` races (469 `off` rows), which the `*_off` flags already exclude:
+  - 15 races (13 on 15 Sep 2017 at track 4, 2 on 14 Oct 2017 at track 26) were logged only the evening before, at about 23:02, so their "off" price is up to 22 hours early.
+  - 2 races (1 Jul 2019, track 16): the log ended 16 to 19 minutes before the off.
+  - 17 races (2017 to 2024): the tracker's seconds-to-off counter disagrees with the loop's clock time (`bf_off_utc`), by 6 minutes to about 10 hours.
+  - If you use `off` rows from `log_end` races, drop those more than 300 s from the scheduled off.
 
 ---
 
@@ -575,4 +580,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-23 | F3: missing sectionals are the source's (JSON null; none under 300 m), not the parser's. Requested by VarLabLegacy. |
 | 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
 | 2026-12-23 | R2 and rule 5: a race's field is the dogs that took part; `n_declared` is never a field size (RacingLab rule, root CLAUDE.md). |
+| 2026-12-26 | B8: the outliers in the `off` point's `loop_secs` explained (34 `log_end` races, already outside the `*_off` flags). |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |
