@@ -15,7 +15,7 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 |---|---|---|
 | `DBLab/` | sources -> cleaned DuckDB: GBGB results and exchange prices, history then daily | `model.*` views + `model.contract` |
 | `VarLab/` | standard (not model-based) variables: canonical schema, adapters, data-quality screens, feature engine, store | `varlab.duckdb` (`canon.*`, `feat.*`, `feat.contract`) |
-| `VarLabLegacy/` | throw-away: the legacy variable code (ported in Migrate\Cyber) on DBLab's data, to compare variable quality; frozen once porting closes; replaced the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `legacy.contract`) |
+| `VarLabLegacy/` | throw-away: the legacy variable code (ported in Migrate\Cyber) on DBLab's data, to compare variable quality; frozen since porting closed (2026-12-26); replaced the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `legacy.contract`) |
 | `ModelLab/` | (1) complex variables (models fitted on earlier years), (2) the final model; feature assessment, backtests | reports (complex variables to be published when built) |
 
 - **Dependency direction is one way.** A component reads only the **published contract** of the component upstream
@@ -31,7 +31,7 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 |---|---|---|---|
 | `model.contract` | DBLab | `DBLab\data\gbgb.duckdb`; rules in `DBLab\docs\DATA_NOTES.md` | 2.2 (readers accept major 2 only) |
 | VarLab store (`canon.*`, `feat.*`, `feat.catalog`) | VarLab | `VarLab\outputs\varlab.duckdb`; check `feat.contract` first; rules in `VarLab\docs\STORE.md`, `CANONICAL.md` | 0.9 (2026-12-25; data 2014-01..2026-12-24; 1,894 features; field rule from 0.8; canonical 0.1) |
-| `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout; check `legacy.contract` first; rules in `VarLabLegacy\docs\STORE.md` | 0.2 (2026-12-24; data 2014-01..2026-11; VarLab's data screens) |
+| `varlablegacy` store | VarLabLegacy | `VarLabLegacy\outputs\varlablegacy.duckdb`; VarLab's `feat.*` / `feat.catalog` layout; check `legacy.contract` first; rules in `VarLabLegacy\docs\STORE.md` | 0.2, frozen (2026-12-24; data 2014-01..2026-11; VarLab's data screens; no further builds) |
 
 ## DBLab holds live data
 

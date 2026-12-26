@@ -64,3 +64,13 @@ One dated line per decision, newest last. Component decisions live in each compo
   ModelLab may read the code in `VarLab/tools/{place, stack2, place2, nn}` read-only, and copy it into
   `ModelLab/src` with the VarLab commit it came from recorded. It never imports from VarLab, never reads VarLab's
   data internals (`cmp.*`, `meas.run`, ...) and never writes to `VarLab/`. Ends when phase C is accepted.
+
+- 2026-12-26: Porting closed (the human), on ModelLab's measurement on VarLab store 0.9
+  (`ModelLab/reports/porting_stop_rule.md`, 3 seeds averaged). The stop rule is read against VarLab's whole set
+  (B + the whole catalog): legacy's 818 variables add -0.0002 per race walk-forward (-0.0007 to +0.0004; seeds
+  -0.0005 to +0.0003), so the rule is met. Over the narrower base B (526 columns) legacy adds +0.0013, but VarLab's
+  own unused catalog adds +0.0018 over B, more than legacy: the gain is column count, not knowledge VarLab lacks.
+  No further porting round. VarLabLegacy is frozen (ROADMAP V6, `docs/requests/VARLABLEGACY_freeze.md`). Two
+  consequences: the final model starts from VarLab's whole catalog, not a hand-picked best set (the catalog beats B
+  by +0.0018 walk-forward); and feature comparisons average several seeds, since seeds alone move a result by up
+  to 0.0009, three times the stop-rule threshold.
