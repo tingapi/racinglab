@@ -3,7 +3,8 @@
 From the root chat, 2026-12-26. **Status: done** 2026-12-26, VarLabLegacy commit 64892e1. Items 1, 2, 4 and 5
 done (Cyber reading denied again). 6: no job started by the VarLabLegacy chat and no output changed since 2026-12-24
 14:36; the process list and scheduled tasks were not checked from that chat. 3: the `_02` file no longer exists;
-store 0.1 (11.9 GB) and `outputs/legacy_state/` (1.6 GB) are kept until the human decides.
+store 0.1 (11.9 GB), `outputs/legacy_state/` (1.6 GB) and the mapping scratch were deleted on the human's word
+(VarLabLegacy commit in `docs/DECISIONS.md`, 2026-12-26).
 
 ## Why
 

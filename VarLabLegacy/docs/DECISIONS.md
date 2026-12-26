@@ -106,3 +106,5 @@ One dated line per decision, newest last. Cross-cutting ones are also in the roo
   reference ModelLab may attach: no rebuilds, no new months, no new variables, no fork updates (VarLab's later
   `quality.py` changes are not taken). The isolation exceptions (reading Cyber; Creds and the legacy MySQL for V3)
   have ended; `.claude/settings.json` denies reading `E:\Claude\Migrate` again. New work needs a root decision.
+- 2026-12-26: Deleted (the human): store 0.1, the build state `outputs/legacy_state/`, and the mapping scratch
+  `outputs/mapping/` and `outputs/rename_check/`. Only store 0.2 and the build logs remain in `outputs/`.

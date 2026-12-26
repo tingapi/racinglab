@@ -2,7 +2,7 @@
 
 `E:\Claude\RacingLab\VarLabLegacy\outputs\varlablegacy.duckdb` holds the legacy variables (the code ported in
 Cyber `ccc6c99`), computed from DBLab's GBGB data after VarLab's data-quality screens: 818 variables per runner,
-2014-01-06 to 2026-11-30. Store 0.2 (2026-12-24); 0.1 is kept as `outputs/varlablegacy_store01.duckdb`.
+2014-01-06 to 2026-11-30. Store 0.2 (2026-12-24); store 0.1 was deleted at the freeze (2026-12-26).
 Its layout is VarLab's (`feat.*`, `feat.catalog`, `feat.skipped`), so it can be joined to VarLab's store.
 
 ## Reading it

@@ -4,9 +4,11 @@
 `legacy.contract` 0.2, data 2014-01-06..2026-11-30) is final: a read-only reference ModelLab may still attach. No
 rebuilds, new months or new variables. Open questions: none (Q1-Q4 all decided before the freeze; none open for
 ModelLab or VarLab). Background jobs: none started by this chat; every output is unchanged since the 0.2
-publication (2026-12-24 14:36). The process list and scheduled tasks were not checked (not permitted from this chat). Store 0.1 (`outputs/varlablegacy_store01.duckdb`, 11.9 GB) and the build state
-(`outputs/legacy_state/`, 1.6 GB) are kept until the human decides; nothing downstream reads them. The `_02` build
-file no longer exists (it became `varlablegacy.duckdb`).
+publication (2026-12-24 14:36). The process list and scheduled tasks were not checked (not
+permitted from this chat). Deleted on the human's word (2026-12-26): store 0.1 (`outputs/varlablegacy_store01.duckdb`,
+11.9 GB), the build state (`outputs/legacy_state/`, 1.6 GB) and the mapping scratch (`outputs/mapping/`,
+`outputs/rename_check/`); nothing downstream read them. The `_02` build file had already become `varlablegacy.duckdb`.
+Without the build state the store cannot be extended month by month; a rebuild would start from 2014.
 
 **2026-12-24: store 0.2 published.** `outputs/varlablegacy.duckdb` is store 0.2 (0.1 kept as
 `outputs/varlablegacy_store01.duckdb`); `legacy.contract`: 0.2, data 2014-01-06..2026-11-30, 818 variables, 10
