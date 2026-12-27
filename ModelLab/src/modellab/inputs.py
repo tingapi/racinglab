@@ -112,9 +112,9 @@ class Inputs:
             raise InputError(f"{alias} is not attached")
         schema = name.split(".")[0]
         st = self._stores[alias]
-        if name != st.contract and schema not in st.readable:
+        if name != st.contract and schema not in st.readable and name not in st.tables:
             raise InputError(f"{alias}.{name}: schema {schema} is not published by {alias} "
-                             f"(published: {', '.join(st.readable)})")
+                             f"(published: {', '.join(st.readable + st.tables)})")
         return f"{alias}.{name}"
 
     def provenance(self) -> dict:

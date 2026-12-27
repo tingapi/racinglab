@@ -120,6 +120,16 @@ def test_internals_refused(stores, alias, name):
             inp.table(alias, name)
 
 
+def test_published_tables_in_internal_schema(stores):
+    """meas.feat and meas.speed_par are published; the rest of meas (meas.run, meas.cmt) is not."""
+    with open_stores("varlab") as inp:
+        assert inp.table("varlab", "meas.feat") == "varlab.meas.feat"
+        assert inp.table("varlab", "meas.speed_par") == "varlab.meas.speed_par"
+        for name in ("meas.run", "meas.cmt", "cmp.nn_head"):
+            with pytest.raises(InputError, match="not published"):
+                inp.table("varlab", name)
+
+
 def test_contract_table_always_readable(stores):
     with open_stores("varlablegacy") as inp:
         assert inp.table("varlablegacy", "legacy.contract") == "varlablegacy.legacy.contract"

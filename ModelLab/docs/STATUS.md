@@ -2,9 +2,44 @@
 
 Dated entries, newest first. Each entry says what was done, where it is, and what it leaves open.
 
-**Now (2026-12-26):** inputs are VarLab store 0.9 and VarLabLegacy store 0.2. The benchmark is re-matched on 0.9. The porting stop-rule measurement is done (`reports/porting_stop_rule.md`); the decision is the human's.
+**Now (2026-12-27):** inputs are VarLab store 0.9 and VarLabLegacy store 0.2. The benchmark is re-matched on 0.9. The porting stop-rule measurement is done (`reports/porting_stop_rule.md`); the decision is the human's.
 Requests: `VARLAB_weight_ports.md` on hold (VarLab built it anyway, store 0.9); `DBLAB_zero_weights.md` open, low.
-Status from part A still applies: no models beyond assessment until the human approves the next step.
+Phase C built and accepted on its own tests (`reports/phase_c.md`); not yet committed; the request's status line is the root chat's.
+
+## 2026-12-26/27: phase C build (done)
+
+- Code: `src/modellab/complex/` (copies of VarLab `tools/{place, place2, stack2, nn}` at `a2e1f56`: `place.py`,
+  `place2.py`, `stack.py`, `nn_data.py`, `nn_model.py`, `nn_train.py`; driver `build.py`), ladder
+  `src/modellab/bench/ladder.py`, tests `tests/test_complex.py` (synthetic as-at). Input layer: `meas.feat` and
+  `meas.speed_par` readable (table-level; the rest of `meas` refused). Outputs `outputs/complex/` (logs there).
+- Years as VarLab: PLW every year (one fit on 2015-2016), SEG / REC / place2 2015-2019, NNH 2017-2019.
+- Done: prepare (3,983,920 race entries x 375 inputs); PLW 374 inputs (dropped `lst1__line_pos`), direct 2017-2019
+  -1.64846 (VarLab -1.6501); SEG -1.64627 (VarLab -1.6464); REC -1.69435; the network's data (1,710,503 targets).
+- place2 direct 2017-2019: Harville -1.54035 (VarLab -1.5403), H2 +0.02353 over it (VarLab +0.0235).
+- REC lags as-at, live (earlier days + blanked card) on VarLab's races 450338, 597291 and 4 more: identical.
+- Found: 3 races of 2015-2016 (69783, 171924, 220692) have no `distance_m` in store 0.9; their NaN card made the
+  network's loss NaN from the first batch. They are left out of the network's fit and validation races (never
+  predicted); every input is now asserted finite. The first launch (17:12) was stopped for this.
+- Done: the network, two seeds, folds 2017-2019 (finished 2026-12-27 ~01:00); `build nnfeat load` (NN direct
+  -1.6467 / -1.6368 / -1.6381 by year, VarLab -1.6457 / -1.6393 / -1.6394); `complex.asat` CLEAN on 10 races
+  (network probs within 2.4e-7); ladder load and clogit done.
+- Done: the ladder's LightGBM; `reports/phase_c.md`. Steps 7-9 within VarLab's intervals, both models, panel
+  and walk-forward (clogit +0.0005 / +0.0013 / +0.0068; LightGBM +0.0031 / +0.0003 / +0.0058). Step 10 above
+  VarLab's (+0.0018 vs +0.0010 panel; +0.0016 vs +0.0004 walk-forward), final 0.1713 / 0.1715 vs 0.1703 / 0.1696:
+  store 0.9's 1,894 catalog features against VarLab's 1,551. Database `outputs/complex.duckdb` (schema `complex`:
+  plw, seg_rec, place2, nnh, meta; file and schema share the name, so qualify as `complex.complex.<t>`).
+- Kept from VarLab: when a dog ran twice on one earlier day the ASOF lag join may take either run (rare; not measured).
+- No jobs running.
+
+## 2026-12-26: phase C plan written and approved (the human: same years, VarLab's seeds, no gate); build started
+
+- Request: root `docs/requests/MODELLAB_phase_c.md`. Plan: `docs/PLAN_PHASE_C.md` (PLW, SEG, REC, place2 and the
+  no-dog GRU network's 20 heads, rebuilt on VarLab store 0.9 under the field rule; ladder steps 6-10 as the test).
+  VarLab's `tools/{place, stack2, place2, nn}` read at commit `a2e1f56` under the root exception of 2026-12-26.
+  Nothing built. Found: `meas` must be added to the input layer's readable schemas; PLW's 374 inputs come from the
+  published step-6 columns (375 non-market before the coverage rule); VarLab's as-at harness is outside the exception,
+  so ModelLab writes its own.
+- Porting closed and VarLabLegacy frozen (the human, root `docs/DECISIONS.md` 2026-12-26).
 
 ## 2026-12-26: the porting stop-rule measurement (done; the decision is the human's)
 

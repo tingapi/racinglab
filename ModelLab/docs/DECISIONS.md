@@ -29,3 +29,8 @@ One dated line per decision, newest last.
   rank of runner age within the race, -0.5 to +0.5 from one age extreme to the other; `countpositionchange` =
   probably how much the order changed between the first timing check and the finish (0 when every runner holds its
   position), to be confirmed.
+- 2026-12-26: Phase C plan approved (the human; `docs/PLAN_PHASE_C.md`). Phase C moves VarLab's complex variables into
+  ModelLab and replicates them; it does not extend them. Years as VarLab's builds (PLW every year, SEG / REC / place2
+  2015-2019, NNH 2017-2019); the network averages two seeds and the ladder's LightGBM fits use seed 0, as VarLab did;
+  no gate: run straight through and check in only on an issue. The field rule (runners that took part) is the one
+  unavoidable difference.

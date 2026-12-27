@@ -22,6 +22,7 @@ class Store:
     majors: tuple         # accepted major versions; anything else is refused
     readable: tuple       # the schemas the contract publishes; nothing else in the store is read
     doc: str              # where the owner documents the contract
+    tables: tuple = ()    # single published tables in a schema that is otherwise internal ("meas.feat")
 
     def resolved_path(self) -> Path:
         return Path(os.environ.get(f"MODELLAB_{self.alias.upper()}_PATH", self.path))
@@ -43,11 +44,12 @@ STORES = {
     "varlab": Store(
         alias="varlab",
         path=REPO / "VarLab" / "outputs" / "varlab.duckdb",
-        contract="feat.contract",                   # requested: docs/requests/VARLAB_benchmark.md (not published yet)
+        contract="feat.contract",
         version_col="store_version",
         majors=(0,),
         readable=("feat", "canon"),
-        doc="not published yet: see ModelLab/docs/requests/VARLAB_benchmark.md",
+        doc="VarLab/docs/STORE.md",
+        tables=("meas.feat", "meas.speed_par"),     # published from store 0.8; meas.run, meas.cmt etc. are not
     ),
     "varlablegacy": Store(
         alias="varlablegacy",
