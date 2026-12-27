@@ -1,5 +1,9 @@
 # Status
 
+## 2026-12-27: 60 s past-price sets decided
+
+- Both kept (the human): past races keep the off sets and the 60 s sets; the race being predicted only its 60 s market (already so). Closes the 2026-12-24 open question; DECISIONS 2026-12-27.
+
 ## 2026-12-25: store 0.9 live (weight, E21)
 
 - Store 0.8 plus four tables built in place on a copy (same data, DBLab build 53; 160 s): wt_field (11), wt_change (6), wt_rel (16), wt_brd (24); 1,894 features in 54 tables. Store 0.8 kept as outputs/varlab_store08.duckdb. Note to ModelLab: docs/requests/MODELLAB_store09_weight.md. Definitions: VARIABLE_NOTES, Weight; code src/varlab/features/e21.py (E1 groups over e21.runs_sql's per-run weight measures, plus own field and running min / max kernels).
