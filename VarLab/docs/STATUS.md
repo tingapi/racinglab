@@ -1,5 +1,10 @@
 # Status
 
+## 2026-12-27: grade test (a) done, no change to the store
+
+- tools/groups/grades.py (G0-G5, G5B, G5P, NOGRADE; results in docs/PLAN_GROUPS.md and outputs/reports/groups/grades/). G0 equals the store; as-at clean. Over three seeds: track x grade +0.0001 / -0.0002, bespoke grade + strength +0.0005 / +0.0000, no official grades +0.0004 / +0.0001 (panel / walk-forward): nothing meets the rule; the official grades add nothing over the line-up's strength. Single-seed gains moved by up to 0.0005: use 3 seeds for (b) and (d).
+- Next: (b) distances, then (d) shrinkage and half-lives.
+
 ## 2026-12-27: grade, distance, shrinkage and half-life tests planned (docs/PLAN_GROUPS.md)
 
 - Agreed (the human): tests in tools/groups/, (a) grades first (G0-G5, NOGRADE), then (b) distances, then (d) shrinkage and half-lives. owner_id kept. Not started.

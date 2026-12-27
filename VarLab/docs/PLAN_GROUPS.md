@@ -80,3 +80,28 @@ The 30 base history columns (`hist_rnr`, `hist_speed_par`) rebuilt and swapped. 
 
 (a) first, then (b), then (d). One cell is timed first; a rough guess is 25 cells of 4 LightGBM fits each, several
 hours in all, in logged background runs (`python -u`), never during DBLab's 06:00 update.
+
+## Results (a): grades, 2026-12-27
+
+`tools/groups/grades.py`, outputs in `outputs/reports/groups/grades/` (results.json: seed 0, all cells;
+results_seeds.json: seeds 0-2, four cells). G0 recomputed equals the store's `rnr_grd` columns exactly; as-at check
+clean (2 races); bespoke grade known for 98.4% of rows. Gain per race over G0, nats, 95% interval:
+
+| Cell | Panel, seed 0 | Walk-forward, seed 0 | Panel, 3 seeds | Walk-forward, 3 seeds |
+|---|---|---|---|---|
+| G1 track x grade | +0.0005 (+0.0001 .. +0.0009) | +0.0003 (-0.0002 .. +0.0008) | +0.0001 (-0.0001 .. +0.0003) | -0.0002 (-0.0004 .. +0.0001) |
+| G2 letter | +0.0003 | +0.0005 (+0.0000 .. +0.0011) | | |
+| G3 track x letter | +0.0002 | +0.0005 (+0.0000 .. +0.0009) | | |
+| G4 E13 level, 8 bins | -0.0000 | +0.0003 | | |
+| G5 bespoke, 8 classes | +0.0004 | -0.0000 | | |
+| G5B bespoke, 16 classes | +0.0001 | +0.0001 | | |
+| G5P bespoke + strength | +0.0010 (+0.0005 .. +0.0015) | +0.0003 (-0.0003 .. +0.0009) | +0.0005 (+0.0002 .. +0.0008), 3/3 years | +0.0000 (-0.0004 .. +0.0004) |
+| NOGRADE (no official grade) | +0.0005 (+0.0001 .. +0.0010) | +0.0003 (-0.0004 .. +0.0010) | +0.0004 (+0.0001 .. +0.0007), 3/3 years | +0.0001 (-0.0004 .. +0.0005) |
+
+Single-seed gains moved by up to +-0.0005 between seeds (G1 panel: +0.0005, -0.0004, +0.0003), so seed 0 alone
+overstated them. Conclusions:
+- No grouping of the official grades beats the current key; how A1 is pooled across tracks does not matter here.
+- The bespoke strength columns (G5P) gain on the panel (3/3 years) but not walk-forward: below the rule, not built.
+- The official grades carry nothing the line-up does not: NOGRADE (21 official-grade columns removed, bespoke grade
+  and strength in their place) is not worse on either scheme. The store keeps them (nothing beats them), but a
+  consumer can drop them.
