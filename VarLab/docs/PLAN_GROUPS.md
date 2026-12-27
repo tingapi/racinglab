@@ -1,0 +1,82 @@
+# Plan: grade groups, distance groups, prior weight and half-lives (agreed 2026-12-27)
+
+The human, 2026-12-27, on FEATURE_FRAMEWORK section 6 items 1-5:
+- (1) grades: test groupings, including a **bespoke grade** built from the line-up alone (the official grades may be
+  unreliable and could be ignored);
+- (2) distances: test groupings (is 405 m the same race as 410 m?);
+- (3) owners: `owner_id` kept as it is (no test);
+- (5) and (4): test combinations of prior weight (shrinkage) and half-lives.
+
+Research only, in `tools/groups/`; nothing in `src/` until a variant earns it. A winner goes into the store as a new
+minor version (0.10) with a note to ModelLab.
+
+## What the store does now
+
+- Grades: `rnr_grd` (E1 `hist_rnr`) keys on `grade_raw` alone, so A1 is pooled across every track; `lst1__same_grd`
+  and `chg__first_grd` likewise. E13 gives each track x grade a numeric level (`cc__grd_level`: the decayed mean
+  incoming E9 rating of its runners), comparable across tracks.
+- Distances: `rnr_trk_dst` (exact metres at a track) and `rnr_dstb` (four bands by laps); no cross-track distance key.
+- Shrinkage: every decayed mean is shrunk toward its parent key (or a fixed prior) with `SHRINK_K = 3` runs, the same
+  for every measure. Half-lives fixed per group.
+- In the step-6 base (380 columns): 8 `rnr_grd__*`, 7 `rnr_trk_dst__*`, 30 history columns in all (`hist_rnr` 24,
+  `hist_speed_par` 6), and E13's 8 grade columns (`cc__grd_*`, `cc__rating_vs_grade`).
+
+## Harness and judging
+
+As `tools/weight_ports/check.py`: the benchmark's 2017-2019 races and rows (docs/BENCHMARK.md), LightGBM as the
+benchmark's, over the base step 6 + the 71 first-round ports; panel (leave one year out) and walk-forward (2018 <- 2017,
+2019 <- 2017-2018); gains paired by race against the cell's control. A variant counts only if its 95% interval is above
+zero on both schemes. Anything fitted (bin cut-points, a fitted shrinkage) is fitted on 2015-2016 only. Every variant
+column is built as-at (days < D; the field = runners that took part) and passes `asat.check` on a sample before scoring.
+
+## (a) Grades
+
+Each variant rebuilds the 8 base `rnr_grd` columns (same measures and decays) under its own key, plus the two flags
+(`same_grd`, `first_grd`), and swaps them for the base's 8. Control G0 = the current key, recomputed the same way.
+
+| Cell | Key |
+|---|---|
+| G0 | `grade_raw` across tracks (now) |
+| G1 | track x `grade_raw` (each grade on its own) |
+| G2 | grade letter (A, B, D, S, E, M, OR ...) across tracks |
+| G3 | track x letter |
+| G4 | E13's level (`cc__grd_level`) in 8 bins, cut-points from 2015-2016 races: the same scale at every track |
+| G5 | **bespoke grade**: the race's line-up strength, no official grade (below) |
+
+**Bespoke grade (G5).** The strength of race r: the mean pre-race E9 rating (`bys__mu`, as-at by E9's harness) of the
+runners that took part, NULL with fewer than 3 rated. Classes: 8 quantile bins (and 16, cell G5b), cut-points fitted on
+2015-2016 races. Columns: the 8 history columns and the two flags keyed by (runner, class); and continuous ones (cell
+G5+): today's strength, the dog's rating minus it, today's strength minus the dog's last race's and minus its decayed
+usual (hl365d), rise / drop flags by more than one class.
+
+**Ignore the official grades (cell NOGRADE):** the base without any grade column (the 8 `rnr_grd__*` and E13's 8),
+plus G5+. If NOGRADE is not worse than G0 (interval not below zero), the official grades carry nothing the line-up
+does not.
+
+## (b) Distances
+
+Each variant adds a cross-track distance history beside the base: the same measures and decays as the 7 base
+`rnr_trk_dst` columns, keyed by (runner, distance group). Control = the base.
+
+| Cell | Group |
+|---|---|
+| D0 | exact metres |
+| D1 | 20 m bins (405 and 410 together) |
+| D2 | 50 m bins |
+| D3 | the four lap bands (`dist_band`) |
+| TD1 | swap: the 7 `rnr_trk_dst` columns keyed by track x 20 m bin instead of exact metres |
+
+## (d) Prior weight and half-lives
+
+The 30 base history columns (`hist_rnr`, `hist_speed_par`) rebuilt and swapped. Control = k 3, recomputed.
+
+- Shrinkage: k = 0, 1, 3, 6, 10, and K_EB: k per measure fitted on 2015-2016 (within-dog run variance / between-dog
+  variance of the decayed means).
+- Half-life pairs, added as sets (both means and their delta) for NFP and speed vs par on the runner key: 7 + 365 days,
+  14 + 120, 30 + 365, 60 + all, 4 runs + all.
+- Then the best k with the best pairs together.
+
+## Order and time
+
+(a) first, then (b), then (d). One cell is timed first; a rough guess is 25 cells of 4 LightGBM fits each, several
+hours in all, in logged background runs (`python -u`), never during DBLab's 06:00 update.
