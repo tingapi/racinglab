@@ -174,6 +174,9 @@ bounds fitted the same way).
 
 ## 6. Questions to revisit (the human, 2026-12-13)
 
+2026-12-27 (the human): items 1, 2, 4 and 5 are to be tested (docs/PLAN_GROUPS.md, tools/groups/), item 1 with
+a bespoke grade from the line-up too; item 3 closed: `owner_id` kept as it is.
+
 To take up when the flow reaches a natural point for each (noted during the cross search, 2a):
 
 1. **Grade groups:** do grades need grouping (grade_raw is per track: A1 at one track is not A1 at another) to show

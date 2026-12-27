@@ -1,5 +1,9 @@
 # Status
 
+## 2026-12-27: grade, distance, shrinkage and half-life tests planned (docs/PLAN_GROUPS.md)
+
+- Agreed (the human): tests in tools/groups/, (a) grades first (G0-G5, NOGRADE), then (b) distances, then (d) shrinkage and half-lives. owner_id kept. Not started.
+
 ## 2026-12-27: stacked indices decided
 
 - ModelLab owns PLW, SEG, REC, place2 and the GRU network (the human); VarLab publishes their inputs. Closes FEATURE_FRAMEWORK section 6 item 8; DECISIONS 2026-12-27.
