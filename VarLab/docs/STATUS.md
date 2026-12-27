@@ -1,5 +1,9 @@
 # Status
 
+## 2026-12-27: stacked indices decided
+
+- ModelLab owns PLW, SEG, REC, place2 and the GRU network (the human); VarLab publishes their inputs. Closes FEATURE_FRAMEWORK section 6 item 8; DECISIONS 2026-12-27.
+
 ## 2026-12-27: 60 s past-price sets decided
 
 - Both kept (the human): past races keep the off sets and the 60 s sets; the race being predicted only its 60 s market (already so). Closes the 2026-12-24 open question; DECISIONS 2026-12-27.

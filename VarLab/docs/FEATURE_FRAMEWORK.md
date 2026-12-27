@@ -206,7 +206,10 @@ To take up when the flow reaches a natural point for each (noted during the cros
    LightGBM (-0.0003 to +0.0006). Over the full set + E13 the age set stays +0.0005 clogit (3/3) and +0.0003 to
    +0.0005 LightGBM with the interval touching zero, so age does not go to src (the human's rule, 2026-12-17).
    An older dog does not pay more for a break, so an age- or layoff-dependent drift in E9 is not worth building.
-8. **Stacked indices: src or ModelLab?** E17's win index PLW (a conditional logit on 374 form features, fitted on
+8. **Stacked indices: closed 2026-12-27 in ModelLab's favour (the human).** PLW, SEG, REC, place2 and the GRU
+   network are ModelLab's (roadmap phase C); VarLab publishes their inputs (`meas.feat`, `meas.speed_par`, and the
+   GRU lag inputs if ModelLab asks), and its `tools/` copies retire once ModelLab reproduces the optimal-model
+   ladder. The question as it stood: **src or ModelLab?** E17's win index PLW (a conditional logit on 374 form features, fitted on
    2015-2016, frozen) and its round 2 developments, segment indices and a learned recency index (tools/place,
    tools/stack2), add +0.0018 clogit / +0.0034 LightGBM over the full set + E13. They are not in src. Options:
    - **src** (e.g. feat.stack): fixed indices with frozen 2015-2016 weights, published like any feature; as-at
