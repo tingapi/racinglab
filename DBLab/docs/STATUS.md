@@ -31,11 +31,9 @@ decided `same` by the human (littermates Ballyhimikin Ava and Mia); merged in bu
 
 Outgoing: `docs/requests/VARLAB_data_screening.md` (information only, implausible values found in `model.*`).
 
-**Betfair history before 2017 (ROADMAP P4): blocked, needs a human decision.** Exchange prices come only from the
-user's tracker logs (LiveData, from 21 Mar 2017). DBLab holds no earlier price source. The Betfair Historic Data
-service needs a Betfair account login, and its detailed tiers are paid. The sourcing rule (DECISIONS 2026-12-12)
-allows no paid sources and no logins. Going earlier needs either an exception in DECISIONS or files the human
-supplies. If it is dropped, P4 backtests start in 2017.
+**Betfair history before 2017 (ROADMAP P4): not pursued for now** (the human, 2026-12-28; DECISIONS). Exchange
+prices start on 21 Mar 2017 (the tracker's LiveData logs), so P4 backtests start in 2017. To revisit, the human
+supplies files or records an exception to the sourcing rule (no paid sources, no logins).
 
 **The `off` point's `loop_secs` range (-35,390 to +80,846 s): known and harmless.** Checked 2026-12-26:
 

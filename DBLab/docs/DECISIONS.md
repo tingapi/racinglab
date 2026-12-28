@@ -2,6 +2,15 @@
 
 Component decisions, newest first. Cross-cutting decisions are in the repo root `docs/DECISIONS.md`.
 
+## 2026-12-28: exchange prices from 2017 only, for now
+
+- **Decision (the human):** proceed with Betfair prices from 21 Mar 2017 onwards only (the tracker's LiveData logs,
+  DATA_NOTES B5). No price history before 2017 is sought for now.
+- **Why it was open:** DBLab holds no earlier price source. The Betfair Historic Data service needs an account
+  login, and its detailed tiers are paid. The sourcing rule (2026-12-12) allows neither.
+- **Effect:** nothing to build. ROADMAP P4 backtests start in 2017. To revisit, the human supplies files or records
+  an exception to the sourcing rule.
+
 ## 2026-12-23: DBLab stores and restores; readers screen for plausibility
 
 - **Decided by the human:** data-quality screening (is a weight, time, distance plausible?) belongs to the consumer
