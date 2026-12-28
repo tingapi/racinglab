@@ -16,27 +16,26 @@ is kept by the root chat.
 
 Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 
-## Where each component is (2026-12-26)
+## Where each component is (2026-12-28)
 
-- **DBLab:** running, maintenance only. Daily lite update at 06:00, clean on 24-26 Dec (build 53, contract 2.2:
-  results 2014 on, exchange prices from 2017 on). Ongoing: dog-name review. No `docs/STATUS.md` yet (requested
-  2026-12-24, `docs/requests/DBLAB_status.md`, unanswered).
-- **VarLab:** build done, entering maintenance. Store 0.9 (1,894 standard features in 54 tables, DBLab build 53;
-  `VarLab/docs/STORE.md`). 0.7 added the daily Massey ratings, 0.8 the field rule (screen Q0; 423 features changed)
-  and published the run tables `meas.feat` and `meas.speed_par`, 0.9 the weight features (no gain in VarLab's check).
-  Its complex research in `VarLab/tools` is retired (eight tools, 2026-12-28, VarLab 0d5de9d; derived data kept for
-  the human); seven races with an impossible source distance asked of DBLab (`VarLab/docs/requests/DBLAB_race_distance.md`).
-  Grade and distance groupings tested (2026-12-28, `VarLab/docs/requests/MODELLAB_groups.md`): none adopted, the
-  official grades add nothing; shrinkage and half-life test still running. Open with the human: which past-price set
-  to keep (the off set no longer beats the 60 s set on 0.8).
+- **DBLab:** running, maintenance only. Daily lite update at 06:00, clean on 24-26 Dec; build 55 (26 Dec), contract
+  2.2 (results 2014 on, exchange prices from 21 Mar 2017). State in `DBLab/docs/STATUS.md` (2026-12-26). Ongoing:
+  dog-name review. Not yet reviewed, nothing blocked: VarLab's geometry findings (`DBLAB_GEOMETRY_FINDINGS.md`) and
+  track geometry part B (bend events from comments, needs its own gate). The seven impossible race distances are
+  GBGB's (`DBLab/docs/RACE_DISTANCE_ANSWER.md`): no correction, VarLab's screen Q2 keeps blanking them.
+- **VarLab:** maintenance. Store 0.9 (1,894 standard features in 54 tables; `VarLab/docs/STORE.md`). 0.7 added the
+  daily Massey ratings, 0.8 the field rule (screen Q0) and the run tables `meas.feat` / `meas.speed_par`, 0.9 the
+  weight features. Its complex research in `VarLab/tools` is retired (eight tools, VarLab 0d5de9d). The grade,
+  distance, shrinkage and half-life tests are complete (`VarLab/docs/PLAN_GROUPS.md`, 2026-12-27..28): no change
+  to the store; the official grades add nothing (`VarLab/docs/requests/MODELLAB_groups.md`). Past-price sets: both
+  kept (the human, 2026-12-27); P2 decides by the removal rule. Next real work: daily features for P7.
 - **VarLabLegacy:** frozen (porting closed 2026-12-26). Store 0.2 (818 variables, 2014-01..2026-11) kept as a
-  read-only reference; freeze note `docs/requests/VARLABLEGACY_freeze.md`.
+  read-only reference.
 - **ModelLab:** phase C done and accepted (2026-12-28, `ModelLab/reports/phase_c.md`): PLW, SEG, REC, place2 and the
-  network rebuilt on store 0.9, the ladder within VarLab's intervals, final model 0.1713 panel / 0.1715 walk-forward
-  (VarLab 0.1703 / 0.1696). Next: P2, the final model (`docs/requests/MODELLAB_final_model.md`). The stop-rule
-  measurement on 0.9 (`ModelLab/reports/porting_stop_rule.md`, 3 seeds): legacy over VarLab's whole catalog
-  -0.0002 walk-forward (-0.0007 to +0.0004), rule met; over the narrower base B +0.0013, below the control (VarLab's
-  unused catalog, +0.0018). Porting closed (the human, 2026-12-26). 2020 onward untouched.
+  network rebuilt on store 0.9, final model 0.1713 panel / 0.1715 walk-forward (VarLab 0.1703 / 0.1696). P2's plan
+  written and answered (`ModelLab/docs/PLAN_FINAL_MODEL.md`, section 9): 7 candidates on 3 seeds, walk-forward
+  decides; the network's 2020-2026 folds (about 2 days); probabilities only for races with a 60 s price; no rebase
+  during P2. On hold until the human starts it. 2020 onward untouched.
 
 ## Order of work
 
@@ -46,18 +45,18 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 | 2 | L3 | the human | close porting by the stop rule (agreed 2026-12-24), or one last round only if ModelLab's evidence names concrete ideas | done 2026-12-26: porting closed (`docs/DECISIONS.md`) |
 | 3 | V6 | VarLabLegacy | freeze: store 0.2 kept as a read-only reference, no further work | done 2026-12-26 (VarLabLegacy 64892e1) |
 | 4 | C | ModelLab (VarLab for inputs) | move the complex variables: ModelLab plans and rebuilds PLW, SEG, REC, place2 and the GRU network from VarLab's published store (`meas.feat`, `meas.speed_par`; the GRU lag inputs from `meas.feat` or a VarLab request), under the field and as-at rules; it must reproduce VarLab's optimal-model ladder before VarLab's `tools` copies retire | done 2026-12-28, accepted (`ModelLab/reports/phase_c.md`); VarLab's `tools` copies retire (`docs/requests/VARLAB_tools_retire.md`) |
-| 5 | P2 | ModelLab | the final model: walk-forward selection on 2017-2019 from VarLab's whole catalog plus the complex variables (several seeds averaged), then the first look at 2020 onward | requested 2026-12-28 (`docs/requests/MODELLAB_final_model.md`); plan first |
-| 6 | P4 | ModelLab (DBLab for data) | staking backtests on executable exchange prices | not started; Betfair history before 2017 open with DBLab |
+| 5 | P2 | ModelLab | the final model: walk-forward selection on 2017-2019 from VarLab's whole catalog plus the complex variables (several seeds averaged), then the first look at 2020 onward | plan approved 2026-12-28 (`ModelLab/docs/PLAN_FINAL_MODEL.md`); waits for the human's start |
+| 6 | P4 | ModelLab (DBLab for data) | staking backtests on executable exchange prices | not started; backtests start in 2017 (no Betfair history before 21 Mar 2017; the human, 2026-12-28) |
 | 7 | P5 | ModelLab | 2nd / 3rd place, forecast / tricast models (place2 is the start) | not started |
 | 8 | P6 | DBLab + VarLab | a first second source (US GH or OZ trots), a new adapter only | later |
 | 9 | P7 | all | production: pre-race cards, live features and probabilities | later |
 
-Housekeeping: ModelLab's `docs/STATUS.md` is one long entry headed 2026-12-22 (to split into dated entries);
-background jobs are stopped by the chat that started them (root rule 2026-12-26, after VarLab's incident of
+Housekeeping: background jobs are stopped by the chat that started them (root rule 2026-12-26, after VarLab's incident of
 2026-12-25: a leftover shell truncated `e11.py`, restored).
 
 ## Done
 
+- DBLab `docs/STATUS.md` (2026-12-26, root request); ModelLab's STATUS split into dated entries.
 - P0 (2026-12-10..12): monorepo `tingapi/racinglab`, DBLab moved in, the scheduled task on the new path.
 - P1 in substance (VarLab, 2026-12-12..24): canonical schema, `dblab_gbgb` adapter, engine, store and catalog,
   families E1-E21, screens; stores 0.1-0.9 (0.7 Massey ratings, 0.8 the field rule, 0.9 weight, 2026-12-24..25).

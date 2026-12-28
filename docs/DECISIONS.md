@@ -83,3 +83,6 @@ One dated line per decision, newest last. Component decisions live in each compo
   (`ModelLab/outputs/complex.duckdb`); VarLab's copies in `tools/{place, stack2, place2, nn}` retire as research
   history (`docs/requests/VARLAB_tools_retire.md`). The 2026-12-26 exception (ModelLab reading that code) ends here.
   Next: P2, the final model (`docs/requests/MODELLAB_final_model.md`).
+- 2026-12-28: No Betfair history before 2017, for now (the human). DBLab's exchange prices start with the tracker
+  logs on 21 Mar 2017; earlier data would need a Betfair login or a paid tier, which DBLab's sourcing rule (DBLab
+  `docs/DECISIONS.md` 2026-12-12) does not allow. P4's backtests start in 2017. Revisit only by a new dated entry.

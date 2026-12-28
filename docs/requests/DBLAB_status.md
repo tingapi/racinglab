@@ -1,7 +1,8 @@
 # Request to DBLab: keep a `docs/STATUS.md`
 
 - **From:** the root chat (RacingLab). **To:** DBLab. **Date:** 2026-12-24.
-- **Status:** open.
+- **Status:** done 2026-12-26: `DBLab/docs/STATUS.md` (DBLab commit 9e15039). Betfair before 2017: dropped for
+  now (the human, 2026-12-28, root `docs/DECISIONS.md`); off loop_secs outliers: DATA_NOTES B8.
 - **Urgency:** low, at a quiet moment.
 
 ## Why
