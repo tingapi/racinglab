@@ -1,5 +1,11 @@
 # Status
 
+## 2026-12-28: complex-variable tools retired; races with no distance explained
+
+- Retired (README in each folder): tools/{place, stack2, place2, nn} (ModelLab's now, phase C) and tools/{stack, refit, bayes_joint, collateral} (complex, tried and not adopted). The other tools test standard features, the screens or the store and stay active.
+- Their derived data, kept until the human decides (ModelLab never reads them): outputs/reports/nn 14 GB, place 3.3 GB, stack2 0.45 GB, place2 0.42 GB; cmp.* lives only in the store-0.1 snapshot.
+- ModelLab's three races with no distance (69783, 171924, 220692): Q2 blanks a source distance of 0 or 37 m, as designed. Seven races in all (2014-2024; plus about 1,900 trials, expected); run times point to the usual distances. Request to DBLab: docs/requests/DBLAB_race_distance.md (correct from the source, never impute). No rebuild.
+
 ## 2026-12-28: grade test completed (3 seeds every cell)
 
 - NOGRADE renamed SWAP_BESPOKE (it swaps the official grades for the bespoke grade; tool, ll files, PLAN_GROUPS); DROP_OFFICIAL added (the 21 official-grade columns removed, nothing added): +0.0004 panel / -0.0001 walk-forward, so the official grades are worth nothing in the current set. G2-G5B rerun on 3 seeds: nothing meets the rule (docs/PLAN_GROUPS.md). Store unchanged.
