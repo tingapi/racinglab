@@ -1,5 +1,10 @@
 # Status
 
+## 2026-12-28: distance test (b) done, no change to the store
+
+- tools/groups/distances.py, with the shared scoring harness tools/groups/harness.py (cells in cells.json, seeds, gains averaged over seeds). td0 equals the store; as-at clean. D0-D3 and TD1 over three seeds: -0.0002 to +0.0002 on both schemes, nothing meets the rule (docs/PLAN_GROUPS.md).
+- Next: (d) shrinkage k and half-life pairs.
+
 ## 2026-12-27: grade test (a) done, no change to the store
 
 - tools/groups/grades.py (G0-G5, G5B, G5P, NOGRADE; results in docs/PLAN_GROUPS.md and outputs/reports/groups/grades/). G0 equals the store; as-at clean. Over three seeds: track x grade +0.0001 / -0.0002, bespoke grade + strength +0.0005 / +0.0000, no official grades +0.0004 / +0.0001 (panel / walk-forward): nothing meets the rule; the official grades add nothing over the line-up's strength. Single-seed gains moved by up to 0.0005: use 3 seeds for (b) and (d).

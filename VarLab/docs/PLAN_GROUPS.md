@@ -105,3 +105,22 @@ overstated them. Conclusions:
 - The official grades carry nothing the line-up does not: NOGRADE (21 official-grade columns removed, bespoke grade
   and strength in their place) is not worse on either scheme. The store keeps them (nothing beats them), but a
   consumer can drop them.
+
+## Results (b): distances, 2026-12-28
+
+`tools/groups/distances.py` (scoring in `tools/groups/harness.py`, 3 seeds), outputs in
+`outputs/reports/groups/distances/`. td0 recomputed equals the store's `rnr_trk_dst` columns exactly; as-at check
+clean (2 races). The 20 m bins join what they should (2017-2019: 460 = 450 / 460 / 462 m, 480 = 470 ... 483 m,
+260 = 250 ... 268 m). Gain per race over BASE, nats, mean of 3 seeds, 95% interval:
+
+| Cell | Panel | Walk-forward |
+|---|---|---|
+| D0 exact metres, across tracks | -0.0002 (-0.0004 .. +0.0001) | -0.0000 (-0.0004 .. +0.0003) |
+| D1 20 m bins | +0.0001 (-0.0002 .. +0.0004) | +0.0001 (-0.0002 .. +0.0005) |
+| D2 50 m bins | -0.0002 (-0.0005 .. +0.0001) | +0.0002 (-0.0002 .. +0.0005) |
+| D3 the four lap bands | -0.0001 (-0.0004 .. +0.0002) | +0.0000 (-0.0003 .. +0.0004) |
+| TD1 track x 20 m bin (swap) | -0.0000 (-0.0003 .. +0.0003) | -0.0002 (-0.0005 .. +0.0002) |
+
+Single seeds moved by up to +-0.0009. Conclusion: no distance grouping adds anything; a cross-track distance history
+repeats the dog's general and track form, and grouping 405 with 410 m at a track neither helps nor hurts (a track
+rarely runs both). Store unchanged.
