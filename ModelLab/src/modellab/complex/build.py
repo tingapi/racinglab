@@ -9,6 +9,7 @@ the input layer only (feat.*, canon.event, meas.feat). The field is the runners 
     python -m modellab.complex.build segrec    SEG and REC, 2015-2019
     python -m modellab.complex.build place2    place2 (H0-H3) and its direct checks, 2015-2019
     python -m modellab.complex.build nndata    the network's arrays, 2015-2019
+    python -m modellab.complex.build nndata_all  the same, 2015-2026, in nn/data_all (P2: folds 2020 on)
     (python -m modellab.complex.nn_train --seed 0 / --seed 1: the network, folds 2017-2019)
     python -m modellab.complex.build nnfeat    NNH: the 20 head features, the two seeds averaged, 2017-2019
     python -m modellab.complex.build load      outputs/complex.duckdb
@@ -322,15 +323,16 @@ P2_RIDGES = (0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
 
 # ---------------------------------------------------------------- the network
 
-def nndata():
-    """tools/nn/data.py with the GRU arrays: every race entry 2015-2019 (opens the store)."""
-    (NND / "data").mkdir(parents=True, exist_ok=True)
+def nndata(folder="data", last=2019):
+    """tools/nn/data.py with the GRU arrays: every race entry 2015-`last` (opens the store). Every array of a row
+    depends on earlier days only, so the rows of 2015-2019 are the same whatever `last` is."""
+    d = NND / folder
+    d.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with open_stores("varlab") as inp:
         T, A, V, E, Y, G = DA.build(inp.con, inp.table("varlab", "canon.event"), inp.table("varlab", "meas.feat"),
-                                    log=_log, gru=True)
+                                    where=f"year(race_date) BETWEEN 2015 AND {int(last)}", log=_log, gru=True)
         prov = inp.provenance()["varlab"]
-    d = NND / "data"
     T.to_parquet(d / "targets.parquet", index=False)
     for n, a in (("lags", A), ("lag_venue", V), ("emas", E), ("outcomes", Y), ("glags", G)):
         np.save(d / f"{n}.npy", a)
@@ -455,7 +457,8 @@ def load():
     con.close()
 
 
-STEPS = {"prepare": prepare, "plw": plw, "segrec": segrec, "place2": place2, "nndata": nndata, "nnfeat": nnfeat,
+STEPS = {"prepare": prepare, "plw": plw, "segrec": segrec, "place2": place2, "nndata": nndata,
+         "nndata_all": lambda: nndata("data_all", 2026), "nnfeat": nnfeat,
          "load": load}
 
 if __name__ == "__main__":

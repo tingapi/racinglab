@@ -4,7 +4,22 @@ Dated entries, newest first. Each entry says what was done, where it is, and wha
 
 **Now (2026-12-28):** inputs are VarLab store 0.9 and VarLabLegacy store 0.2. The benchmark is re-matched on 0.9. The porting stop-rule measurement is done (`reports/porting_stop_rule.md`); the decision is the human's.
 Requests: `VARLAB_weight_ports.md` on hold (VarLab built it anyway, store 0.9); `DBLAB_zero_weights.md` open, low.
-Phase C done (9b26023, accepted 2026-12-28). P2, the final model: plan written and answered (`docs/PLAN_FINAL_MODEL.md` section 9); on hold, with nothing built or run, until the human starts it after VarLab's feature rebuilds and recalibrations (the shrinkage and half-life test) are complete.
+Phase C done (9b26023, accepted 2026-12-28). P2, the final model: started 2026-12-28 on the revised plan (`docs/PLAN_FINAL_MODEL.md`; 2025-26 protected for the human's simulations, selection on 2018-2024).
+
+## 2026-12-28: P2, the final model (in progress)
+
+- The network's data for 2015-2026: `build nndata_all` -> `outputs/complex/nn/data_all` (3,656,995 rows, 15 GB).
+  Its 2015-2019 rows equal `nn/data`, except 4 lag rows (a dog with two runs on one earlier day: the ASOF order
+  quirk).
+- `nn_train`: folds continued to 2026 (each trained on 2015 to the year before); each fold loads only its rows
+  (2015 to its year); the long-history standardising runs in chunks (the same values). The first launch (two
+  processes of 77 GB each, paging) was stopped for this.
+- **Running (started 2026-12-28 ~17:40, this chat):** the network's folds 2020-2024, two seeds in parallel:
+  `.venv/Scripts/python -u -m modellab.complex.nn_train --folds 2020 2021 2022 2023 2024 --seed <0|1> --threads 17`,
+  logs `outputs/complex/nn_p2_seed0.log`, `nn_p2_seed1.log`; Windows PIDs 22268 and 29088 (launchers 31852,
+  49680). About 28 GB each on fold 2020, expected about 45 GB by fold 2024. Expected about 30 h.
+- Next, while they run: `src/modellab/final/` (rows for 2017-2024 by the benchmark rule, the protected-year guard,
+  step 0); the complex variables PLW / SEG / REC for 2020-2026.
 
 ## 2026-12-26/27: phase C build (done)
 

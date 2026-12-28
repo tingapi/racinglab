@@ -43,3 +43,9 @@ One dated line per decision, newest last.
   columns.
 - 2026-12-28: P2 waits (the human): no selection on store 0.9 now; nothing of P2 is built or run until the human
   starts it, after the feature rebuilds and recalibrations are complete.
+- 2026-12-28: P2 started (the human), on the revised `docs/PLAN_FINAL_MODEL.md`. 2025 and 2026 are protected for the
+  human's simulations: never scored and never used to choose anything (columns, settings, refit schedule,
+  calibration, seeds), only as training data for later days; the specification is frozen and hashed before any 2025
+  probability is written. This replaces "2020 onward stays untouched": selection is walk-forward with test years
+  2018-2024. A simulated day sees results to the day before, the line-up and the live (60 s) price, so models may be
+  refitted on earlier days; the refit schedule is candidate C7. The network's folds 2020-2024 started.

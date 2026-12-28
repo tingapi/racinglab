@@ -23,8 +23,10 @@ from ..config import OUTPUTS
 from . import nn_data as DA, nn_model as M
 
 OUTD = OUTPUTS / "complex" / "nn"
-FOLDS = {2017: {"train": (2015, 2016), "predict": 2017}, 2018: {"train": (2015, 2016, 2017), "predict": 2018},
-         2019: {"train": (2015, 2016, 2017, 2018), "predict": 2019}}
+# VarLab's folds 2017-2019, continued by ModelLab for P2 (docs/PLAN_FINAL_MODEL.md): each year trained on 2015 to the
+# year before. Folds 2017-2019 use the data in nn/data (2015-2019); later folds the data in nn/data_all (2015-2026).
+FOLDS = {fy: {"train": tuple(range(2015, fy)), "predict": fy} for fy in range(2017, 2027)}
+DATA_OF = {fy: "data" if fy <= 2019 else "data_all" for fy in FOLDS}
 LN_DAYS = DA.RUNF.index("ln_days")
 NPC = 8
 MIN_ID = 3
@@ -56,9 +58,13 @@ class Prep:
     def rows(self, T, A, V, E, G=None):
         """Per-row model inputs (numpy)."""
         X = self._rows(T, A, V, E)
-        if G is not None:
-            zg = (G - self.mu_g) / self.sd_g
-            X["glong"] = np.clip(np.concatenate([np.nan_to_num(zg), np.isnan(G)], -1).astype(np.float32), -8, 8)
+        if G is not None:      # ModelLab: in chunks into one array (the same values; a whole-array pass needs ~5 copies)
+            X["glong"] = np.empty(G.shape[:2] + (2 * G.shape[2],), np.float32)
+            for lo in range(0, len(G), 100_000):
+                g = np.asarray(G[lo:lo + 100_000])
+                zg = (g - self.mu_g) / self.sd_g
+                X["glong"][lo:lo + 100_000] = np.clip(np.concatenate([np.nan_to_num(zg), np.isnan(g)], -1)
+                                                      .astype(np.float32), -8, 8)
             c = (E[:, -4:] - self.mu_e[-4:]) / self.sd_e[-4:]
             X["cnt"] = np.clip(np.concatenate([np.nan_to_num(c), np.isnan(E[:, -4:])], -1), -8, 8).astype(np.float32)
             del X["ema"]
@@ -187,7 +193,8 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None, no_
     torch.save({"state": best_state, "prep": P.__dict__, "K": K}, OUTD / f"fold_{fy}_seed{seed}{sfx}.pt")
     # (VarLab also saved the dog vectors' PCs here; they are never used, their signs flip by fold: not built)
     probs, _, idx = predict(net, X, rows_of_race, race_pr, K, return_idx=True)
-    np.savez(OUTD / f"fold_{fy}_seed{seed}{sfx}.npz", rows=idx, probs=probs)
+    np.savez(OUTD / f"fold_{fy}_seed{seed}{sfx}.npz", rows=idx, probs=probs,
+             race_id=T["race_id"].to_numpy()[idx], runner_id=T["runner_id"].to_numpy()[idx])
     return {"fold": fy, "best_val_win_ll": best, "curve": curve, "seconds": round(time.time() - t0)}
 
 
@@ -229,17 +236,25 @@ def predict(net, X, rows_of_race, races, K, return_idx=False):
 def main():
     """Phase C builds one variant: the GRU long memory without the dog embedding (VarLab's --gru --no-dog)."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--folds", nargs="*", type=int, default=list(FOLDS))
+    ap.add_argument("--folds", nargs="*", type=int, default=[2017, 2018, 2019])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--threads", type=int, default=17)
     ap.add_argument("--epochs", type=int, default=30)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
-    d = OUTD / "data"
-    T = pd.read_parquet(d / "targets.parquet")
-    A, V, E, Y, G = (np.load(d / f"{n}.npy") for n in ("lags", "lag_venue", "emas", "outcomes", "glags"))
+    dirs = {DATA_OF[fy] for fy in a.folds}
+    assert len(dirs) == 1, "folds from one data folder per run"
+    d = OUTD / dirs.pop()
+    T_all = pd.read_parquet(d / "targets.parquet")
+    arrs = {n: np.load(d / f"{n}.npy", mmap_mode="r") for n in ("lags", "lag_venue", "emas", "outcomes", "glags")}
     res_p = OUTD / f"train_seed{a.seed}.json"
     for fy in a.folds:
+        # ModelLab: only the rows of 2015 to the fold's year (training + predicted); `rows` in the fold's npz index
+        # these rows, so the npz also carries race_id and runner_id
+        A = V = E = Y = G = T = None    # free the last fold's rows first
+        keep = np.flatnonzero(T_all["year"].to_numpy() <= fy)
+        T = T_all.iloc[keep].reset_index(drop=True)
+        A, V, E, Y, G = (np.asarray(arrs[n][keep]) for n in ("lags", "lag_venue", "emas", "outcomes", "glags"))
         log = lambda s: print(s, flush=True)  # noqa: E731
         key = f"{fy}_seed{a.seed}{suffix(gru=True, no_dog=True)}"
         r = run_fold(fy, T, A, V, E, Y, a.seed, a.epochs, log, False, G, True, False)
