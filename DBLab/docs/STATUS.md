@@ -26,6 +26,7 @@ decided `same` by the human (littermates Ballyhimikin Ava and Mia); merged in bu
 | `VarLabLegacy/docs/requests/DBLAB_sectional_coverage.md` | VarLabLegacy, 2026-12-23 | Answered in `docs/SECTIONAL_COVERAGE_ANSWER.md`; closed by VarLabLegacy. |
 | `VarLab/docs/requests/DBLAB_TRACK_GEOMETRY.md` | VarLab, 2026-12-11 | Part A done (contract 2.1, `model.track_geometry`, `model.track_distance`, `model.track_hare`). Part B (bend events from race comments) not started; it needs its own gate (`docs/plans/TRACK_GEOMETRY.md`). |
 | `VarLab/docs/requests/DBLAB_GEOMETRY_FINDINGS.md` | VarLab, 2026-12-12 | Not reviewed yet: the away time covers distance minus one lap, and some published lap lengths disagree with the timing. For a DBLab chat to check against `ref/track_*.csv`. |
+| `VarLab/docs/requests/DBLAB_race_distance.md` | VarLab, 2026-12-28 | Answered in `docs/RACE_DISTANCE_ANSWER.md`: the distances are GBGB's, no correction. VarLab to close it. |
 | root `docs/requests/DBLAB_status.md` | root chat, 2026-12-24 | Done: this file. The root chat to close it. |
 
 Outgoing: `docs/requests/VARLAB_data_screening.md` (information only, implausible values found in `model.*`).

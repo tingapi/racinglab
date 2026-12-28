@@ -225,7 +225,7 @@ What DBLab does do, none of it a judgement on whether a value is believable:
   - Races under 300 m never have one (25 track x distance combinations, 220-305 m). Sprints grew from 5% of runs in 2014 to 30% in 2026, which explains most of the fall.
   - From 300 m, 92-95% a year have one. Gaps cluster in long trips (640-660 m) and at some tracks and distances, e.g. track 20 at 480 m before Mar 2020 (6% have one).
   - Treat `sectional` = 0 as missing too. Answer to VarLabLegacy: `docs/SECTIONAL_COVERAGE_ANSWER.md`.
-  - `distance_m` = 0 on 17,352 races; 60, 100 or 150 m on 17,231 (possibly real hand-slip trials); 5,000 m on 2.
+  - `distance_m` = 0 on 17,352 races; 60, 100 or 150 m on 17,231 (possibly real hand-slip trials); 5,000 m on 2. Among races (not trials) with runners, 7 have 0, 9 or 37 m, as GBGB and thedogs.co.uk publish them, with no other source (58410, 69783, 171924, 220692, 758123, 1038613, 1094082; `docs/RACE_DISTANCE_ANSWER.md`). They are not corrected or imputed.
   - `btn_lengths` above 50 on 60 runs (up to 2,500).
   - Before Jun 2019 the thedogs.co.uk race-day detail line also carries a weight (`raw.td_run.detail_raw`); it is not used.
 
@@ -581,4 +581,5 @@ Projects that compute variables or models from this data (e.g. VarLab, `E:\Claud
 | 2026-12-23 | F3: values are as published, not screened; known implausible weights, times, sectionals, distances and beaten lengths listed. Contract 2.3 (weights outside 18-45 kg as NULL, weight_raw) was live 08:56 to about 10:00 on 23 Dec and is withdrawn; back to 2.2. Screening is VarLab's (its own weight screen; other values noted in docs/requests/VARLAB_data_screening.md). |
 | 2026-12-23 | R2 and rule 5: a race's field is the dogs that took part; `n_declared` is never a field size (RacingLab rule, root CLAUDE.md). |
 | 2026-12-26 | B8: the outliers in the `off` point's `loop_secs` explained (34 `log_end` races, already outside the `*_off` flags). |
+| 2026-12-28 | F3: seven races with a distance of 0, 9 or 37 m are the source's; no correction (VarLab request). |
 | 2026-12-12 | G1-G3: model.track_geometry, model.track_distance and model.track_hare (curated from published sources, validity periods, provenance per row); contract 2.1. Requested by VarLab. |
