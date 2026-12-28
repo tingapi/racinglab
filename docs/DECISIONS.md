@@ -74,3 +74,12 @@ One dated line per decision, newest last. Component decisions live in each compo
   consequences: the final model starts from VarLab's whole catalog, not a hand-picked best set (the catalog beats B
   by +0.0018 walk-forward); and feature comparisons average several seeds, since seeds alone move a result by up
   to 0.0009, three times the stop-rule threshold.
+- 2026-12-28: Phase C accepted (the human), on `ModelLab/reports/phase_c.md` (ModelLab commit 9b26023; VarLab
+  store 0.9; VarLab code copied at a2e1f56). Ladder steps 7-9 within VarLab's intervals in both models, panel and
+  walk-forward; direct checks within 0.002 (PLW -1.6485 vs -1.6501, SEG, place2 +0.0235 over Harville, the network
+  by year); as-at clean live for REC and the network, synthetic for PLW, SEG and place2 (fixed fits on as-at
+  inputs). Step 10 and the final model sit above VarLab's (0.1713 panel / 0.1715 walk-forward vs 0.1703 / 0.1696):
+  store 0.9's 1,894 catalog features against VarLab's 1,551. ModelLab now owns PLW, SEG, REC, place2 and the network
+  (`ModelLab/outputs/complex.duckdb`); VarLab's copies in `tools/{place, stack2, place2, nn}` retire as research
+  history (`docs/requests/VARLAB_tools_retire.md`). The 2026-12-26 exception (ModelLab reading that code) ends here.
+  Next: P2, the final model (`docs/requests/MODELLAB_final_model.md`).

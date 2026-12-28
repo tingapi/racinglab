@@ -16,12 +16,12 @@ DBLab  ->  VarLabLegacy  ->  ModelLab
 | `DBLab/` | sources -> cleaned DuckDB: GBGB results and exchange prices, history then daily | `model.*` views + `model.contract` |
 | `VarLab/` | standard (not model-based) variables: canonical schema, adapters, data-quality screens, feature engine, store | `varlab.duckdb` (`canon.*`, `feat.*`, `feat.contract`) |
 | `VarLabLegacy/` | throw-away: the legacy variable code (ported in Migrate\Cyber) on DBLab's data, to compare variable quality; frozen since porting closed (2026-12-26); replaced the planned LegacyCalc | `varlablegacy.duckdb` (`feat.*`, `legacy.contract`) |
-| `ModelLab/` | (1) complex variables (models fitted on earlier years), (2) the final model; feature assessment, backtests | reports (complex variables to be published when built) |
+| `ModelLab/` | (1) complex variables (models fitted on earlier years), (2) the final model; feature assessment, backtests | reports; complex variables in `ModelLab/outputs/complex.duckdb` (its own use, not a published contract) |
 
 - **Dependency direction is one way.** A component reads only the **published contract** of the component upstream
   (versioned views or files, checked first). It never reads another component's internals, and never writes to
-  another component's folder. One exception (2026-12-26, `docs/DECISIONS.md`): for phase C, ModelLab may read the
-  code in `VarLab/tools/{place, stack2, place2, nn}` read-only and copy it, with the source commit recorded.
+  another component's folder. (ModelLab's phase C exception to read `VarLab/tools` code ended when phase C was
+  accepted, 2026-12-28.)
 - **Each folder is self-contained:** its own `CLAUDE.md`, `pyproject.toml`, `.venv`, `tests/`,
   `docs/DECISIONS.md`, `docs/STATUS.md` and `.claude/settings.json` (isolation deny rules).
 

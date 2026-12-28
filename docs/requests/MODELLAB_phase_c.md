@@ -1,8 +1,8 @@
 # Request to ModelLab: phase C, the complex variables
 
 - **From:** the root chat (RacingLab). **To:** ModelLab. **Date:** 2026-12-26.
-- **Status:** open; **start after** the stop-rule run (`docs/requests/MODELLAB_porting_stop_rule.md`) is reported.
-  One ModelLab chat at a time.
+- **Status:** done and accepted (the human, 2026-12-28; root `docs/DECISIONS.md`): `ModelLab/reports/phase_c.md`,
+  ModelLab commit 9b26023. The exception to read VarLab's `tools` code has ended.
 - **Decisions behind it:** root `docs/DECISIONS.md`, 2026-12-24 (ModelLab's two jobs; standard and complex anchored on
   step 6); VarLab `docs/DECISIONS.md` 2026-12-19 (the recommended versions), 2026-12-24 (no VarLab refits; `meas.feat`
   and `meas.speed_par` published, the GRU lag arrays and `cmp.*` not). Order of work: root `docs/ROADMAP.md`, row 4.
