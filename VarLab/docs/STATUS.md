@@ -1,5 +1,9 @@
 # Status
 
+## 2026-12-28: old store copies deleted (the human)
+
+- Deleted from outputs/: varlab_before_speedv2, varlab_store01_build33, varlab_store03 ... store07 (.duckdb, 7 files, about 210 GB). Kept: varlab.duckdb (0.9, live) and varlab_store08.duckdb (0.8). Earlier entries naming those copies are history. With store01_build33 went the only copy of the cmp.* research tables (retired tools; ModelLab never reads them). The benchmark folders (outputs/benchmark_store01 ... 07) are kept.
+
 ## 2026-12-28: shrinkage and half-life test (d) done; PLAN_GROUPS complete, no change to the store
 
 - tools/groups/shrink.py: k 3 recomputed equals the store; as-at clean. Fitted k per measure (2015-2016): wins 99, top 3 25, NFP 20, speed vs par 0.85. Over three seeds nothing beats k 3 walk-forward; the fitted k +0.0003 panel / -0.0001 walk-forward; best half-life pair 60 days + all runs +0.0003 / +0.0002 (intervals touch zero); the combination +0.0003 / +0.0001. Results in docs/PLAN_GROUPS.md; ModelLab note docs/requests/MODELLAB_groups.md updated.
