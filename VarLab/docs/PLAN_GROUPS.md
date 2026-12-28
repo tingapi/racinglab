@@ -49,9 +49,11 @@ runners that took part, NULL with fewer than 3 rated. Classes: 8 quantile bins (
 G5+): today's strength, the dog's rating minus it, today's strength minus the dog's last race's and minus its decayed
 usual (hl365d), rise / drop flags by more than one class.
 
-**Ignore the official grades (cell NOGRADE):** the base without any grade column (the 8 `rnr_grd__*` and E13's 8),
-plus G5+. If NOGRADE is not worse than G0 (interval not below zero), the official grades carry nothing the line-up
-does not.
+**Swap the official grades for the bespoke grade (cell SWAP_BESPOKE, first run as NOGRADE, renamed 2026-12-28):**
+the base without any official-grade column (the 8 `rnr_grd__*`, E13's grade levels, steps, track level, to / from
+open, open type: 21), plus G5+. If it is not worse than G0, the official grades carry nothing the line-up does not.
+**Remove them (cell DROP_OFFICIAL, added 2026-12-28):** the same 21 removed, nothing in their place: what the official
+grades are worth in the current set.
 
 ## (b) Distances
 
@@ -81,30 +83,34 @@ The 30 base history columns (`hist_rnr`, `hist_speed_par`) rebuilt and swapped. 
 (a) first, then (b), then (d). One cell is timed first; a rough guess is 25 cells of 4 LightGBM fits each, several
 hours in all, in logged background runs (`python -u`), never during DBLab's 06:00 update.
 
-## Results (a): grades, 2026-12-27
+## Results (a): grades, 2026-12-27 (completed 2026-12-28)
 
-`tools/groups/grades.py`, outputs in `outputs/reports/groups/grades/` (results.json: seed 0, all cells;
-results_seeds.json: seeds 0-2, four cells). G0 recomputed equals the store's `rnr_grd` columns exactly; as-at check
-clean (2 races); bespoke grade known for 98.4% of rows. Gain per race over G0, nats, 95% interval:
+`tools/groups/grades.py`, outputs in `outputs/reports/groups/grades/` (results_seeds.json, summary_seeds.log: every
+cell, seeds 0-2; results.json: seed 0, the first run). G0 recomputed equals the store's `rnr_grd` columns exactly;
+as-at check clean (2 races); bespoke grade known for 98.4% of rows. Gain per race over G0, nats, mean of 3 seeds, 95%
+interval:
 
-| Cell | Panel, seed 0 | Walk-forward, seed 0 | Panel, 3 seeds | Walk-forward, 3 seeds |
-|---|---|---|---|---|
-| G1 track x grade | +0.0005 (+0.0001 .. +0.0009) | +0.0003 (-0.0002 .. +0.0008) | +0.0001 (-0.0001 .. +0.0003) | -0.0002 (-0.0004 .. +0.0001) |
-| G2 letter | +0.0003 | +0.0005 (+0.0000 .. +0.0011) | | |
-| G3 track x letter | +0.0002 | +0.0005 (+0.0000 .. +0.0009) | | |
-| G4 E13 level, 8 bins | -0.0000 | +0.0003 | | |
-| G5 bespoke, 8 classes | +0.0004 | -0.0000 | | |
-| G5B bespoke, 16 classes | +0.0001 | +0.0001 | | |
-| G5P bespoke + strength | +0.0010 (+0.0005 .. +0.0015) | +0.0003 (-0.0003 .. +0.0009) | +0.0005 (+0.0002 .. +0.0008), 3/3 years | +0.0000 (-0.0004 .. +0.0004) |
-| NOGRADE (no official grade) | +0.0005 (+0.0001 .. +0.0010) | +0.0003 (-0.0004 .. +0.0010) | +0.0004 (+0.0001 .. +0.0007), 3/3 years | +0.0001 (-0.0004 .. +0.0005) |
+| Cell | Panel | Walk-forward |
+|---|---|---|
+| G1 track x grade | +0.0001 (-0.0001 .. +0.0003) | -0.0002 (-0.0004 .. +0.0001) |
+| G2 letter | -0.0000 (-0.0002 .. +0.0002) | +0.0001 (-0.0002 .. +0.0004) |
+| G3 track x letter | -0.0002 (-0.0005 .. -0.0000) | -0.0002 (-0.0005 .. +0.0001) |
+| G4 E13 level, 8 bins | -0.0001 (-0.0003 .. +0.0001) | -0.0001 (-0.0004 .. +0.0001) |
+| G5 bespoke, 8 classes | +0.0003 (+0.0000 .. +0.0005) | -0.0002 (-0.0005 .. +0.0001) |
+| G5B bespoke, 16 classes | -0.0002 (-0.0004 .. +0.0001) | +0.0000 (-0.0003 .. +0.0003) |
+| G5P bespoke + strength | +0.0005 (+0.0002 .. +0.0008), 3/3 years | +0.0000 (-0.0004 .. +0.0004) |
+| SWAP_BESPOKE (21 official columns out, bespoke + strength in) | +0.0004 (+0.0001 .. +0.0007), 3/3 years | +0.0001 (-0.0004 .. +0.0005) |
+| DROP_OFFICIAL (21 official columns out, nothing in) | +0.0004 (+0.0001 .. +0.0007), 3/3 years | -0.0001 (-0.0005 .. +0.0003) |
 
-Single-seed gains moved by up to +-0.0005 between seeds (G1 panel: +0.0005, -0.0004, +0.0003), so seed 0 alone
-overstated them. Conclusions:
+Single seeds moved by up to +-0.0009 (G3 walk-forward: +0.0005, -0.0002, -0.0009); seed 0 alone overstated G1-G3.
+Conclusions:
 - No grouping of the official grades beats the current key; how A1 is pooled across tracks does not matter here.
-- The bespoke strength columns (G5P) gain on the panel (3/3 years) but not walk-forward: below the rule, not built.
-- The official grades carry nothing the line-up does not: NOGRADE (21 official-grade columns removed, bespoke grade
-  and strength in their place) is not worse on either scheme. The store keeps them (nothing beats them), but a
-  consumer can drop them.
+- The bespoke grade and strength gain on the panel only, not walk-forward: below the rule, not built.
+- The official grades are worth nothing in the current set: removing all 21 columns with no replacement is not worse
+  on either scheme. The rest of the set (E9 ratings, form, the other history keys) already carries the class
+  information. The store keeps them (removal gains nothing by the rule, and would force refits downstream);
+  ModelLab's walk-forward selection can drop them.
+- A pattern across (a): panel gains that vanish walk-forward (G5P, SWAP_BESPOKE, DROP_OFFICIAL).
 
 ## Results (b): distances, 2026-12-28
 

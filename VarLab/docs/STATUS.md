@@ -1,5 +1,10 @@
 # Status
 
+## 2026-12-28: grade test completed (3 seeds every cell)
+
+- NOGRADE renamed SWAP_BESPOKE (it swaps the official grades for the bespoke grade; tool, ll files, PLAN_GROUPS); DROP_OFFICIAL added (the 21 official-grade columns removed, nothing added): +0.0004 panel / -0.0001 walk-forward, so the official grades are worth nothing in the current set. G2-G5B rerun on 3 seeds: nothing meets the rule (docs/PLAN_GROUPS.md). Store unchanged.
+- Not covered (the human may take up later): grade inside the speed par (speed_par.py, venue x grade), other strength definitions; clogit and the final model are ModelLab's.
+
 ## 2026-12-28: distance test (b) done, no change to the store
 
 - tools/groups/distances.py, with the shared scoring harness tools/groups/harness.py (cells in cells.json, seeds, gains averaged over seeds). td0 equals the store; as-at clean. D0-D3 and TD1 over three seeds: -0.0002 to +0.0002 on both schemes, nothing meets the rule (docs/PLAN_GROUPS.md).

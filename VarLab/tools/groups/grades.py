@@ -8,9 +8,10 @@ the cell swaps them for the base's 8. G0 is the current key recomputed (the cont
   g4  E13's level (cc__grd_level of the race) in 8 bins
   g5  bespoke grade: the line-up's strength (mean pre-race E9 rating, bys__mu, of the runners that took part with
       at least one earlier run; NULL with fewer than 3) in 8 bins; g5b the same in 16
-Bin cut-points: quantiles over the races of 2015-2016. G5P adds continuous strength columns (bsp__*). NOGRADE drops
-every official-grade column of the base (the 8 rnr_grd, E13's grade levels, steps, track level, to / from open, open
-type) and puts g5 + bsp__* in their place; race type (handicap, hurdle, inter-track) stays.
+Bin cut-points: quantiles over the races of 2015-2016. G5P adds continuous strength columns (bsp__*). SWAP_BESPOKE
+(first run as NOGRADE) drops every official-grade column of the base (the 8 rnr_grd, E13's grade levels, steps, track
+level, to / from open, open type) and puts g5 + bsp__* in their place; DROP_OFFICIAL drops them with nothing in their
+place. Race type (handicap, hurdle, inter-track) stays in both.
 As-at: history is E1's stream (days < D); a race's group comes from what is declared (grade, track) or known before
 it (E13's level and E9's ratings are as-at in their own harnesses). Checked by asat.check on sample races (`asat`).
 
@@ -53,7 +54,7 @@ BASE_GRD = ["rnr_grd__behind_s__mean__hl4r", "rnr_grd__late_rel__mean__hl4r", "r
 OFFICIAL = BASE_GRD + ["cc__grd_level", "cc__grd_level_n", "cc__grd_step", "cc__grd_step3", "cc__grd_num_step",
                        "cc__grd_rise", "cc__grd_drop", "cc__rating_vs_grade", "cc__track_level", "cc__track_step",
                        "cc__to_open", "cc__from_open", "cc__type_open"]
-CELLS = ("G0", "G1", "G2", "G3", "G4", "G5", "G5B", "G5P", "NOGRADE")
+CELLS = ("G0", "G1", "G2", "G3", "G4", "G5", "G5B", "G5P", "SWAP_BESPOKE", "DROP_OFFICIAL")
 FITS = [("panel", 2017, (2018, 2019)), ("panel", 2018, (2017, 2019)), ("panel", 2019, (2017, 2018)),
         ("wf", 2018, (2017,))]                                   # wf 2019 = panel 2019
 
@@ -302,8 +303,10 @@ def panel():
 
 def cell_columns(c, cell):
     base = c["base"] + c["groups"]["PORTS"]
-    if cell == "NOGRADE":
+    if cell == "SWAP_BESPOKE":            # was NOGRADE (renamed 2026-12-28: it swaps, it does not only remove)
         return [n for n in base if n not in OFFICIAL] + _var_names("g5") + BSP
+    if cell == "DROP_OFFICIAL":           # the official-grade columns removed, nothing in their place
+        return [n for n in base if n not in OFFICIAL]
     v = {"G5B": "g5b", "G5P": "g5"}.get(cell, cell.lower())
     return [n for n in base if n not in BASE_GRD] + _var_names(v) + (BSP if cell == "G5P" else [])
 
