@@ -1,7 +1,9 @@
 # Request to VarLab: retire the complex-variable tools; three races with no distance
 
 - **From:** the root chat (RacingLab). **To:** VarLab. **Date:** 2026-12-28.
-- **Status:** open. Low urgency; no store change needed.
+- **Status:** done 2026-12-28, VarLab commit 0d5de9d. Eight tools retired; their derived data kept for the human to
+  decide. Point 2: screen Q2 blanks source distances of 0, 9 or 37 m (outside 200-1,100 m), seven races in all;
+  VarLab asked DBLab whether the source has them (`VarLab/docs/requests/DBLAB_race_distance.md`; no imputing).
 - **Decision behind it:** root `docs/DECISIONS.md`, 2026-12-28 (phase C accepted). ModelLab now owns PLW, SEG, REC,
   place2 and the GRU network, rebuilt on store 0.9 (`ModelLab/reports/phase_c.md`, copied from VarLab code at
   a2e1f56).

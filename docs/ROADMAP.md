@@ -24,7 +24,8 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 - **VarLab:** build done, entering maintenance. Store 0.9 (1,894 standard features in 54 tables, DBLab build 53;
   `VarLab/docs/STORE.md`). 0.7 added the daily Massey ratings, 0.8 the field rule (screen Q0; 423 features changed)
   and published the run tables `meas.feat` and `meas.speed_par`, 0.9 the weight features (no gain in VarLab's check).
-  Its complex research in `VarLab/tools` retires now that ModelLab owns it (`docs/requests/VARLAB_tools_retire.md`).
+  Its complex research in `VarLab/tools` is retired (eight tools, 2026-12-28, VarLab 0d5de9d; derived data kept for
+  the human); seven races with an impossible source distance asked of DBLab (`VarLab/docs/requests/DBLAB_race_distance.md`).
   Grade and distance groupings tested (2026-12-28, `VarLab/docs/requests/MODELLAB_groups.md`): none adopted, the
   official grades add nothing; shrinkage and half-life test still running. Open with the human: which past-price set
   to keep (the off set no longer beats the 60 s set on 0.8).
