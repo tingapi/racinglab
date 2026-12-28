@@ -34,3 +34,12 @@ One dated line per decision, newest last.
   2015-2019, NNH 2017-2019); the network averages two seeds and the ladder's LightGBM fits use seed 0, as VarLab did;
   no gate: run straight through and check in only on an issue. The field rule (runners that took part) is the one
   unavoidable difference.
+- 2026-12-28: P2's final model gives probabilities only for races with a live price, the Betfair 60 s price standing
+  in for it; no model without a market start is built (the human: no use case for a probability without a Betfair
+  line). Races without a price still count as history in every later race's features.
+- 2026-12-28: P2 plan answers (the human): the network's 2020-2026 folds start on the human's word, once the feature
+  rebuilds and recalibrations are complete (VarLab's shrinkage and half-life test still running); no rebase during
+  P2 except for a data error or the human's decision; the past-price set is chosen by the removal rule like any other
+  columns.
+- 2026-12-28: P2 waits (the human): no selection on store 0.9 now; nothing of P2 is built or run until the human
+  starts it, after the feature rebuilds and recalibrations are complete.

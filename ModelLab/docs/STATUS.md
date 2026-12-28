@@ -2,9 +2,9 @@
 
 Dated entries, newest first. Each entry says what was done, where it is, and what it leaves open.
 
-**Now (2026-12-27):** inputs are VarLab store 0.9 and VarLabLegacy store 0.2. The benchmark is re-matched on 0.9. The porting stop-rule measurement is done (`reports/porting_stop_rule.md`); the decision is the human's.
+**Now (2026-12-28):** inputs are VarLab store 0.9 and VarLabLegacy store 0.2. The benchmark is re-matched on 0.9. The porting stop-rule measurement is done (`reports/porting_stop_rule.md`); the decision is the human's.
 Requests: `VARLAB_weight_ports.md` on hold (VarLab built it anyway, store 0.9); `DBLAB_zero_weights.md` open, low.
-Phase C built and accepted on its own tests (`reports/phase_c.md`); not yet committed; the request's status line is the root chat's.
+Phase C done (9b26023, accepted 2026-12-28). P2, the final model: plan written and answered (`docs/PLAN_FINAL_MODEL.md` section 9); on hold, with nothing built or run, until the human starts it after VarLab's feature rebuilds and recalibrations (the shrinkage and half-life test) are complete.
 
 ## 2026-12-26/27: phase C build (done)
 
