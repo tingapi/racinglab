@@ -32,4 +32,15 @@ VarLab tested the grade and distance questions of its FEATURE_FRAMEWORK section 
 - **Panel gains that vanish walk-forward** recurred (findings 1 and 3). Leave-one-year-out lets a later year train an
   earlier one; walk-forward is the scheme to trust for selection.
 
-Still to come from VarLab: the shrinkage (prior weight) and half-life test, PLAN_GROUPS part (d).
+## Added 2026-12-28: prior weight and half-lives (PLAN_GROUPS part d)
+
+5. **The prior weight k = 3 runs stays.** The 30 history columns of step 6 rebuilt at k 0, 1, 6, 10 and at a k
+   fitted per measure on 2015-2016 (wins 100, top 3 30, NFP 20, relative time and behind 15, slow and late 10, early
+   speed 3, speed vs par 1): none beats k 3 walk-forward (-0.0003 .. +0.0000); the fitted k gains on the panel only
+   (+0.0003). The fit itself may interest you: results measures are mostly run-to-run noise (grading evens them
+   out), speed figures much less so.
+6. **No half-life pair adds anything** (NFP and speed vs par on the runner key: 7 + 365 days, 14 + 120, 30 + 365,
+   60 + all runs, 4 runs + all; and the fitted k with 60 + all): at most +0.0003 panel / +0.0002 walk-forward,
+   intervals touching zero.
+
+VarLab's grade, distance and shrinkage tests are complete; store 0.9 stands.

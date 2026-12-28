@@ -130,3 +130,39 @@ clean (2 races). The 20 m bins join what they should (2017-2019: 460 = 450 / 460
 Single seeds moved by up to +-0.0009. Conclusion: no distance grouping adds anything; a cross-track distance history
 repeats the dog's general and track form, and grouping 405 with 410 m at a track neither helps nor hurts (a track
 rarely runs both). Store unchanged.
+
+## Results (d): prior weight and half-lives, 2026-12-28
+
+`tools/groups/shrink.py` (3 seeds), outputs in `outputs/reports/groups/shrink/`. k 3 recomputed equals the store's 30
+history columns exactly; as-at check clean (2 races).
+
+Fitted prior weight (eb.json; 2015-2016 races, dogs with 5+): k = within-dog run variance / between-dog variance of
+the true means. Fitted value, then the grid value tested: wins 98.9 (100), top 3 25.2 (30), NFP 20.5 (20), relative
+time 16.0 (15), behind 14.3 (15), slow 11.7 (10), late sectional 10.7 (10), early speed vs par 2.9 (3), speed vs par
+0.85 (1). Results measures are mostly noise run to run (grading evens them out); speed figures are not.
+
+Gain per race over K3 (the store's k 3), nats, mean of 3 seeds, 95% interval:
+
+| Cell | Panel | Walk-forward |
+|---|---|---|
+| K0 (no shrinkage) | +0.0001 (-0.0001 .. +0.0004) | -0.0003 (-0.0006 .. -0.0000) |
+| K1 | +0.0002 (-0.0001 .. +0.0004) | -0.0002 (-0.0005 .. +0.0001) |
+| K6 | +0.0001 (-0.0002 .. +0.0003) | -0.0002 (-0.0005 .. +0.0001) |
+| K10 | +0.0001 (-0.0001 .. +0.0004) | +0.0000 (-0.0002 .. +0.0003) |
+| KEB (fitted k per measure) | +0.0003 (+0.0001 .. +0.0006) | -0.0001 (-0.0004 .. +0.0002) |
+| HL_7_365 | +0.0000 | -0.0002 |
+| HL_14_120 | -0.0000 | -0.0000 |
+| HL_30_365 | -0.0001 | -0.0002 |
+| HL_60_ALL | +0.0003 (-0.0000 .. +0.0006) | +0.0002 (-0.0001 .. +0.0005) |
+| HL_4R_ALL | +0.0000 | +0.0001 |
+| KEB_HL_60_ALL (the combination) | +0.0003 (-0.0000 .. +0.0005) | +0.0001 (-0.0003 .. +0.0004) |
+
+Conclusions: k 3 is as good as any uniform or fitted prior weight (no shrinkage at all is slightly worse
+walk-forward); the fitted k gains on the panel only. No half-life pair adds anything beyond the current decays;
+the nearest is 60 days + all runs (+0.0003 / +0.0002, both intervals touching zero). Store unchanged.
+
+## Summary of the plan (a, b, d)
+
+Nothing tested meets the rule; store 0.9 stands. The current settings (grade_raw as the key, track x exact distance,
+k 3, the current half-lives) are as good as every alternative tried. Two findings for ModelLab: the official grades
+are redundant in the current set, and one LightGBM seed is not enough for effects under about 0.0005.

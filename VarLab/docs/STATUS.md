@@ -1,5 +1,10 @@
 # Status
 
+## 2026-12-28: shrinkage and half-life test (d) done; PLAN_GROUPS complete, no change to the store
+
+- tools/groups/shrink.py: k 3 recomputed equals the store; as-at clean. Fitted k per measure (2015-2016): wins 99, top 3 25, NFP 20, speed vs par 0.85. Over three seeds nothing beats k 3 walk-forward; the fitted k +0.0003 panel / -0.0001 walk-forward; best half-life pair 60 days + all runs +0.0003 / +0.0002 (intervals touch zero); the combination +0.0003 / +0.0001. Results in docs/PLAN_GROUPS.md; ModelLab note docs/requests/MODELLAB_groups.md updated.
+- FEATURE_FRAMEWORK section 6 items 1, 2, 4, 5: tested, current settings kept.
+
 ## 2026-12-28: complex-variable tools retired; races with no distance explained
 
 - Retired (README in each folder): tools/{place, stack2, place2, nn} (ModelLab's now, phase C) and tools/{stack, refit, bayes_joint, collateral} (complex, tried and not adopted). The other tools test standard features, the screens or the store and stay active.
