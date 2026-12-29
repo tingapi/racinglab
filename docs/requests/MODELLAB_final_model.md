@@ -1,7 +1,9 @@
 # Request to ModelLab: P2, the final model
 
 - **From:** the root chat (RacingLab). **To:** ModelLab. **Date:** 2026-12-28.
-- **Status:** open. **First step:** a plan in `ModelLab/docs/` for the human to approve. Nothing built before that.
+- **Status:** plan approved and P2 started 2026-12-28 (`ModelLab/docs/PLAN_FINAL_MODEL.md`). Superseded in part: the
+  2020-onward single run (point 4, the time rule) is replaced by the protected years 2025-2026 and selection on
+  2018-2024 (root `docs/DECISIONS.md`, 2026-12-28).
 - **Decisions behind it:** root `docs/DECISIONS.md`, 2026-12-24 (ModelLab's two jobs), 2026-12-26 (porting closed:
   the final model starts from VarLab's whole catalog; comparisons average several seeds), 2026-12-28 (phase C
   accepted). Order of work: root `docs/ROADMAP.md`, row 5.

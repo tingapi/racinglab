@@ -32,10 +32,11 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 - **VarLabLegacy:** frozen (porting closed 2026-12-26). Store 0.2 (818 variables, 2014-01..2026-11) kept as a
   read-only reference.
 - **ModelLab:** phase C done and accepted (2026-12-28, `ModelLab/reports/phase_c.md`): PLW, SEG, REC, place2 and the
-  network rebuilt on store 0.9, final model 0.1713 panel / 0.1715 walk-forward (VarLab 0.1703 / 0.1696). P2's plan
-  written and answered (`ModelLab/docs/PLAN_FINAL_MODEL.md`, section 9): 7 candidates on 3 seeds, walk-forward
-  decides; the network's 2020-2026 folds (about 2 days); probabilities only for races with a 60 s price; no rebase
-  during P2. On hold until the human starts it. 2020 onward untouched.
+  network rebuilt on store 0.9, final model 0.1713 panel / 0.1715 walk-forward (VarLab 0.1703 / 0.1696). P2 started
+  2026-12-28 on the revised plan (`ModelLab/docs/PLAN_FINAL_MODEL.md`): selection walk-forward with test years
+  2018-2024, several seeds; **2025 and 2026 protected** for the human's simulations (never scored, never used to
+  choose anything, only training data for later days; the specification frozen and hashed first). Under way: the
+  inputs for 2017-2024, SEG / REC for every year, the network's folds to 2026.
 
 ## Order of work
 
@@ -45,7 +46,7 @@ Standard and complex: see `docs/DECISIONS.md` (2026-12-24).
 | 2 | L3 | the human | close porting by the stop rule (agreed 2026-12-24), or one last round only if ModelLab's evidence names concrete ideas | done 2026-12-26: porting closed (`docs/DECISIONS.md`) |
 | 3 | V6 | VarLabLegacy | freeze: store 0.2 kept as a read-only reference, no further work | done 2026-12-26 (VarLabLegacy 64892e1) |
 | 4 | C | ModelLab (VarLab for inputs) | move the complex variables: ModelLab plans and rebuilds PLW, SEG, REC, place2 and the GRU network from VarLab's published store (`meas.feat`, `meas.speed_par`; the GRU lag inputs from `meas.feat` or a VarLab request), under the field and as-at rules; it must reproduce VarLab's optimal-model ladder before VarLab's `tools` copies retire | done 2026-12-28, accepted (`ModelLab/reports/phase_c.md`); VarLab's `tools` copies retire (`docs/requests/VARLAB_tools_retire.md`) |
-| 5 | P2 | ModelLab | the final model: walk-forward selection on 2017-2019 from VarLab's whole catalog plus the complex variables (several seeds averaged), then the first look at 2020 onward | plan approved 2026-12-28 (`ModelLab/docs/PLAN_FINAL_MODEL.md`); waits for the human's start |
+| 5 | P2 | ModelLab | the final model: walk-forward selection over test years 2018-2024 from VarLab's whole catalog plus the complex variables (several seeds averaged), then frozen; 2025-2026 protected for the human's simulations | in progress since 2026-12-28 (`ModelLab/docs/PLAN_FINAL_MODEL.md`) |
 | 6 | P4 | ModelLab (DBLab for data) | staking backtests on executable exchange prices | not started; backtests start in 2017 (no Betfair history before 21 Mar 2017; the human, 2026-12-28) |
 | 7 | P5 | ModelLab | 2nd / 3rd place, forecast / tricast models (place2 is the start) | not started |
 | 8 | P6 | DBLab + VarLab | a first second source (US GH or OZ trots), a new adapter only | later |

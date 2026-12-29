@@ -86,3 +86,10 @@ One dated line per decision, newest last. Component decisions live in each compo
 - 2026-12-28: No Betfair history before 2017, for now (the human). DBLab's exchange prices start with the tracker
   logs on 21 Mar 2017; earlier data would need a Betfair login or a paid tier, which DBLab's sourcing rule (DBLab
   `docs/DECISIONS.md` 2026-12-12) does not allow. P4's backtests start in 2017. Revisit only by a new dated entry.
+- 2026-12-28: The protected years are 2025 and 2026 (the human; ModelLab `docs/DECISIONS.md` 2026-12-28,
+  `ModelLab/docs/PLAN_FINAL_MODEL.md` section 2). They are kept for the human's simulations: no component scores a
+  2025-26 prediction against its outcome or uses those outcomes to choose anything (features, settings, refit
+  schedule, calibration, seeds); they serve only as training data for later days, as a live system would. Any model
+  is frozen and hashed before a protected-year prediction is written. 2017-2024 may be used for selection (P2:
+  walk-forward, test years 2018-2024). Replaces 'nothing from 2020 on is scored until P2's single run' (the
+  2026-12-28 P2 request) and ModelLab's 'from 2020 on stays untouched'.
