@@ -126,11 +126,11 @@ def run_fold(fy, T, A, V, E, Y, seed, epochs, log, no_trainer=False, G=None, no_
     f = FOLDS[fy]
     year, date = T["year"].to_numpy(), pd.to_datetime(T["race_date"])
     tr_rows = np.isin(year, f["train"])
-    pr_rows = year == f["predict"]
-    assert date[tr_rows].max() < date[pr_rows].min(), "walk-forward: training dates must precede predicted dates"
-    # ModelLab: races with no distance (no card; 3 races of 2015-2016 in store 0.9) are left out of the fit and
-    # validation races: their NaN card would turn the loss NaN. None is ever predicted.
+    # ModelLab: races with no distance (no card; 3 races of 2015-2016, 1 of 2021, 2 of 2024 in store 0.9) are left out
+    # of the fit, validation and predicted races: their NaN card would turn the loss NaN. They get no network heads.
     known = T["distance_m"].notna().groupby(T["race_id"]).transform("all").to_numpy()
+    pr_rows = (year == f["predict"]) & known
+    assert date[tr_rows].max() < date[pr_rows].min(), "walk-forward: training dates must precede predicted dates"
     va_rows = tr_rows & known & (date >= pd.Timestamp(f"{max(f['train'])}-10-01"))
     fit_rows = tr_rows & known & ~va_rows
     P = Prep(T, A, V, E, fit_rows, G)

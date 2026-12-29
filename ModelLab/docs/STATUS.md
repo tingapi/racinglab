@@ -14,12 +14,25 @@ Phase C done (9b26023, accepted 2026-12-28). P2, the final model: started 2026-1
 - `nn_train`: folds continued to 2026 (each trained on 2015 to the year before); each fold loads only its rows
   (2015 to its year); the long-history standardising runs in chunks (the same values). The first launch (two
   processes of 77 GB each, paging) was stopped for this.
-- **Running (started 2026-12-28 ~17:40, this chat):** the network's folds 2020-2024, two seeds in parallel:
-  `.venv/Scripts/python -u -m modellab.complex.nn_train --folds 2020 2021 2022 2023 2024 --seed <0|1> --threads 17`,
-  logs `outputs/complex/nn_p2_seed0.log`, `nn_p2_seed1.log`; Windows PIDs 22268 and 29088 (launchers 31852,
-  49680). About 28 GB each on fold 2020, expected about 45 GB by fold 2024. Expected about 30 h.
-- Next, while they run: `src/modellab/final/` (rows for 2017-2024 by the benchmark rule, the protected-year guard,
-  step 0); the complex variables PLW / SEG / REC for 2020-2026.
+- **Running (this chat):** the network's folds, two seeds, logs in `outputs/complex/`:
+  - seed 0: fold 2020 done (log `nn_p2_seed0.log`); stopped at fold 2021 as below and restarted with the fix:
+    `nn_train --folds 2021 2022 2023 2024 --seed 0 --threads 17` (PID 12008, launcher 24136, log
+    `nn_p2b_seed0.log`).
+  - seed 1: fold 2020 done; stopped at fold 2021 (one 2021 race has no distance: its NaN card failed the
+    finite check). Fixed (races with no distance are not predicted either: 1 of 2021, 2 of 2024; no network heads
+    there) and restarted 2026-12-28 ~23:20: `nn_train --folds 2021 2022 2023 2024 --seed 1 --threads 17` (PID 33008,
+    launcher 55964, log `nn_p2b_seed1.log`).
+- SEG and REC for every year from 2015 (`build lags_late segrec_all load`): phase C's 2015-2016 fits applied on;
+  REC's lags for 2020 on are new, 2015-2019 keep phase C's; 2015-2019 equal phase C (largest difference 4e-10).
+  Direct 2017-2024: PLW -1.63570, SEG -1.63350, REC -1.67899. `complex.duckdb` reloaded (seg_rec 3,656,995 rows).
+- `nnfeat` takes every fold that exists (later folds carry race and runner ids); its direct check never covers 2025
+  on. Rerun on folds 2017-2019: identical to phase C (`nnh_phase_c.parquet` kept for the comparison).
+- `src/modellab/final/`: `guard` (2025 on refused), `rows` (2017-2024 by the benchmark rule: 1,835,953 rows,
+  313,908 races; every catalog column raw + bf; checks 2017-2019 against the benchmark), `fit` (walk-forward
+  2018-2024, 3 seeds, the benchmark's validation draw, float32 LightGBM). Tests `tests/test_final.py`.
+  Built (`outputs/final_model/data`, 2.6 h): 2017-2019 rows and bf identical to the benchmark's; no dog priced at
+  60 s that did not take part; validation draw identical to VarLab's for 2018 and 2019.
+- Next: step 0 needs the network's 2020-2024 heads; meanwhile a phase C comparison on 2018-2019 when memory allows.
 
 ## 2026-12-26/27: phase C build (done)
 

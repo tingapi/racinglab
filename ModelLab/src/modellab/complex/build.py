@@ -10,6 +10,7 @@ the input layer only (feat.*, canon.event, meas.feat). The field is the runners 
     python -m modellab.complex.build place2    place2 (H0-H3) and its direct checks, 2015-2019
     python -m modellab.complex.build nndata    the network's arrays, 2015-2019
     python -m modellab.complex.build nndata_all  the same, 2015-2026, in nn/data_all (P2: folds 2020 on)
+    python -m modellab.complex.build lags_late segrec_all   P2: REC's lags for 2020 on; SEG and REC for every year
     (python -m modellab.complex.nn_train --seed 0 / --seed 1: the network, folds 2017-2019)
     python -m modellab.complex.build nnfeat    NNH: the 20 head features, the two seeds averaged, 2017-2019
     python -m modellab.complex.build load      outputs/complex.duckdb
@@ -357,55 +358,80 @@ def _within(x, race):
     return z, rank, gap
 
 
-def nnfeat(seeds=NN_SEEDS):
+def nn_folds(seeds=NN_SEEDS):
+    """The network's folds with an npz for every seed."""
+    return [fy for fy in range(2017, 2027) if all((NND / f"fold_{fy}_seed{q}_nodog_gru.npz").exists() for q in seeds)]
+
+
+def nnfeat(seeds=NN_SEEDS, folds=None):
     """tools/nn/features.py --avg-seeds 0 1 (the heads only, NNH): per head the probability averaged over the seeds,
     its log, z-score within the race, rank and gap to the race's top dog; then the direct check (log P(winner) per
-    race of NN, PLW, E9 and Betfair m060 on races where all four are set)."""
+    race of NN, PLW, E9 and, to 2019, Betfair m060, on races where all are set). Folds 2017-2019 index nn/data;
+    later folds carry their race and runner ids (P2). The direct check never covers a protected year (2025 on)."""
+    folds = nn_folds(seeds) if folds is None else list(folds)
     T = pd.read_parquet(NND / "data" / "targets.parquet")
-    race_all = T["race_id"].to_numpy()
     parts = []
-    for fy in (2017, 2018, 2019):
+    for fy in folds:
         zs = [np.load(NND / f"fold_{fy}_seed{q}_nodog_gru.npz") for q in seeds]
-        rows = zs[0]["rows"]
-        assert all((z["rows"] == rows).all() for z in zs)
-        assert (T["year"].to_numpy()[rows] == fy).all()
+        if "race_id" in zs[0].files:
+            race, runner = zs[0]["race_id"], zs[0]["runner_id"]
+            assert all((z["race_id"] == race).all() and (z["runner_id"] == runner).all() for z in zs)
+        else:
+            rows = zs[0]["rows"]
+            assert all((z["rows"] == rows).all() for z in zs)
+            assert (T["year"].to_numpy()[rows] == fy).all()
+            race, runner = T["race_id"].to_numpy()[rows], T["runner_id"].to_numpy()[rows]
         probs = np.mean([z["probs"] for z in zs], 0)
-        race = race_all[rows]
         f = {}
         for j, h in enumerate(HEADS):
             p = probs[:, j].astype(np.float64)
             z, rank, gap = _within(p, race)
             f.update({f"nn__{h}_p": p, f"nn__{h}_logp": np.log(np.clip(p, 1e-6, 1)), f"nn__{h}_z": z,
                       f"nn__{h}_rank": rank, f"nn__{h}_gap": gap})
-        parts.append(pd.DataFrame({"race_id": race, "runner_id": T["runner_id"].to_numpy()[rows], "year": fy, **f}))
+        parts.append(pd.DataFrame({"race_id": race, "runner_id": runner, "year": fy, **f}))
     out = pd.concat(parts, ignore_index=True).sort_values(["race_id", "runner_id"], ignore_index=True)
+    assert not out.duplicated(["race_id", "runner_id"]).any()
     out.to_parquet(OUT / "nnh.parquet", index=False)
-    # direct check
+    # direct check, never on a protected year
     K = keys()
     z = np.load(WORK / "plw.npz")
     X = np.load(WORK / "X.npy", mmap_mode="r")
     cols = json.loads((WORK / "prepare.json").read_text())["cols"]
     y5 = _y5(K)
     mk = np.load(WORK / "market.npz")
-    ref = pd.DataFrame({"race_id": K["race"][y5], "runner_id": K["runner"][y5], "plc__win_p": z["p"][y5],
-                        "bys__p_win": np.asarray(X[y5, cols.index("bys__p_win")], np.float64),
-                        "mkt__p_mid": mk["p_mid"]})
-    y = T[["race_id", "runner_id"]].assign(y=np.load(NND / "data" / "outcomes.npy")[:, 0])
-    d = out.merge(y, on=["race_id", "runner_id"]).merge(ref, on=["race_id", "runner_id"], how="left")
+    ref = pd.DataFrame({"race_id": K["race"], "runner_id": K["runner"], "plc__win_p": z["p"],
+                        "bys__p_win": np.asarray(X[:, cols.index("bys__p_win")], np.float64)})
+    ref["mkt__p_mid"] = np.nan
+    ref.loc[y5, "mkt__p_mid"] = mk["p_mid"]
+    dirs = [NND / "data"] + ([NND / "data_all"] if (NND / "data_all").exists() else [])
+    y = pd.concat([pd.read_parquet(d / "targets.parquet", columns=["race_id", "runner_id", "year"]).assign(
+        y=np.load(d / "outcomes.npy", mmap_mode="r")[:, 0]) for d in dirs]).drop_duplicates(["race_id", "runner_id"])
+    y = y[y["year"] < PROTECTED_FROM].drop(columns="year")
+    d = out[out["year"] < PROTECTED_FROM].merge(y, on=["race_id", "runner_id"]).merge(
+        ref, on=["race_id", "runner_id"], how="left")
     took = d["y"].notna()
-    srcs = {"NN": "nn__win_p", "PLW": "plc__win_p", "E9": "bys__p_win", "Betfair m060": "mkt__p_mid"}
-    g = d[took].groupby("race_id")
-    okr = g.apply(lambda q: bool(q["y"].sum() > 0 and all(q[c].notna().all() and (q[c] > 0).all()
-                                                          for c in srcs.values())), include_groups=False)
-    dd = d[took & d["race_id"].isin(okr[okr].index)]
-    res = {"seeds": list(seeds), "races": int(dd["race_id"].nunique())}
+    res = {"seeds": list(seeds), "folds": folds}
 
     def ll(q, c):
         p = q[c] / q.groupby("race_id")[c].transform("sum")          # renormalised over those who took part
         return float((q["y"] * np.log(p.clip(1e-9))).groupby(q["race_id"]).sum().mean())
-    for n, c in srcs.items():
+
+    def complete(q, srcs):
+        g = q.groupby("race_id")
+        okr = g.apply(lambda r: bool(r["y"].sum() > 0 and all(r[c].notna().all() and (r[c] > 0).all()
+                                                              for c in srcs.values())), include_groups=False)
+        return q[q["race_id"].isin(okr[okr].index)]
+    early = {"NN": "nn__win_p", "PLW": "plc__win_p", "E9": "bys__p_win", "Betfair m060": "mkt__p_mid"}
+    late = {k: v for k, v in early.items() if k != "Betfair m060"}      # market.npz covers 2015-2019 only
+    dd = complete(d[took & (d["year"] <= 2019)], early)
+    res["races"] = int(dd["race_id"].nunique())
+    for n, c in early.items():
         res[n] = ll(dd, c)
-    res["by_year"] = {int(yr): {n: ll(q, c) for n, c in srcs.items()} for yr, q in dd.groupby("year")}
+    res["by_year"] = {int(yr): {n: ll(q, c) for n, c in early.items()} for yr, q in dd.groupby("year")}
+    dl = d[took & (d["year"] >= 2020)]
+    if len(dl):
+        dl = complete(dl, late)
+        res["by_year"].update({int(yr): {n: ll(q, c) for n, c in late.items()} for yr, q in dl.groupby("year")})
     tr = {}
     for q in seeds:
         p = NND / f"train_seed{q}.json"
@@ -414,9 +440,76 @@ def nnfeat(seeds=NN_SEEDS):
                      for k, v in json.loads(p.read_text()).items()}
     res["training"] = tr
     _save_json(OUT / "nnh.json", res)
-    _log(f"NNH {len(out):,} rows; direct, {res['races']:,} races: " + ", ".join(f"{n} {res[n]:.5f}" for n in srcs))
+    _log(f"NNH {len(out):,} rows, folds {folds}; direct 2017-2019, {res['races']:,} races: "
+         + ", ".join(f"{n} {res[n]:.5f}" for n in early))
     for yr, v in res["by_year"].items():
         _log(f"  {yr}: " + ", ".join(f"{n} {x:.5f}" for n, x in v.items()))
+
+
+# ---------------------------------------------------------------- P2: SEG and REC for every year from 2015
+
+PROTECTED_FROM = 2025        # P2 (docs/PLAN_FINAL_MODEL.md section 2): 2025-2026 never scored
+
+
+def _y15(K):
+    return np.flatnonzero(K["year"] >= 2015)
+
+
+def lags_late():
+    """REC's lags for the race entries of 2020 on (opens the store). 2015-2019 keep phase C's lags, so that the
+    2015-2016 fits and the 2015-2019 values stay exactly as phase C made them."""
+    t0 = time.time()
+    K = keys()
+    late = np.flatnonzero(K["year"] >= 2020)
+    with open_stores("varlab") as inp:
+        prov = inp.provenance()["varlab"]
+        assert str(prov["store_version"]) == str(json.loads((WORK / "prepare.json").read_text())["provenance"]
+                                                  ["store_version"]), "another store version than prepare's"
+        A, lcols = S2.lags(inp.con, K["race"][late], K["runner"][late], inp.table("varlab", "canon.event"),
+                           inp.table("varlab", "meas.feat"))
+    assert lcols == json.loads((WORK / "prepare.json").read_text())["lag_cols"]
+    np.save(WORK / "lags_2020.npy", A)
+    _log(f"REC lags 2020 on {A.shape} ({time.time() - t0:.0f} s)")
+
+
+def segrec_all():
+    """SEG and REC on every race entry from 2015: the same 2015-2016 fits as `segrec`, applied to every year. Checks
+    that 2015-2019 equal phase C's values; the direct check covers 2017-2024 only."""
+    t0 = time.time()
+    K = keys()
+    y15, y5 = _y15(K), _y5(K)
+    z, std, kix = _plw_std()
+    cols = [str(c) for c in z["cols"]]
+    X = np.asarray(np.load(WORK / "X.npy", mmap_mode="r")[y15][:, kix])
+    race, year, key, fit = K["race"][y15], K["year"][y15], K["key"][y15], K["fit"][y15]
+    fitm = fit & (year <= 2016)
+    w = z["eta"][y15]
+    mu9 = np.asarray(X[:, cols.index("bys__mu")], np.float64)
+    res = {}
+    seg_eta, res["seg"] = S2.seg_index(X, std, race, year, key, K["band"][y15], mu9, w, fitm, (2015,), (2016,), _log)
+    A = np.empty((len(y15), 100))
+    pos = np.searchsorted(y15, y5)
+    A[pos] = np.load(WORK / "lags.npy")
+    late = np.flatnonzero(year >= 2020)
+    A[late] = np.load(WORK / "lags_2020.npy")
+    assert np.array_equal(np.sort(np.concatenate([pos, late])), np.arange(len(y15)))
+    rec, b_rec, info = S2.rec_index(A, race, key, fitm)
+    res["rec"] = info
+    old = np.load(WORK / "segrec.npz")
+    res["same_as_phase_c_2015_2019"] = {
+        "seg_eta": float(np.abs(seg_eta[pos] - old["seg_eta"]).max()), "rec_eta": float(np.abs(rec[pos] - old["rec_eta"]).max())}
+    _log(f"2015-2019 against phase C, largest difference: {res['same_as_phase_c_2015_2019']}")
+    assert max(res["same_as_phase_c_2015_2019"].values()) < 1e-9, "SEG / REC 2015-2019 moved"
+    ev = fit & (year >= 2017) & (year < PROTECTED_FROM)
+    ye, _, _ = PL.shares(race[ev], key[ev])
+    res["direct_2017_2024"] = {n: S2.race_ll(np.asarray(e)[ev], ye, race[ev]) for n, e in
+                               (("plw", w), ("seg", seg_eta), ("rec", rec))}
+    _log("direct 2017-2024, mean log P(winner) per race: " + ", ".join(
+        f"{k} {v:.5f}" for k, v in res["direct_2017_2024"].items()))
+    np.savez(WORK / "segrec_all.npz", rows=y15, seg_eta=seg_eta, seg_p=PL.predict(seg_eta, race, 1),
+             seg_dev=seg_eta - w, rec_eta=rec, rec_p=PL.predict(rec, race, 1))
+    res["seconds"] = round(time.time() - t0)
+    _save_json(OUT / "segrec_all.json", res)
 
 
 # ---------------------------------------------------------------- load
@@ -429,7 +522,12 @@ def load():
     sr, p2 = np.load(WORK / "segrec.npz"), np.load(WORK / "place2.npz")
     plw_df = pd.DataFrame({"race_id": K["race"], "runner_id": K["runner"], "year": K["year"],
                            "plc__win_eta": z["eta"].astype(np.float32), "plc__win_p": z["p"].astype(np.float32)})
-    s2_df = pd.DataFrame({"race_id": K["race"][y5], "runner_id": K["runner"][y5], "year": K["year"][y5],
+    if (WORK / "segrec_all.npz").exists():          # P2: every year from 2015 (2015-2019 checked equal to phase C)
+        sr = np.load(WORK / "segrec_all.npz")
+        ys = sr["rows"]
+    else:
+        ys = y5
+    s2_df = pd.DataFrame({"race_id": K["race"][ys], "runner_id": K["runner"][ys], "year": K["year"][ys],
                           **{f"{a}__{b}": sr[f"{a}_{b}"].astype(np.float32) for a, b in
                              (("seg", "eta"), ("seg", "p"), ("seg", "dev"), ("rec", "eta"), ("rec", "p"))}})
     pl2_df = pd.DataFrame({"race_id": K["race"][y5], "runner_id": K["runner"][y5], "year": K["year"][y5],
@@ -458,6 +556,7 @@ def load():
 
 
 STEPS = {"prepare": prepare, "plw": plw, "segrec": segrec, "place2": place2, "nndata": nndata,
+         "lags_late": lags_late, "segrec_all": segrec_all,
          "nndata_all": lambda: nndata("data_all", 2026), "nnfeat": nnfeat,
          "load": load}
 
