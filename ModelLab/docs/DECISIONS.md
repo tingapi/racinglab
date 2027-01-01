@@ -49,3 +49,27 @@ One dated line per decision, newest last.
   probability is written. This replaces "2020 onward stays untouched": selection is walk-forward with test years
   2018-2024. A simulated day sees results to the day before, the line-up and the live (60 s) price, so models may be
   refitted on earlier days; the refit schedule is candidate C7. The network's folds 2020-2024 started.
+
+## 2026-12-30: C1 drops every official-grade column (the human)
+
+- The plan's "21 official-grade columns" were VarLab's step 6 subset. In the full catalog 336 columns use the official
+  grade (`grade|grd|track_level|track_step|_open` in the name: the `cc__grd_*` changes, the runner-by-grade histories,
+  their transforms and pace ranks, and the cross-key histories with a grade key). C1 removes all 336; race type stays.
+- Follow-up, added to the fixed list: if C1 shows a small loss, test removing all but the three step columns
+  (`cc__grd_step`, `cc__grd_step3`, `ds__grd`), by the removal rule.
+- Result (2026-12-31): C1 (336 out) -0.00015 (-0.00033 to +0.00003), not adopted; C1b (333 out, the three step
+  columns kept) -0.00002 (-0.00019 to +0.00015) against step 0, adopted by the removal rule.
+
+## 2026-12-31: C2, the past-price set: the off set
+
+- Over C1b, 2018-2024, 3 seeds: the 36 60 s columns out +0.00012 (-0.00005 to +0.00028); the 100 off columns out
+  -0.00006 (-0.00023 to +0.00011). Both pass the removal rule; the first beats the second directly (+0.00018,
+  +0.00001 to +0.00035), so it is not a tie and the simpler-wins rule does not apply. Adopted: `vsm_m060` and
+  `vsm_scope_m060` out. The race being predicted still uses only its 60 s market.
+
+## 2026-12-31: C3-C6 results (by the plan's rules)
+
+- C3: pruned to 569 catalog columns (three steps, each adopted). C4: all 27 complex columns stay. C5: learning
+  rate 0.02 (+0.00071, 7/7 years); the other settings and the best-two combination not adopted. C6: the final
+  probabilities are the 5-seed ensemble (race softmax of the mean score); 5 beat 3 by +0.00013 (+0.00008 to
+  +0.00018). Details in STATUS.

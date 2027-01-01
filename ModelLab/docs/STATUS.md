@@ -15,12 +15,12 @@ Phase C done (9b26023, accepted 2026-12-28). P2, the final model: started 2026-1
   (2015 to its year); the long-history standardising runs in chunks (the same values). The first launch (two
   processes of 77 GB each, paging) was stopped for this.
 - **Running (this chat):** the network's folds, two seeds, logs in `outputs/complex/`:
-  - seed 0: fold 2020 done (log `nn_p2_seed0.log`); stopped at fold 2021 as below and restarted with the fix:
+  - seed 0: fold 2020 done (log `nn_p2_seed0.log`); stopped at fold 2021 as below and restarted with the fix; **done** 2026-12-30 ~06:15 (folds 2021-2024). Was:
     `nn_train --folds 2021 2022 2023 2024 --seed 0 --threads 17` (PID 12008, launcher 24136, log
     `nn_p2b_seed0.log`).
   - seed 1: fold 2020 done; stopped at fold 2021 (one 2021 race has no distance: its NaN card failed the
     finite check). Fixed (races with no distance are not predicted either: 1 of 2021, 2 of 2024; no network heads
-    there) and restarted 2026-12-28 ~23:20: `nn_train --folds 2021 2022 2023 2024 --seed 1 --threads 17` (PID 33008,
+    there) and restarted 2026-12-28 ~23:20; **done** 2026-12-30 04:10 (folds 2021-2024). Was `nn_train --folds 2021 2022 2023 2024 --seed 1 --threads 17` (PID 33008,
     launcher 55964, log `nn_p2b_seed1.log`).
 - SEG and REC for every year from 2015 (`build lags_late segrec_all load`): phase C's 2015-2016 fits applied on;
   REC's lags for 2020 on are new, 2015-2019 keep phase C's; 2015-2019 equal phase C (largest difference 4e-10).
@@ -32,6 +32,46 @@ Phase C done (9b26023, accepted 2026-12-28). P2, the final model: started 2026-1
   2018-2024, 3 seeds, the benchmark's validation draw, float32 LightGBM). Tests `tests/test_final.py`.
   Built (`outputs/final_model/data`, 2.6 h): 2017-2019 rows and bf identical to the benchmark's; no dog priced at
   60 s that did not take part; validation draw identical to VarLab's for 2018 and 2019.
+- 2026-12-30, on 2018-2019 (`outputs/final_model/runs/`): `phase_c_check` (seed 0, phase C's all-years fill)
+  0.1719 against phase C's 0.1715, paired +0.0004 (-0.0002 to +0.0010; 2018 -0.00005, 2019 +0.0009 with 291
+  rounds against 467): a match. `step0_1819` (no fill, seeds 0-2 averaged) 0.1716, -0.0002 (-0.0006 to +0.0002)
+  against `phase_c_check`; seed spread up to 0.0003 a year.
+- 2026-12-30: `nnfeat load` over folds 2017-2024 (2,460,757 rows; 2017-2019 as phase C; NN beats PLW by
+  0.020-0.026 a year in 2020-2024). Step 0 over 2018-2024, 3 seeds (`runs/step0`, 3.0 h): 0.1823; by year 0.1705,
+  0.1728, 0.1733, 0.1766, 0.1880, 0.1948, 0.1981; 2018-2019 identical to `step0_1819`. The base for C1-C8.
+- C1, the 336 official-grade columns out (`runs/c1_grades_out`): -0.00015 (-0.00033 to +0.00003), 1/7 years
+  better; fails the removal rule (point under -0.0001). C1b, all but `cc__grd_step`, `cc__grd_step3`, `ds__grd`
+  out (`runs/c1b_grade_steps_only`): -0.00002 (-0.00019 to +0.00015), 3/7 years; **adopted** (333 columns out,
+  1,561 catalog columns + 27 complex). The base for C2.
+- C2 over C1b: (a) `c2a_off_only` (the 36 60 s columns out) +0.00012 (-0.00005 to +0.00028), 4/7 years;
+  (b) `c2b_60s_only` (the 100 off columns out) -0.00006 (-0.00023 to +0.00011), 3/7. Both pass the removal rule, but
+  (a) beats (b) directly, +0.00018 (+0.00001 to +0.00035), 5/7: not a tie, so **(a) adopted**: the off set for past
+  races, the 60 s sets out (1,525 catalog columns + 27 complex). The base for C3.
+- C3 pruning over C2a (`runs/c3.json`; gain share = each fit's share of its split gain, summed over the 21 fits;
+  complex columns not pruned): (a) the 10 zero-gain columns out -0.00004 (-0.00019 to +0.00011), adopted; (b) the
+  lower half, 1,515 -> 758, +0.00007 (-0.00009 to +0.00023), adopted; (c) a quarter more, 758 -> 569, +0.00012
+  (-0.00004 to +0.00028), adopted. `c3c_quarter`: 569 catalog columns + 27 complex, 0.1825; +0.00024 (+0.00006 to
+  +0.00042, 5/7 years) over step 0; a fit takes a third of step 0's time.
+- C4 over C3c: (b) the network's win head + PLW + SEG + REC (12 complex columns) -0.00012 (-0.00029 to +0.00004),
+  1/7 years; (c) no SEG / REC (22) -0.00012 (-0.00029 to +0.00005), 2/7. Both fail the removal rule (point under
+  -0.0001): **all 27 complex columns stay**. C3c remains the base.
+- C5 over C3c (`runs/c5.json`): learning rate 0.02 +0.00071 (+0.00058 to +0.00085), 7/7 years, **adopted**;
+  31 leaves -0.00041 (-0.00058 to -0.00024), 0/7; min_data_in_leaf 500 -0.00006 (-0.00021 to +0.00010), 4/7;
+  feature_fraction 0.3 -0.00016 (-0.00031 to -0.00001), 2/7. Best two (lr 0.02 + min_data 500) +0.00004
+  (-0.00007 to +0.00015) over lr 0.02 alone: not adopted. Model now 0.1833. Best iterations reach 3,436 of the
+  4,000 cap (2023). Noted for after P2: a learning rate under 0.02 (outside the fixed grid; would need a higher cap).
+- `fit.walk` now also writes `ll_ens<k>`: the ensemble of the first k seeds (race softmax of their mean score).
+- C6 over C5 (`runs/c6_seeds5`, 5 seeds; `runs/c6.json`): the 3-seed ensemble +0.00042 over one seed (7/7
+  years; it gains in every race, as averaging the scores in log space must: Jensen); 5 seeds +0.00013 (+0.00008 to
+  +0.00018, 6/7) over 3. **Adopted: the 5-seed ensemble**, 0.1838 over 2018-2024 (one seed 0.1833).
+- `fit.walk_blocks` / `fit.run_blocks`: refits by calendar block, each on every race before it; 2 tests
+  (`tests/test_final.py`, 8 pass).
+- C7 quarterly (`runs/c7_quarterly`): +0.00063 (+0.00043 to +0.00084) over yearly, 5/5 years (2020 +0.0005,
+  2021 +0.0012, 2022 +0.0002, 2023 +0.0008, 2024 +0.0005); each year's first quarter is the yearly fit itself (gain
+  exactly 0), and the gain grows through the year as the yearly fit ages: **quarterly adopted** over yearly.
+- Running (this chat): C7, the refit schedule, log `outputs/final_model/c7.log`, record `runs/c7.json`: quarterly
+  then monthly refits over 2020-2024 (3 seeds), each against the yearly folds by the 3-seed ensemble. About 8 h +
+  24 h.
 - Next: step 0 needs the network's 2020-2024 heads; meanwhile a phase C comparison on 2018-2019 when memory allows.
 
 ## 2026-12-26/27: phase C build (done)

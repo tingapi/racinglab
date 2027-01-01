@@ -73,3 +73,34 @@ def test_seeds_are_averaged():
     res, imp = fit.walk(X, race, year, won, bf, (2019,), (0, 1), {"min_data_in_leaf": 20, "num_threads": 2})
     assert np.allclose(res.ll, (res.ll_seed0 + res.ll_seed1) / 2)
     assert set(imp.seed) == {0, 1}
+
+
+
+def _dates(race, year):
+    """One date per race, inside its year."""
+    return (np.array([f"{y}-01-01" for y in year], "datetime64[D]") + (race % 300)).astype("datetime64[us]")
+
+
+def test_walk_blocks_trains_before_each_block(monkeypatch):
+    seen = []
+    real = fit._fit
+
+    def spy(Xtr, won, race_id, bf, valid, params):
+        seen.append(race_id)
+        return real(Xtr, won, race_id, bf, valid, params)
+    monkeypatch.setattr(fit, "_fit", spy)
+    X, race, year, won, bf = _races(3000, [2018, 2019, 2020])
+    date = _dates(race, year)
+    starts = ["2020-01-01", "2020-07-01", "2021-01-01"]
+    res = fit.walk_blocks(X, race, date, won, bf, starts, (0, 1), {"min_data_in_leaf": 20, "num_threads": 2})
+    d = dict(zip(race, date))
+    for tr, b0 in zip(seen[::2], starts[:-1]):
+        assert max(d[r] for r in tr) < np.datetime64(b0)
+    assert set(res.block) == {"2020-01-01", "2020-07-01"} and "ll_ens2" in res
+    assert res.race_id.nunique() == len(np.unique(race[year == 2020]))
+
+
+def test_walk_blocks_refuses_protected():
+    X, race, year, won, bf = _races(400, [2023, 2024])
+    with pytest.raises(AssertionError):
+        fit.walk_blocks(X, race, _dates(race, year), won, bf, ["2024-01-01", "2025-07-01"], (0,))

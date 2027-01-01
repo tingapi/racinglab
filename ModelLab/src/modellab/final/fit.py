@@ -81,25 +81,95 @@ def walk(X, race_id, year, won, bf, test_years, seeds, params=None, log=print):
         st_te = clogit.starts_of(race_id[tei])
         n_te, _ = clogit.races(st_te, len(tei))
         Xtr, Xte = np.ascontiguousarray(X[tri]), np.ascontiguousarray(X[tei])
-        lls, its = [], []
+        lls, its, Fs = [], [], []
         for s in seeds:
             t0 = time.time()
             f = _fit(Xtr, won[tri], race_id[tri], bf[tri], valid, {**(params or {}), "seed": s})
             F = f.bf_coef * bf[tei].astype(np.float64) + f.booster.predict(Xte, raw_score=True,
                                                                          num_iteration=f.best_iteration)
             lls.append(lgbm.race_ll(F, won[tei], st_te))
+            Fs.append(F)
             its.append(f.best_iteration)
             imp.append(pd.DataFrame({"test_year": ty, "seed": s, "col": np.arange(X.shape[1]),
                                      "gain": f.booster.feature_importance("gain", iteration=f.best_iteration)}))
             log(f"  {ty} seed {s}: best {f.best_iteration}, {scoring.score(scoring.gain(lls[-1], n_te)):.5f} "
                 f"({time.time() - t0:.0f} s)")
         ll = np.mean(lls, 0)
+        # C6: the seed ensemble of the first k seeds, the race softmax of their mean score (the log-space average
+        # of the seeds' probabilities, renormalised in each race)
+        ens = {f"ll_ens{k}": lgbm.race_ll(np.mean(Fs[:k], 0), won[tei], st_te) for k in range(2, len(seeds) + 1)}
         res.append(pd.DataFrame({"test_year": ty, "race_id": race_id[tei][st_te], "n": n_te, "ll": ll,
                                  "gain": scoring.gain(ll, n_te),
-                                 **{f"ll_seed{s}": v for s, v in zip(seeds, lls)},
+                                 **{f"ll_seed{s}": v for s, v in zip(seeds, lls)}, **ens,
                                  "best_iterations": ",".join(map(str, its))}))
     return pd.concat(res, ignore_index=True), pd.concat(imp, ignore_index=True)
 
+
+
+def walk_blocks(X, race_id, date, won, bf, starts, seeds, params=None, log=print):
+    """C7: refit by calendar block. Block i tests the races dated starts[i] <= d < starts[i + 1], fitted on every
+    race dated before starts[i]. The last start is the end of the scored period (at most 2025-01-01). Per-race
+    results with each block's seed ensemble (`ll_ens<k>`) as in `walk`; no importance."""
+    starts = pd.to_datetime(list(starts)).to_numpy("datetime64[us]")
+    assert (np.diff(starts) > np.timedelta64(0)).all() and starts[-1] <= np.datetime64(f"{guard.PROTECTED_FROM}-01-01")
+    year = pd.DatetimeIndex(date).year.to_numpy()
+    res = []
+    for b0, b1 in zip(starts[:-1], starts[1:]):
+        tr, te = date < b0, (date >= b0) & (date < b1)
+        guard.refuse(year[tr | te], "rows of a scored block")
+        assert tr.any() and te.any(), b0
+        tri, tei = np.flatnonzero(tr), np.flatnonzero(te)
+        valid = np.isin(race_id[tri], validation_races(race_id[tri]))
+        st_te = clogit.starts_of(race_id[tei])
+        n_te, _ = clogit.races(st_te, len(tei))
+        Xtr, Xte = np.ascontiguousarray(X[tri]), np.ascontiguousarray(X[tei])
+        lls, its, Fs = [], [], []
+        for s in seeds:
+            t0 = time.time()
+            f = _fit(Xtr, won[tri], race_id[tri], bf[tri], valid, {**(params or {}), "seed": s})
+            F = f.bf_coef * bf[tei].astype(np.float64) + f.booster.predict(Xte, raw_score=True,
+                                                                         num_iteration=f.best_iteration)
+            lls.append(lgbm.race_ll(F, won[tei], st_te))
+            Fs.append(F)
+            its.append(f.best_iteration)
+            log(f"  {str(b0)[:10]} seed {s}: best {f.best_iteration}, "
+                f"{scoring.score(scoring.gain(lls[-1], n_te)):.5f} ({time.time() - t0:.0f} s)")
+        ll = np.mean(lls, 0)
+        ens = {f"ll_ens{k}": lgbm.race_ll(np.mean(Fs[:k], 0), won[tei], st_te) for k in range(2, len(seeds) + 1)}
+        res.append(pd.DataFrame({"block": str(b0)[:10], "test_year": year[tei][st_te], "race_id": race_id[tei][st_te],
+                                 "n": n_te, "ll": ll, "gain": scoring.gain(ll, n_te),
+                                 **{f"ll_seed{s}": v for s, v in zip(seeds, lls)}, **ens,
+                                 "best_iterations": ",".join(map(str, its))}))
+    return pd.concat(res, ignore_index=True)
+
+
+def run_blocks(name, names, freq, first="2020-01-01", end="2025-01-01", seeds=SEEDS, params=None, threads=32,
+               log=print):
+    """C7: `freq` "QS" (quarterly) or "MS" (monthly) blocks from `first` to `end`, the C3c columns plus the 27
+    complex ones; writes RUNS/<name>.parquet and .json."""
+    starts = list(pd.date_range(first, end, freq=freq))
+    assert str(starts[-1].date()) == end
+    keys, cols, X = R.read()
+    t0 = time.time()
+    m = keys.year.to_numpy() < guard.PROTECTED_FROM
+    idx = [int(i) for i in cols.index[cols.name.isin(names)]]
+    assert len(idx) == len(set(names)), "unknown column"
+    rows_m = np.flatnonzero(m)
+    k = keys.iloc[rows_m]
+    cn, C = complex_block(k)
+    A = np.hstack([np.asarray(X[rows_m][:, idx]), C])
+    bf = np.asarray(X[rows_m, int(cols.index[cols.name == "bf"][0])], np.float64)
+    log(f"{name}: {A.shape[0]:,} rows x {A.shape[1]} columns, {len(starts) - 1} blocks ({time.time() - t0:.0f} s)")
+    res = walk_blocks(A, k.race_id.to_numpy(), k.race_date.to_numpy(), k.won.to_numpy(), bf, starts, seeds,
+                      {"num_threads": threads, **(params or {})}, log)
+    RUNS.mkdir(parents=True, exist_ok=True)
+    res.to_parquet(RUNS / f"{name}.parquet", index=False)
+    info = {"name": name, "made_at": datetime.now().isoformat(timespec="seconds"), "freq": freq, "first": first,
+            "end": end, "columns": A.shape[1], "seeds": list(seeds),
+            "params": {**lgbm.PARAMS, **(params or {}), "num_threads": threads}, "score": scoring.score(res.gain),
+            "seconds": round(time.time() - t0)}
+    (RUNS / f"{name}.json").write_text(json.dumps(info, indent=1, default=float), encoding="utf-8", newline="")
+    return info
 
 def phase_c_fills():
     """The benchmark's E9-E13 all-years fill (a look-ahead), only to compare step 0 with phase C on 2018-2019."""
@@ -135,8 +205,12 @@ def run(name, names, complex_cols=True, test_years=TEST_YEARS, seeds=SEEDS, para
         assert max(test_years) <= 2019, "the all-years fill is a look-ahead: phase C comparison only"
         j = all_names.index(c)
         A[np.isnan(A[:, j]), j] = v
-    if complex_cols:
+    if complex_cols:                            # True: all 27; or a list of complex column names (C4)
         cn, C = complex_block(keys.iloc[rows_m])
+        if complex_cols is not True:
+            assert set(complex_cols) <= set(cn), "unknown complex column"
+            j = [cn.index(c) for c in complex_cols]
+            cn, C = [cn[i] for i in j], C[:, j]
         A = np.hstack([A, C])
         all_names += cn
     k = keys.iloc[rows_m]
@@ -150,7 +224,7 @@ def run(name, names, complex_cols=True, test_years=TEST_YEARS, seeds=SEEDS, para
     imp.to_parquet(RUNS / f"{name}_importance.parquet", index=False)
     info = {"name": name, "made_at": datetime.now().isoformat(timespec="seconds"), "columns": len(all_names),
             "complex": complex_cols, "fills": sorted(fills or {}), "test_years": list(test_years), "seeds": list(seeds),
-            "params": {**lgbm.PARAMS, **(params or {})}, "score": scoring.score(res.gain),
+            "params": {**lgbm.PARAMS, **(params or {}), "num_threads": threads}, "score": scoring.score(res.gain),
             "by_year": res.groupby("test_year").gain.mean().to_dict(), "seconds": round(time.time() - t0)}
     (RUNS / f"{name}.json").write_text(json.dumps(info, indent=1, default=float), encoding="utf-8", newline="")
     return info
